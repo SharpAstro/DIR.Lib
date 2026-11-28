@@ -39,6 +39,14 @@ public class ScrolledStackKeptExtentsTests(ITestOutputHelper output)
     private static Layout.Node List(IReadOnlyList<Layout.Node> rows, ListScrollController scroll, float listPad = Pad)
         => Layout.Builder.VStack([.. rows]).WithGap(RowGap).WStar().HClamp(0f, ViewportH).Pad(listPad).WithScroll(scroll);
 
+    /// <summary>
+    /// The list with no height clamp, for a parent's measure: <see cref="List"/> clamps the stack to the viewport, and a
+    /// clamped height is the viewport's whatever the rows' mains add up to, so a wrong main would compare equal.
+    /// Unclamped, the measured height is the sum of the mains.
+    /// </summary>
+    private static Layout.Node UnclampedList(IReadOnlyList<Layout.Node> rows, ListScrollController scroll)
+        => Layout.Builder.VStack([.. rows]).WithGap(RowGap).WStar().Pad(Pad).WithScroll(scroll);
+
     private static int CountNodes(Layout.Node node) => node switch
     {
         Layout.Node.Stack s => 1 + s.Children.Sum(CountNodes),
@@ -300,7 +308,7 @@ public class ScrolledStackKeptExtentsTests(ITestOutputHelper output)
 
         int Lookups(out Layout.Size<float> size)
         {
-            var list = List(rows, scroll);
+            var list = UnclampedList(rows, scroll);
             var before = Layout.MeasureMemo<float>.Lookups;
             size = Layout.Engine.Measure(list, room, ctx);
             return Layout.MeasureMemo<float>.Lookups - before;
@@ -312,7 +320,7 @@ public class ScrolledStackKeptExtentsTests(ITestOutputHelper output)
         repeatSize.ShouldBe(coldSize);
         repeat.ShouldBeLessThan(cold / 100, "a repeat measure does not look every row up");
 
-        var plain = Layout.Engine.Measure(List(rows, NewScroll()), room, new FloatContext(keyed: false));
+        var plain = Layout.Engine.Measure(UnclampedList(rows, NewScroll()), room, new FloatContext(keyed: false));
         repeatSize.ShouldBe(plain, "the kept measure is the one the ordinary resolve gives");
     }
 
@@ -327,12 +335,16 @@ public class ScrolledStackKeptExtentsTests(ITestOutputHelper output)
                 : Row(i));
         }
 
+        // Unclamped, so the height is the sum of the rows' mains: a wrong Fixed or clamped main in the kept measure
+        // changes it, where the viewport clamp of List() would hide it.
         var room = new Layout.Size<float>(Width, 10_000f);
         var scroll = NewScroll();
         var ctx = new FloatContext();
-        var first = Layout.Engine.Measure(List(rows, scroll), room, ctx);
-        var repeat = Layout.Engine.Measure(List(rows, scroll), room, ctx);
-        var plain = Layout.Engine.Measure(List(rows, NewScroll()), room, new FloatContext(keyed: false));
+        var first = Layout.Engine.Measure(UnclampedList(rows, scroll), room, ctx);
+        var repeat = Layout.Engine.Measure(UnclampedList(rows, scroll), room, ctx);
+        var plain = Layout.Engine.Measure(UnclampedList(rows, NewScroll()), room, new FloatContext(keyed: false));
+        output.WriteLine($"parent measure: first {first}, repeat {repeat}, ordinary {plain}");
+        plain.Height.ShouldBeGreaterThan(ViewportH, "the list is not clamped, so its height is its rows'");
         first.ShouldBe(plain);
         repeat.ShouldBe(plain);
     }
