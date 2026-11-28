@@ -111,12 +111,14 @@ public class LayoutNodeFactsTests
         facts.TurnIfOld();
         facts.Count.ShouldBe(0, "two turns with no lookup: let go");
 
-        // Younger than TurnAfter, nothing turns.
-        var fresh = Leaf(2);
-        facts.GetValue(fresh, new Known(2));
+        // Younger than TurnAfter, nothing turns. Read by count, not by a lookup, which would find it in either generation: had the
+        // early TurnIfOld turned, the one full turn after it would be the second, and the entry gone.
+        facts.GetValue(Leaf(2), new Known(2));
         clock.Advance(NodeFacts<Known>.TurnAfter - TimeSpan.FromMilliseconds(1));
         facts.TurnIfOld();
-        facts.TryGetValue(fresh, out _).ShouldBeTrue();
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        facts.TurnIfOld();
+        facts.Count.ShouldBe(1, "the early TurnIfOld did not turn: one turn so far, the entry in the previous generation");
     }
 
     [Fact]
