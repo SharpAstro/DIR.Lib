@@ -112,6 +112,18 @@ internal sealed class NodeFacts<TValue>
         }
     }
 
+    /// <summary>
+    /// Turns a generation that is <see cref="TurnAfter"/> old, as a lookup would: for a table that may go unread while its host
+    /// draws (<see cref="MeasurePurity"/>'s, read only when the measure memo misses), so its pass can age it all the same.
+    /// </summary>
+    public void TurnIfOld()
+    {
+        lock (_gate)
+        {
+            TurnIfOldLocked();
+        }
+    }
+
     private void TurnIfOldLocked()
     {
         if (_time.GetTimestamp() - _currentSince >= _turnAfter)
