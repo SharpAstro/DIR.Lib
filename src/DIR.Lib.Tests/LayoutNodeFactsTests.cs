@@ -94,6 +94,32 @@ public class LayoutNodeFactsTests
     }
 
     [Fact]
+    public void TurnIfOldAgesATableNobodyLooksUpSoWhatItHeldGoesWithinTwoTurns()
+    {
+        // MeasurePurity's table is read only when the measure memo misses; MeasureMemo.Enter ages it once a pass through TurnIfOld,
+        // so a host that keeps its tree and never misses still lets its dropped nodes go.
+        var clock = new Clock();
+        var facts = new NodeFacts<Known>(clock);
+        var dropped = Leaf(1);
+        facts.GetValue(dropped, new Known(1));
+
+        clock.Advance(NodeFacts<Known>.TurnAfter);
+        facts.TurnIfOld();
+        facts.Count.ShouldBe(1, "one turn: in the previous generation, still held");
+
+        clock.Advance(NodeFacts<Known>.TurnAfter);
+        facts.TurnIfOld();
+        facts.Count.ShouldBe(0, "two turns with no lookup: let go");
+
+        // Younger than TurnAfter, nothing turns.
+        var fresh = Leaf(2);
+        facts.GetValue(fresh, new Known(2));
+        clock.Advance(NodeFacts<Known>.TurnAfter - TimeSpan.FromMilliseconds(1));
+        facts.TurnIfOld();
+        facts.TryGetValue(fresh, out _).ShouldBeTrue();
+    }
+
+    [Fact]
     public void ACopyMadeWithWithIsANodeOfItsOwn()
     {
         // By reference: an equal-looking copy shares nothing, so a copy that changed nothing measures once more and never reads a
