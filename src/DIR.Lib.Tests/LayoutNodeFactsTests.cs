@@ -111,14 +111,38 @@ public class LayoutNodeFactsTests
         facts.TurnIfOld();
         facts.Count.ShouldBe(0, "two turns with no lookup: let go");
 
-        // Younger than TurnAfter, nothing turns. Read by count, not by a lookup, which would find it in either generation: had the
-        // early TurnIfOld turned, the one full turn after it would be the second, and the entry gone.
+        // Mutation caught: a TurnIfOld that turns on every call. Younger than TurnAfter, nothing turns; then one real turn leaves the
+        // entry in the previous generation. Read by count, not by a lookup, which would find it in either generation.
         facts.GetValue(Leaf(2), new Known(2));
         clock.Advance(NodeFacts<Known>.TurnAfter - TimeSpan.FromMilliseconds(1));
         facts.TurnIfOld();
         clock.Advance(TimeSpan.FromMilliseconds(1));
         facts.TurnIfOld();
-        facts.Count.ShouldBe(1, "the early TurnIfOld did not turn: one turn so far, the entry in the previous generation");
+        facts.Count.ShouldBe(1, "a turn on every call would have turned twice here and let the entry go");
+    }
+
+    [Fact]
+    public void TurnIfOldDoesNotTurnOneMillisecondBeforeTurnAfter()
+    {
+        // Mutation caught: a threshold one millisecond short, which turns once at TurnAfter minus 1 ms. A turn restarts the age, so
+        // that early turn would make the next call (1 ms later) see a young generation and the entry would survive the final turn.
+        // Real code: a and b both sit in the current generation at the on-time turn, then go with the next one (Count 0).
+        // Early copy: a is turned out early, b is added after that turn and is still held at the end (Count 1).
+        var clock = new Clock();
+        var facts = new NodeFacts<Known>(clock);
+        facts.GetValue(Leaf(1), new Known(1));
+
+        clock.Advance(NodeFacts<Known>.TurnAfter - TimeSpan.FromMilliseconds(1));
+        facts.TurnIfOld();
+        facts.GetValue(Leaf(2), new Known(2));
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        facts.TurnIfOld();
+
+        clock.Advance(NodeFacts<Known>.TurnAfter);
+        facts.TurnIfOld();
+
+        facts.Count.ShouldBe(0, "both entries were held by the on-time turn and let go by the next; an early turn would keep the second");
     }
 
     [Fact]
