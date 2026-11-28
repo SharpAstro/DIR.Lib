@@ -23,6 +23,12 @@ internal static class MeasurePurity
 
     private static readonly NodeFacts<Box> Cache = new();
 
+    /// <summary>
+    /// Ages the table, as a lookup would. It is read only when the measure memo misses, so a host that keeps its tree and hits
+    /// the memo every time never reads it; every pass ages it from <see cref="MeasureMemo{T}.Enter"/> instead, one lock a pass.
+    /// </summary>
+    public static void TurnIfOld() => Cache.TurnIfOld();
+
     /// <summary>True when nothing under <paramref name="node"/> measures from mutable state. Computed once per node.</summary>
     public static bool IsPure(Node node)
     {
@@ -149,8 +155,14 @@ internal static class MeasureMemo<T> where T : INumber<T>
     [ThreadStatic]
     private static int _depth;
 
-    /// <summary>Opens (or joins) this thread's pass. Pair with <see cref="Exit"/> in a finally.</summary>
-    public static void Enter() => _depth++;
+    /// <summary>Opens (or joins) this thread's pass. Pair with <see cref="Exit"/> in a finally. The outermost one ages the purity table.</summary>
+    public static void Enter()
+    {
+        if (_depth++ == 0)
+        {
+            MeasurePurity.TurnIfOld();
+        }
+    }
 
     /// <summary>Leaves the pass; the outermost exit drops the per-call table, so nothing outlives the call.</summary>
     public static void Exit()
