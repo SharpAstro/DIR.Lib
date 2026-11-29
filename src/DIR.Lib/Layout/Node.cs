@@ -173,8 +173,10 @@ public abstract partial record Node
     /// unseen. A disabled row is no different: the node's own disabled state is what it is.
     /// <para>
     /// Resolved at paint time like <see cref="HoverBackground"/>, and signed into <see cref="LayoutDamage"/> so the
-    /// hover edge repaints. Pixel painter only; Console.Lib's cell painter, SdlVulkan.Renderer and WebGl.Renderer
-    /// may honour it later. Init-only, set with <c>RevealOnRowHover()</c>.
+    /// hover edge repaints. Painted by the pixel painter and, since Console.Lib 5.39, by Console.Lib's cell painter
+    /// (<c>CellLayout.HiddenByReveal</c>). The cell surface does not apply the open-popover pointer claim
+    /// (<c>HoverMayAnswer</c>), as its <see cref="HoverBackground"/> never did either. SdlVulkan.Renderer and
+    /// WebGl.Renderer may honour it later. Init-only, set with <c>RevealOnRowHover()</c>.
     /// </para>
     /// </summary>
     public bool RevealsOnRowHover { get; init; }
