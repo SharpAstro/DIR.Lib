@@ -1867,9 +1867,16 @@ namespace DIR.Lib
                             // fallback chain is built around the regular face, as the measure already assumed.
                             var runPath = ctx.ResolveFontPath(text.Face, text.Weight);
                             var runFallback = ReferenceEquals(runPath, fp) ? ctx.Fallback : null;
-                            var (value, fontSize) = TextFit.ForWidth(
+                            //
+                            // A rect 0 or less wide is no room, not "unconstrained" (TextFit.ForLayoutRect, #345):
+                            // under End, Start, Middle and Shrink nothing is drawn, and a cut that is only an
+                            // ellipsis wider than the rect is not drawn either, since it would spill onto the
+                            // neighbour. None still overhangs, a single character is drawn whole, and Shrink at
+                            // a positive width stops at its floor.
+                            var (fitted, fontSize) = TextFit.ForLayoutRect(
                                 Renderer, text.Value, runPath, runFallback,
                                 text.FontSize * ctx.FontScale, bounds.Width, text.Trim);
+                            var value = fitted ?? "";
                             //
                             // Text under a LinkHit goes out as a selectable run carrying an Href, which is
                             // how a DOM host gets a real <a href> (new-tab, open, copy-link handled by the
@@ -1884,7 +1891,11 @@ namespace DIR.Lib
                             // also a link goes out with a null Href, which is a plain span rather than an
                             // anchor -- the two declarations compose, and neither implies the other.
                             var runColor = disabled ? DimTowards(text.Color, behind) : text.Color;
-                            if (links.Count > 0 || text.Selectable)
+                            if (fitted is null)
+                            {
+                                // Nothing drawn, and no span for a DOM host either.
+                            }
+                            else if (links.Count > 0 || text.Selectable)
                             {
                                 DrawSelectableText(value, runPath, runFallback,
                                     bounds.X, bounds.Y, bounds.Width, bounds.Height,

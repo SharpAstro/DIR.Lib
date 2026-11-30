@@ -188,12 +188,67 @@ public class LayoutTextFitTests
         fontSize.ShouldBe(TextFit.DefaultMinFontSize);
     }
 
-    [Fact]
-    public void AZeroWidthRect_LeavesTheRunAlone()
+    private static List<(string Text, float FontSize)> PaintRuns(string text, float fontSize, float width, TextTrim trim)
     {
-        // Nothing is known about the space (a slot that resolved to nothing, a pre-layout frame), so nothing
-        // is given up — the alternative is silently replacing content with "…" on a transient frame.
-        Paint("abcdefghij", 10f, 0f, TextTrim.End).ShouldBe(("abcdefghij", 10f));
+        using var renderer = new FitRenderer(400, 40);
+        new Widget(renderer).Render(
+            Layout.Builder.Text(text, fontSize, trim: trim).Stretch(), new RectF32(0, 0, width, 40));
+        return [.. renderer.Runs];
+    }
+
+    [Theory]
+    [InlineData(TextTrim.End)]
+    [InlineData(TextTrim.Start)]
+    [InlineData(TextTrim.Middle)]
+    [InlineData(TextTrim.Shrink)]
+    public void AZeroWidthRect_DrawsNoRun(TextTrim trim)
+    {
+        // The engine gave the run no room (#345): drawing it whole lands it on its neighbours.
+        PaintRuns("abcdefghij", 10f, 0f, trim).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AZeroWidthRect_UnderNone_StillDrawsTheWholeRun()
+        => PaintRuns("abcdefghij", 10f, 0f, TextTrim.None).ShouldBe([("abcdefghij", 10f)]);
+
+    [Theory]
+    [InlineData(TextTrim.End)]
+    [InlineData(TextTrim.Start)]
+    [InlineData(TextTrim.Middle)]
+    public void ARectNarrowerThanTheEllipsis_DrawsNoRun(TextTrim trim)
+    {
+        // The ellipsis is 5 wide at 10f; in 3 it would spill onto the neighbour.
+        PaintRuns("abcdefghij", 10f, 3f, trim).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ASqueezedWStarRun_DoesNotDrawOverAFixedBlock()
+    {
+        var font = Path.Combine(AppContext.BaseDirectory, "Fonts", "DejaVuSans.ttf");
+        var fill = new RGBAColor32(200, 30, 30, 255);
+        byte[] Row(string question)
+        {
+            using var renderer = new RgbaImageRenderer(100, 30);
+            renderer.Surface.Clear(new RGBAColor32(255, 255, 255, 255));
+            var widget = new RealWidget(renderer, font);
+            widget.Render(
+                Layout.Builder.HStack(
+                    Layout.Builder.Text(question, 14f, trim: TextTrim.End).WStar(),
+                    Layout.Builder.Box(0, 0).Bg(fill).WFixed(120f)),
+                new RectF32(0, 0, 100, 30));
+            return [.. renderer.Surface.Pixels];
+        }
+
+        Row("Are you sure you want to delete everything?").ShouldBe(Row(""));
+    }
+
+    private sealed class RealWidget(Renderer<RgbaImage> renderer, string font) : PixelWidgetBase<RgbaImage>(renderer)
+    {
+        public void Render(Layout.Node root, RectF32 bounds)
+        {
+            BeginFrame();
+            RenderLayout(root, bounds, font, scale: DesignScale.One);
+        }
     }
 
     [Fact]
