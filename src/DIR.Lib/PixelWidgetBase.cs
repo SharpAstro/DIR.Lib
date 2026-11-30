@@ -1875,7 +1875,8 @@ namespace DIR.Lib
                             // a positive width stops at its floor.
                             var (fitted, fontSize) = TextFit.ForLayoutRect(
                                 Renderer, text.Value, runPath, runFallback,
-                                text.FontSize * ctx.FontScale, bounds.Width, text.Trim);
+                                text.FontSize * ctx.FontScale, bounds.Width, text.Trim,
+                                zeroIsNoRoom: node.Width.UpToContent);
                             var value = fitted ?? "";
                             //
                             // Text under a LinkHit goes out as a selectable run carrying an Href, which is

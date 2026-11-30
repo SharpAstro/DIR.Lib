@@ -66,6 +66,10 @@ public class ConfirmStripNarrowTests
 
     private static Node RowOf(Node cell) => Builder.HStack(Builder.Spacer().WStar(), cell).CrossCenter().Stretch();
 
+    /// <summary>The cell as a fixed-width column beside a star spacer, so it really gets <paramref name="width"/>
+    /// (Engine.Arrange ignores a root's WFixed).</summary>
+    private static Node Column(Node cell, float width) => Builder.HStack(Builder.VStack(cell).WFixed(width), Builder.Spacer().WStar());
+
     private static List<ArrangedNode<float>> Arrange(Node root, float width)
         => [.. Engine.Arrange(root, new Rect<float>(0, 0, width, 400f), new FloatCtx())];
 
@@ -88,7 +92,7 @@ public class ConfirmStripNarrowTests
     {
         var state = new ConfirmState { ListId = "camera" };
         state.Ask();
-        var a = Arrange(Builder.VStack(Choices(state)).WFixed(220f), 220f);
+        var a = Arrange(Column(Choices(state), 220f), 400f);
         var strip = Chrome(a);
         strip.Width.ShouldBeLessThanOrEqualTo(220.01f);
         strip.Height.ShouldBeGreaterThan(Dark.Metrics.ButtonHeight * 52f / 28f, "the narrow form is taller than the full one");
@@ -105,13 +109,33 @@ public class ConfirmStripNarrowTests
     }
 
     [Fact]
-    public void Choices_at_760_take_the_full_form()
+    public void Choices_at_780_take_the_full_form_which_starts_at_762_with_this_stub()
     {
         var state = new ConfirmState { ListId = "camera" };
         state.Ask();
-        var a = Arrange(Builder.VStack(Choices(state)).WFixed(760f), 800f);
+        var a = Arrange(Column(Choices(state), 780f), 800f);
         Chrome(a).Height.ShouldBe(Dark.Metrics.ButtonHeight * 52f / 28f, 0.01f);
         Hit(a, 0).Y.ShouldBe(Hit(a, 2).Y, "one row");
+
+        // A true 760 is below the 762 the whole question and buttons need here.
+        var narrow = Arrange(Column(Choices(state), 760f), 800f);
+        Chrome(narrow).Height.ShouldBeGreaterThan(Dark.Metrics.ButtonHeight * 52f / 28f);
+    }
+
+    [Fact]
+    public void A_strip_narrower_than_its_buttons_wraps_them_with_cancel_under_the_confirming_button()
+    {
+        var state = new ConfirmState();
+        state.Ask();
+        var a = Arrange(RowOf(Remove(state, 120f)), 400f);
+        var strip = Chrome(a);
+        strip.Width.ShouldBeLessThanOrEqualTo(120.01f);
+        var confirm = Hit(a, 0);
+        var cancel = Hit(a, 1);
+        Inside(confirm, strip).ShouldBeTrue();
+        Inside(cancel, strip).ShouldBeTrue();
+        Overlap(confirm, cancel).ShouldBeFalse();
+        cancel.Y.ShouldBeGreaterThan(confirm.Y, "Cancel wraps under the confirming button");
     }
 
     // ---- strip ----
@@ -161,14 +185,14 @@ public class ConfirmStripNarrowTests
         => Engine.Arrange(root, new Rect<int>(0, 0, width, 60), new CellCtx()).Single(n => n.Node.DeclaredList is not null).Bounds.Height;
 
     [Theory]
-    [InlineData(25, true)]
-    [InlineData(120, false)]
+    [InlineData(27, true)]
+    [InlineData(110, false)]
     public void A_cell_context_picks_the_same_form_for_the_choices(int cells, bool narrow)
     {
         var state = new ConfirmState { ListId = "camera" };
         state.Ask();
-        var full = StripHeight(Builder.VStack(Choices(state)).WFixed(960f), 120);
-        var h = StripHeight(Builder.VStack(Choices(state)).WFixed(cells * 8f), cells);
+        var full = StripHeight(Builder.VStack(Choices(state)).WFixed(1200f), 150);
+        var h = StripHeight(Column(Choices(state), cells * 8f), 150);
         (h > full).ShouldBe(narrow);
     }
 
@@ -302,7 +326,7 @@ public class ConfirmStripNarrowTests
     {
         var state = new ConfirmState { ListId = "camera" };
         state.Ask();
-        Findings(Builder.VStack(Choices(state)).WFixed(220f), DesignScale.One, 260, 200).ShouldBeEmpty();
+        Findings(Column(Choices(state), 220f), DesignScale.One, 220, 200).ShouldBeEmpty();
     }
 
     [Fact]
@@ -332,7 +356,7 @@ public class ConfirmStripNarrowTests
         a.Ask();
         var b = new ConfirmState();
         b.Ask();
-        var left = DrawOne(Builder.VStack(Choices(a)).WFixed(220f).Pad(16f), 252u, 150u);
+        var left = DrawOne(Column(Choices(a), 220f).Pad(16f), 252u, 150u);
         var right = DrawOne(RowOf(Remove(b, 200f)).Pad(16f), 232u, 150u);
         var img = new RgbaImageRenderer(484u, 150u).Surface;
         img.Clear(DarkPalette.ContentBg);
