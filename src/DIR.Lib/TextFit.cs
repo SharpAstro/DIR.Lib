@@ -77,23 +77,32 @@ public static class TextFit
     /// Returns a null text for "draw nothing". Zero there is not "unconstrained": the engine gave the run no
     /// room, and drawing it whole lands it on its neighbours (a WStar question squeezed to nothing beside a
     /// confirm strip's buttons, #345). So, under every trim but <see cref="TextTrim.None"/> (which overhangs by
-    /// declaration): a rect 0 or less wide draws nothing, and under End, Start and Middle a cut that leaves only
+    /// declaration): a rect 0 or less wide draws nothing when <paramref name="zeroIsNoRoom"/> says the run was measured into
+    /// its parent (a content-capped Star, which counts in the natural width, so a zero is a squeeze; a plain Star counts
+    /// for nothing there and a zero is only "unmeasured", drawn whole as before), and under End, Start and Middle a cut that leaves only
     /// the bare ellipsis draws nothing when the ellipsis is wider than the rect, since it would spill past it.
     /// A single character at a positive width is still drawn whole, and Shrink at a positive width still stops
     /// at its floor and overflows.
     /// </summary>
     internal static (string? Text, float FontSize) ForLayoutRect<TSurface>(
         Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback,
-        float fontSize, float maxWidth, TextTrim trim, float minFontSize = DefaultMinFontSize)
+        float fontSize, float maxWidth, TextTrim trim, bool zeroIsNoRoom, float minFontSize = DefaultMinFontSize)
     {
         if (trim == TextTrim.None || string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fontPath))
         {
             return (text, fontSize);
         }
 
-        if (maxWidth <= 0f)
+        if (maxWidth <= 0f && zeroIsNoRoom)
         {
             return (null, fontSize);
+        }
+
+        if (maxWidth <= 0f)
+        {
+            // A plain Star in an Auto-width parent adds nothing to its parent's natural width, so the engine
+            // arranges it 0 wide though nothing squeezed it (Builder.Checkbox's label): 0 stays "unconstrained".
+            return (text, fontSize);
         }
 
         var fitted = ForWidth(renderer, text, fontPath, fallback, fontSize, maxWidth, trim, minFontSize);
