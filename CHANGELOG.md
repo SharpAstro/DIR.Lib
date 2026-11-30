@@ -9,6 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.109
+
+**#345: a confirm strip no longer draws its question over its own buttons in a narrow room.** Additive.
+- **The layout painter draws nothing for a text run the engine gave no room.** A text leaf arranged 0 or less wide draws nothing under End, Start, Middle and Shrink, and under End, Start and Middle a cut that leaves only the bare ellipsis draws nothing when that ellipsis is wider than the rect. Before, a width of 0 meant unconstrained and the whole run was drawn, and a few pixels gave an ellipsis wider than the rect; both spilled onto the neighbouring button. `TextTrim.None` still overhangs, a single character at a positive width is drawn whole, and `AZeroWidthRect_LeavesTheRunAlone` is reversed to `AZeroWidthRect_DrawsNoRun`, because a zero-width rect is a node with no room, not a request for the whole run. The public `TextFit.ForWidth`, `TrimToWidth`, `FitFontSize` and `FontFallbackResolver.FitEllipsis` keep their documented behaviour (zero is unconstrained) for direct callers such as `TabBar`.
+- **`Builder.ConfirmStrip` and `Builder.ConfirmChoices` take a narrow form** (`Node.NarrowForm`) whenever the room is narrower than the WHOLE question plus the buttons, and are exactly as before where the question fits whole. The question is never cut: it wraps over at most three lines (an ellipsis and the whole question as tooltip past that), above a right-aligned row of the buttons that wraps onto further rows, Cancel last. The same hits (`ListItemHit` indices), horizontal declared list, modal, double-click guard and focus ring apply in both forms. The narrow form is taller (Auto height), so a host gives the strip a row that can grow. No signature changed. The word-wrapping helper is now one internal `WrappedWords` shared with the notification rows, whose trees are unchanged.
+- **Tests and baseline.** `ConfirmStripNarrowTests`: geometry with a float and a cell context, input through `InputRouter`, and `Wireframe.Check` at the two tianwen scenarios; new baseline `confirm_narrow_dark.png`. No existing baseline moved. `ConfirmStripTests`' choices rigs are 900 wide now, because the camera question no longer fits the old 400 and would take the narrow form.
+- **Left to consumer flights:** tianwen drops `WireframeSweepTests.NarrowestHeld` for "equipment, an unsafe off asks" and "equipment, remove asks" once it pins 11.109. Console.Lib's cell painter keeps its own cut.
+
 ## 11.108
 
 **#338: a scrolled list of ~300 rows cost ~95 ms to arrange and draw; a host can now keep its rows.** Additive.
