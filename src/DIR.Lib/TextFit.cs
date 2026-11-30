@@ -45,7 +45,10 @@ public static class TextFit
     /// across coverage runs, exactly as <c>DrawText</c> will draw them.</param>
     /// <param name="fontSize">The size the run wants to be drawn at.</param>
     /// <param name="maxWidth">The width available. Zero or negative means "unconstrained" — nothing is
-    /// known about the space, so the run is returned as-is rather than reduced to nothing.</param>
+    /// known about the space, so the run is returned as-is rather than reduced to nothing. That is for direct
+    /// callers (a tab title measured before layout). The layout painter does NOT use this reading: it only
+    /// paints rects the engine arranged, so a zero there means the run was given no room, and it goes through
+    /// <see cref="ForLayoutRect"/> instead, which draws nothing (#345).</param>
     /// <param name="trim">Which end to sacrifice, or to scale instead. See <see cref="TextTrim"/>.</param>
     /// <param name="minFontSize">Floor for <see cref="TextTrim.Shrink"/>; see <see cref="DefaultMinFontSize"/>.</param>
     public static (string Text, float FontSize) ForWidth<TSurface>(
@@ -67,6 +70,40 @@ public static class TextFit
         return trim == TextTrim.Shrink
             ? (text, ShrinkToWidth(renderer, text, fontPath, fallback, fontSize, maxWidth, minFontSize))
             : (TrimToWidth(renderer, text, fontPath, fallback, fontSize, maxWidth, trim), fontSize);
+    }
+
+    /// <summary>
+    /// <see cref="ForWidth"/> for the layout painter, which only ever fits a run to a rect the engine arranged.
+    /// Returns a null text for "draw nothing". Zero there is not "unconstrained": the engine gave the run no
+    /// room, and drawing it whole lands it on its neighbours (a WStar question squeezed to nothing beside a
+    /// confirm strip's buttons, #345). So, under every trim but <see cref="TextTrim.None"/> (which overhangs by
+    /// declaration): a rect 0 or less wide draws nothing, and under End, Start and Middle a cut that leaves only
+    /// the bare ellipsis draws nothing when the ellipsis is wider than the rect, since it would spill past it.
+    /// A single character at a positive width is still drawn whole, and Shrink at a positive width still stops
+    /// at its floor and overflows.
+    /// </summary>
+    internal static (string? Text, float FontSize) ForLayoutRect<TSurface>(
+        Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback,
+        float fontSize, float maxWidth, TextTrim trim, float minFontSize = DefaultMinFontSize)
+    {
+        if (trim == TextTrim.None || string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fontPath))
+        {
+            return (text, fontSize);
+        }
+
+        if (maxWidth <= 0f)
+        {
+            return (null, fontSize);
+        }
+
+        var fitted = ForWidth(renderer, text, fontPath, fallback, fontSize, maxWidth, trim, minFontSize);
+        if (trim != TextTrim.Shrink && fitted.Text == Ellipsis && text != Ellipsis
+            && Measure(renderer, Ellipsis, fontPath, fallback, fontSize) > maxWidth)
+        {
+            return (null, fontSize);
+        }
+
+        return fitted;
     }
 
     /// <summary>
