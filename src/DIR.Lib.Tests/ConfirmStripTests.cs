@@ -45,8 +45,8 @@ public class ConfirmStripTests
         public float ToSurfaceY(float designUnits) => designUnits;
     }
 
-    private static List<ArrangedNode<float>> Arrange(Node root)
-        => [.. Engine.Arrange(root, new Rect<float>(0, 0, 400f, 60f), new FloatCtx())];
+    private static List<ArrangedNode<float>> Arrange(Node root, float width = 400f)
+        => [.. Engine.Arrange(root, new Rect<float>(0, 0, width, 60f), new FloatCtx())];
 
     private static Node RowOf(Node cell) => Builder.HStack(Builder.Spacer().WStar(), cell).CrossCenter().Stretch();
 
@@ -96,14 +96,16 @@ public class ConfirmStripTests
     {
         private readonly Func<Node> _build;
         private readonly float _height;
+        private readonly float _width;
         public Widget Widget { get; }
         public InputRouter Router { get; }
 
-        public Rig(Func<Node> build, float height = 60f)
+        public Rig(Func<Node> build, float height = 60f, float width = 400f)
         {
             _build = build;
             _height = height;
-            Widget = new Widget(new RgbaImageRenderer(400u, (uint)height)) { FontPath = FontPath };
+            _width = width;
+            Widget = new Widget(new RgbaImageRenderer((uint)width, (uint)height)) { FontPath = FontPath };
             Router = new InputRouter(Widget.Ui, new BackgroundTaskTracker(), static () => { }) { Widgets = () => [Widget] };
             Repaint();
         }
@@ -111,7 +113,7 @@ public class ConfirmStripTests
         public void Repaint()
         {
             Widget.Tree = _build();
-            Widget.Render(400f, _height);
+            Widget.Render(_width, _height);
             Router.AfterPaint();
         }
 
@@ -219,7 +221,7 @@ public class ConfirmStripTests
         {
             var state = new ConfirmState();
             var log = new List<string>();
-            var rig = new Rig(() => Builder.VStack(Row("Above", log), RowOf(Remove(state, log)).HFixed(34f), Row("Below", log)).Stretch(), 140f);
+            var rig = new Rig(() => Builder.VStack(Row("Above", log), RowOf(Remove(state, log)).HFixed(34f), Row("Below", log)).Stretch(), 140f, 900f);
             rig.PressCentre(rig.Regions().Where(r => r.Result is HitResult.ButtonHit).OrderBy(r => r.Y).ElementAt(1));
             state.IsAsking.ShouldBeTrue();
 
@@ -237,7 +239,7 @@ public class ConfirmStripTests
     {
         var state = new ConfirmState { ListId = "camera" };
         var log = new List<string>();
-        var rig = new Rig(() => Builder.VStack(Row("Above", log), CameraChoices(state, log).HFixed(40f), Row("Below", log)).Stretch(), 140f);
+        var rig = new Rig(() => Builder.VStack(Row("Above", log), CameraChoices(state, log).HFixed(40f), Row("Below", log)).Stretch(), 140f, 900f);
         state.Ask();
         rig.Repaint();
 
@@ -317,7 +319,7 @@ public class ConfirmStripTests
     {
         var state = new ConfirmState { ListId = "camera" };
         var log = new List<string>();
-        var rig = new Rig(() => Builder.VStack(Builder.Spacer().HFixed(10f), CameraChoices(state, log)).Stretch());
+        var rig = new Rig(() => Builder.VStack(Builder.Spacer().HFixed(10f), CameraChoices(state, log)).Stretch(), width: 900f);
         state.Ask();
         rig.Repaint();
         return (rig, state, log);
@@ -336,7 +338,7 @@ public class ConfirmStripTests
     {
         var state = new ConfirmState { ListId = "camera" };
         state.Ask();
-        var arranged = Arrange(Builder.VStack(Builder.Spacer().HFixed(10f), ThreeChoices(state)).Stretch());
+        var arranged = Arrange(Builder.VStack(Builder.Spacer().HFixed(10f), ThreeChoices(state)).Stretch(), 900f);
         var buttons = arranged.Where(n => n.Node.Hit is HitResult.ListItemHit).OrderBy(n => n.Bounds.X).ToList();
 
         buttons.Count.ShouldBe(4, "three choices and Cancel");

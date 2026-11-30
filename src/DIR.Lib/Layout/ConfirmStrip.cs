@@ -143,24 +143,24 @@ public static partial class Builder
             .Clickable(new HitResult.ChromeHit(), null, CursorKind.Default)
             .DoubleClickable(static _ => { });
 
-        // Full form: the whole question counts in the natural width (WStarUpToContent), the gap after it is a Spacer.
+        // Full form: the whole question counts in the natural width (WStarUpToContent), the gap after it is a Spacer. The row is as
+        // tall as the strip was when it was fixed (button height less the pad and the 1-unit border either side), so the buttons
+        // overflow it exactly as before.
         var text = Text(question, fontSize, palette.BodyText, TextAlign.Near, TextAlign.Center);
-        var full = width is null
-            ? HStack(icon, text, confirm, cancel)
-            : HStack(icon, text.WStarUpToContent(), Spacer().WStar(), confirm, cancel);
-        full = Chrome(full.WithGap(StripGap).CrossCenter()).HFixed(metrics.ButtonHeight);
+        var rowFull = (width is null
+                ? HStack(icon, text, confirm, cancel)
+                : HStack(icon, text.WStarUpToContent(), Spacer().WStar(), confirm, cancel).WStar())
+            .WithGap(StripGap).CrossCenter().HFixed(metrics.ButtonHeight - 2f * StripPad - 2f);
 
-        // Narrow form: the question on its own lines above the buttons, which wrap rather than run past the room.
+        // Narrow form: the question on its own lines above the buttons, which wrap rather than run past the room. The swap happens
+        // on this inner row, so the strip around it (edge, tint, hit, list) is one node in both forms and grows to the narrow row.
         var words = WrappedWords.Build(question, fontSize, palette.BodyText, NarrowQuestionLines);
         var buttons = HStack(Spacer().WStar(), WrapH(confirm, cancel).WithGap(StripGap).WithLineGap(StripGap).WAuto()).WStar();
-        var narrow = Chrome(VStack(HStack(icon, words).WithGap(StripGap).CrossCenter().WStar(), buttons).WithGap(StripGap));
+        var rowNarrow = VStack(HStack(icon, words).WithGap(StripGap).CrossCenter().WStar(), buttons).WithGap(StripGap).WStar();
 
-        if (width is { } w)
-        {
-            var form = full.WStar().OrWhenNarrow(narrow.WStar());
-            return Modal(Spacer(), VStack(form).WFixed(w), state.Cancel).WFixed(w);
-        }
-        return Modal(Spacer(), full.OrWhenNarrow(narrow), state.Cancel);
+        var strip = Chrome(VStack(rowFull.OrWhenNarrow(rowNarrow)));
+        if (width is { } w) return Modal(Spacer(), strip.WFixed(w), state.Cancel).WFixed(w);
+        return Modal(Spacer(), strip, state.Cancel);
     }
 
     /// <summary>
@@ -217,7 +217,7 @@ public static partial class Builder
             .Clickable(new HitResult.ChromeHit(), null, CursorKind.Default)
             .DoubleClickable(static _ => { });
 
-        var full = Chrome(HStack(parts).WithGap(ChoicesGap).CrossCenter()).HFixed(height);
+        var full = Chrome(HStack(parts).WithGap(ChoicesGap).CrossCenter()).HClamp(height);
         var words = WrappedWords.Build(question, fontSize, colour, NarrowQuestionLines);
         var row = HStack(Spacer().WStar(), WrapH(buttons).WithGap(ChoicesGap).WithLineGap(ChoicesGap).WAuto()).WStar();
         var narrow = Chrome(VStack(words, row).WithGap(ChoicesGap));
