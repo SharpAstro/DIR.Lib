@@ -72,6 +72,7 @@ public static partial class Builder
     private const float ChoicesPad = 8f;
     private const float ChoicesGap = 8f;
     private const float ChoicesHeightScale = 52f / 28f;
+    private const int NarrowQuestionLines = 3;
 
     /// <summary>
     /// Wraps a button so its first press only opens a question in the button's own place: the consequence icon, the question,
@@ -85,6 +86,13 @@ public static partial class Builder
     /// router gives it Escape and the press elsewhere (both cancel and run nothing) and gives nothing beneath it a press.
     /// The strip is as wide as its content and the question follows the rest button's right edge in a row that keeps it
     /// to the right, so Cancel is last and sits where the rest button was; the confirming button is never under the first press.
+    /// </para>
+    /// <para>
+    /// <b>The narrow form.</b> The question is never cut. When the room (the <c>width</c> given, else what the strip is offered)
+    /// is narrower than the WHOLE question plus the buttons, the strip takes its narrow form (<see cref="Node.NarrowForm"/>): the
+    /// icon and the question wrapped over at most three lines (an ellipsis and the whole question as tooltip past that), and the
+    /// buttons in a right-aligned row under it, wrapping onto further rows, Cancel last. The same hits, list, modal and double-click
+    /// guard apply. The narrow form is TALLER (Auto height, where the full form is one button tall), so give the strip a row that can grow.
     /// </para>
     /// <para>
     /// <b>The second press of a double-click confirms nothing.</b> That press lands on Cancel, so the confirming button, Cancel
@@ -125,19 +133,34 @@ public static partial class Builder
         var innerHeight = metrics.ButtonHeight - 2f * StripPad;
 
         var icon = Icon(consequence == Consequence.Destroys ? IconKind.Error : IconKind.Warning, StripIconSize, colour);
-        var text = Text(question, fontSize, palette.BodyText, TextAlign.Near, TextAlign.Center);
-        if (width is not null) text = text.WStar();
         var confirm = StripButton(state, theme, 0, confirmLabel, palette.InkOn(colour), colour, null, innerHeight, Confirm(state, onConfirm));
         var cancel = StripButton(state, theme, 1, "Cancel", palette.DimText, null, null, innerHeight, state.Cancel);
+        var tint = RGBAColor32.Mix(palette.PanelBg, colour, StripTint);
 
-        var strip = HStack(icon, text, confirm, cancel).WithGap(StripGap).CrossCenter().Pad(StripPad)
-            .HFixed(metrics.ButtonHeight)
-            .Bg(RGBAColor32.Mix(palette.PanelBg, colour, StripTint)).Border(colour, 1f, metrics.ControlRadius).Radius(metrics.ControlRadius)
+        Node Chrome(Node strip) => strip.Pad(StripPad)
+            .Bg(tint).Border(colour, 1f, metrics.ControlRadius).Radius(metrics.ControlRadius)
             .ListOf(state.Cursor, state.ListId, horizontal: true, selectOnStep: false)
             .Clickable(new HitResult.ChromeHit(), null, CursorKind.Default)
             .DoubleClickable(static _ => { });
-        if (width is { } w) return Modal(Spacer(), strip.WFixed(w), state.Cancel).WFixed(w);
-        return Modal(Spacer(), strip, state.Cancel);
+
+        // Full form: the whole question counts in the natural width (WStarUpToContent), the gap after it is a Spacer.
+        var text = Text(question, fontSize, palette.BodyText, TextAlign.Near, TextAlign.Center);
+        var full = width is null
+            ? HStack(icon, text, confirm, cancel)
+            : HStack(icon, text.WStarUpToContent(), Spacer().WStar(), confirm, cancel);
+        full = Chrome(full.WithGap(StripGap).CrossCenter()).HFixed(metrics.ButtonHeight);
+
+        // Narrow form: the question on its own lines above the buttons, which wrap rather than run past the room.
+        var words = WrappedWords.Build(question, fontSize, palette.BodyText, NarrowQuestionLines);
+        var buttons = HStack(Spacer().WStar(), WrapH(confirm, cancel).WithGap(StripGap).WithLineGap(StripGap).WAuto()).WStar();
+        var narrow = Chrome(VStack(HStack(icon, words).WithGap(StripGap).CrossCenter().WStar(), buttons).WithGap(StripGap));
+
+        if (width is { } w)
+        {
+            var form = full.WStar().OrWhenNarrow(narrow.WStar());
+            return Modal(Spacer(), VStack(form).WFixed(w), state.Cancel).WFixed(w);
+        }
+        return Modal(Spacer(), full.OrWhenNarrow(narrow), state.Cancel);
     }
 
     /// <summary>
@@ -149,6 +172,9 @@ public static partial class Builder
     /// Open it from the row's own control with <see cref="ConfirmState.Ask"/> (the switch stays as it was until a choice is
     /// made). Escape, a press elsewhere and Cancel close it and run nothing; the first choice holds the keyboard; the
     /// second press of a double-click runs no choice. Each choice closes the strip first, then runs.
+    /// When the room is narrower than the whole question plus the buttons the strip takes a narrow form instead
+    /// (<see cref="Node.NarrowForm"/>): the question wrapped over at most three lines, the choices then Cancel in a right-aligned row
+    /// under it that wraps onto further rows. That form is TALLER (Auto height), so give the strip a row that can grow.
     /// </remarks>
     public static Node ConfirmChoices(ConfirmState state, UiTheme theme, string question,
         ReadOnlySpan<ConfirmChoice> choices, Consequence consequence = Consequence.Hazard)
@@ -166,8 +192,10 @@ public static partial class Builder
         var height = metrics.ButtonHeight * ChoicesHeightScale;
         var buttonHeight = metrics.ButtonHeight;
 
-        var parts = new Node[choices.Length + 2];
-        parts[0] = Text(question, fontSize, colour, TextAlign.Near, TextAlign.Center).WStar().HStar();
+        var parts = new Node[choices.Length + 3];
+        parts[0] = Text(question, fontSize, colour, TextAlign.Near, TextAlign.Center).WStarUpToContent();
+        parts[1] = Spacer().WStar();
+        var buttons = new Node[choices.Length + 1];
         for (var i = 0; i < choices.Length; i++)
         {
             var choice = choices[i];
@@ -177,17 +205,23 @@ public static partial class Builder
                 ConfirmChoiceLook.Outlined => (colour, palette.HeaderBg, colour),
                 _ => (palette.InkOn(colour), colour, (RGBAColor32?)null),
             };
-            parts[i + 1] = StripButton(state, theme, i, choice.Label, ink, fill, edge, buttonHeight, Confirm(state, choice.OnChoose));
+            buttons[i] = StripButton(state, theme, i, choice.Label, ink, fill, edge, buttonHeight, Confirm(state, choice.OnChoose));
         }
 
-        parts[^1] = StripButton(state, theme, choices.Length, "Cancel", palette.BodyText, palette.PanelBg, palette.SeparatorStrong, buttonHeight, state.Cancel);
+        buttons[^1] = StripButton(state, theme, choices.Length, "Cancel", palette.BodyText, palette.PanelBg, palette.SeparatorStrong, buttonHeight, state.Cancel);
+        for (var i = 0; i < buttons.Length; i++) parts[i + 2] = buttons[i];
 
-        var strip = HStack(parts).WithGap(ChoicesGap).CrossCenter().Pad(ChoicesPad).WStar().HFixed(height)
+        Node Chrome(Node strip) => strip.Pad(ChoicesPad).WStar()
             .Bg(palette.HeaderBg).Border(colour, 1f, metrics.ControlRadius).Radius(metrics.ControlRadius)
             .ListOf(state.Cursor, state.ListId, horizontal: true, selectOnStep: false)
             .Clickable(new HitResult.ChromeHit(), null, CursorKind.Default)
             .DoubleClickable(static _ => { });
-        return Modal(Spacer(), strip, state.Cancel).WStar();
+
+        var full = Chrome(HStack(parts).WithGap(ChoicesGap).CrossCenter()).HFixed(height);
+        var words = WrappedWords.Build(question, fontSize, colour, NarrowQuestionLines);
+        var row = HStack(Spacer().WStar(), WrapH(buttons).WithGap(ChoicesGap).WithLineGap(ChoicesGap).WAuto()).WStar();
+        var narrow = Chrome(VStack(words, row).WithGap(ChoicesGap));
+        return Modal(Spacer(), full.OrWhenNarrow(narrow), state.Cancel).WStar();
     }
 
     private static RGBAColor32 ConsequenceColour(UiPalette palette, Consequence consequence)
