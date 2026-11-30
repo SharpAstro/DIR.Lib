@@ -224,16 +224,20 @@ public class LayoutTextFitTests
     [Fact]
     public void ASqueezedWStarRun_DoesNotDrawOverAFixedBlock()
     {
+        // A filled block painted BEFORE the run, the red run squeezed to no room after it, and a transparent block
+        // that takes the rest: drawn whole, the red run would land on the white surface after the filled block.
         var font = Path.Combine(AppContext.BaseDirectory, "Fonts", "DejaVuSans.ttf");
+        var red = new RGBAColor32(200, 30, 30, 255);
         byte[] Row(string question)
         {
-            using var renderer = new RgbaImageRenderer(100, 30);
+            using var renderer = new RgbaImageRenderer(200, 30);
             renderer.Surface.Clear(new RGBAColor32(255, 255, 255, 255));
             var widget = new RealWidget(renderer, font);
             widget.Render(
                 Layout.Builder.HStack(
-                    Layout.Builder.Text(question, 14f, trim: TextTrim.End).WStarUpToContent(),
-                    Layout.Builder.Box(0, 0).WFixed(120f)),
+                    Layout.Builder.Box(0, 0, new RGBAColor32(30, 60, 200, 255)).WFixed(60f),
+                    Layout.Builder.Text(question, 14f, color: red, trim: TextTrim.End).WStarUpToContent(),
+                    Layout.Builder.Box(0, 0).WFixed(60f)),
                 new RectF32(0, 0, 100, 30));
             return [.. renderer.Surface.Pixels];
         }
