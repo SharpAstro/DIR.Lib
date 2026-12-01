@@ -172,6 +172,14 @@ public class LayoutGroupedTreeTableTests
             return _router.Handle(new InputEvent.MouseDown(x, y, MouseButton.Left, InputModifier.None, clicks));
         }
 
+        public bool MoveTo(float x, float y)
+        {
+            _router ??= new InputRouter(Widget.Ui, new BackgroundTaskTracker(), () => { }) { Widgets = () => [Widget] };
+            var moved = _router.Handle(new InputEvent.MouseMove(x, y));
+            _router.AfterPaint();
+            return moved;
+        }
+
         public bool PressRow(int index, int clicks)
         {
             var region = Item(index);
@@ -465,6 +473,23 @@ public class LayoutGroupedTreeTableTests
         f.Widget.ListCursor.IsOpen.ShouldBeFalse("a frame does not reopen a cursor the host closed");
         f.PixelAtRow(2).ShouldBe(Selected, "with the cursor away, the selection still shows");
         f.PixelAtRow(1).ShouldNotBe(Selected);
+    }
+
+    [Fact]
+    public void AHoveredCursorRow_PaintsFocusFill_OrFocusHoverFillWhenSet()
+    {
+        var hot = new RGBAColor32(0xe0, 0xe0, 0x30, 0xff);
+        foreach (var withHover in new[] { false, true })
+        {
+            var f = new Fixture { Style = withHover ? DefaultStyle with { FocusHoverFill = hot } : DefaultStyle };
+            f.State.SelectedKey = "row:a/web#1";
+            f.Paint();
+            var region = f.Item(2);
+            f.MoveTo(region.X + 300f, region.Y + region.Height / 2f);
+            f.Paint();
+
+            f.PixelAtRow(2).ShouldBe(withHover ? hot : Focus, "a hovered cursor row keeps its selection");
+        }
     }
 
     [Fact]

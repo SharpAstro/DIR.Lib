@@ -22,6 +22,10 @@ public readonly record struct GroupedTreeTableStyle(TableStyle Table, TreeRowSty
     /// are one row until the reader clicks elsewhere.</summary>
     public RGBAColor32 FocusFill { get; init; } = new(0x40, 0x68, 0xb0, 0xff);
 
+    /// <summary>The fill of the cursor's row while the pointer is over it (<see cref="Node.FocusHoverBackground"/>),
+    /// so a hovered focus row keeps its selection. Null paints <see cref="FocusFill"/>, so the selection never vanishes.</summary>
+    public RGBAColor32? FocusHoverFill { get; init; }
+
     /// <summary>A band behind every group header, or null for none, so a header stands out from the rows under it.</summary>
     public RGBAColor32? GroupFill { get; init; }
 
@@ -181,7 +185,8 @@ public static partial class Builder
             }
 
             if (selected) node = node.Bg(look.SelectedFill);
-            return node.BgFocus(look.FocusFill);
+            node = node.BgFocus(look.FocusFill);
+            return look.FocusHoverFill is { } focusHover ? node.BgFocusHover(focusHover) : node;
         });
 
         return VStack(header, list.Stretch());
