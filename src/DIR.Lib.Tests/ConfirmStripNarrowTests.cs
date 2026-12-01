@@ -319,6 +319,10 @@ public class ConfirmStripNarrowTests
         var rig = new Rig(() => Column(Builder.VStack(
             Builder.Spacer().RowH(20f).Clickable(new HitResult.ButtonHit("row"), _ => log.Add("row")),
             Choices(state, log)), 220f));
+
+        // The routing cases below only mean something if the painted Top is the narrow form (taller than the full one).
+        rig.Region(h => h is HitResult.ChromeHit).Height.ShouldBeGreaterThan(Dark.Metrics.ButtonHeight * 52f / 28f,
+            "the narrow form is what was painted");
         return (rig, state, log);
     }
 

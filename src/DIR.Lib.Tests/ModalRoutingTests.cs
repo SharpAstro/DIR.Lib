@@ -239,11 +239,12 @@ public class ModalRoutingTests
         var router = new InputRouter(widget.Ui, new BackgroundTaskTracker(), static () => { }) { Widgets = () => [widget] };
         var fired = new List<string>();
         var open = true;
+        var baseRowPresses = 0;
 
         void Paint()
         {
             var page = Layout.Builder.VStack(
-                Layout.Builder.Spacer().RowH(20f).Clickable(new HitResult.ChromeHit(), _ => fired.Add("base-row"))).Stretch();
+                Layout.Builder.Spacer().RowH(20f).Clickable(new HitResult.ChromeHit(), _ => baseRowPresses++)).Stretch();
             Layout.Node? top = null;
             if (open)
             {
@@ -262,6 +263,7 @@ public class ModalRoutingTests
 
         Paint();
         widget.Ui.PaintedModal.ShouldNotBeNull("the narrow form is what was painted, and it is still the modal's Top");
+        widget.Ui.PaintedModal!.Card.Width.ShouldBeLessThan(100f, "the card is the 60 wide narrow form, not the 400 wide full one");
 
         // On the narrow card: consumed, nothing closes.
         Press(widget.Ui.PaintedModal!.Card.X + 5f, widget.Ui.PaintedModal.Card.Y + 5f).ShouldBeTrue();
@@ -283,6 +285,6 @@ public class ModalRoutingTests
         Paint();
         router.Handle(new InputEvent.KeyDown(InputKey.Escape, InputModifier.None)).ShouldBeTrue();
         fired.ShouldBe(["dismissed"]);
-        fired.ShouldNotContain("base-row");
+        baseRowPresses.ShouldBe(0, "no press or key reached the page row under the modal");
     }
 }
