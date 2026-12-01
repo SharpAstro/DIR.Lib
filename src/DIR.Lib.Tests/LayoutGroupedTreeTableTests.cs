@@ -476,20 +476,33 @@ public class LayoutGroupedTreeTableTests
     }
 
     [Fact]
-    public void AHoveredCursorRow_PaintsFocusFill_OrFocusHoverFillWhenSet()
+    public void AHoveredCursorRow_PaintsFocusFill_WhenNoFocusHoverFillIsSet()
+    {
+        var f = new Fixture { Style = DefaultStyle };
+        f.State.SelectedKey = "row:a/web#1";
+        f.Paint();
+        var region = f.Item(2);
+        f.PixelAtRow(2).ShouldBe(Focus, "the cursor's row at rest");
+        f.MoveTo(region.X + 300f, region.Y + region.Height / 2f);
+        f.Paint();
+
+        f.PixelAtRow(2).ShouldBe(Focus, "a hovered cursor row keeps its selection");
+    }
+
+    [Fact]
+    public void AHoveredCursorRow_PaintsFocusHoverFill_WhenSet_AndAnUnhoveredOneStaysFocus()
     {
         var hot = new RGBAColor32(0xe0, 0xe0, 0x30, 0xff);
-        foreach (var withHover in new[] { false, true })
-        {
-            var f = new Fixture { Style = withHover ? DefaultStyle with { FocusHoverFill = hot } : DefaultStyle };
-            f.State.SelectedKey = "row:a/web#1";
-            f.Paint();
-            var region = f.Item(2);
-            f.MoveTo(region.X + 300f, region.Y + region.Height / 2f);
-            f.Paint();
+        var f = new Fixture { Style = DefaultStyle with { FocusHoverFill = hot } };
+        f.State.SelectedKey = "row:a/web#1";
+        f.Paint();
+        f.PixelAtRow(2).ShouldBe(Focus, "unhovered, the cursor's row paints the focus fill, not the focus-hover one");
 
-            f.PixelAtRow(2).ShouldBe(withHover ? hot : Focus, "a hovered cursor row keeps its selection");
-        }
+        var region = f.Item(2);
+        f.MoveTo(region.X + 300f, region.Y + region.Height / 2f);
+        f.Paint();
+
+        f.PixelAtRow(2).ShouldBe(hot, "hovered, it paints FocusHoverFill");
     }
 
     [Fact]

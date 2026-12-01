@@ -121,6 +121,11 @@ public abstract partial record Node
     /// must repaint on pointer motion, since motion is not otherwise a reason to draw a frame and the
     /// highlight would sit lit behind a cursor that has left.
     /// </para>
+    /// <para>
+    /// Precedence of the fills: <see cref="PressedBackground"/>, then <see cref="FocusHoverBackground"/> (else
+    /// <see cref="FocusBackground"/>) while the pointer is over the cursor's row, then this, then
+    /// <see cref="HitHoverBackground"/>, then <see cref="FocusBackground"/>, then <see cref="Background"/>.
+    /// </para>
     /// </summary>
     public RGBAColor32? HoverBackground { get; init; }
 
@@ -169,6 +174,11 @@ public abstract partial record Node
     /// <b>A row that is not clickable cannot be reached.</b> It registers no region, so the cursor
     /// steps over it without anything saying so — which is the whole of what a caller would otherwise
     /// write as a "can this row be acted on" predicate beside the list, and keep in step by hand.
+    /// </para>
+    /// <para>
+    /// While the pointer is also over the row, <see cref="FocusHoverBackground"/> (else this fill) outranks
+    /// <see cref="HoverBackground"/>, so a hovered cursor row keeps its selection. See <see cref="HoverBackground"/>
+    /// for the whole order.
     /// </para>
     /// </summary>
     public RGBAColor32? FocusBackground { get; init; }
