@@ -9,6 +9,13 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.110
+
+- Fix (#347): a `Builder.Modal` whose Top took its `NarrowForm` is still modal. The painter claimed the modal only where the arranged node was Top by reference, but the engine arranges `Top.NarrowForm` in its place, so `Builder.ConfirmChoices` in its narrow form (11.109) consumed and dismissed nothing on a press outside the strip or on Escape. New `Node.IsArrangedFormOf(declared)`: true for the declared node or its `NarrowForm`, by reference, one level, the way any surface matches an arranged node against a declared one. The painter uses it; the full forms and every baseline are unchanged.
+- Tests: `ConfirmStripNarrowTests` (narrow `ConfirmChoices` below a clickable row: outside presses and Escape close it, its own chrome keeps it asking) and `ModalRoutingTests` (a generic modal with a narrow Top).
+
+Left to consumer flights: Console.Lib's `CellInputSurface.cs` (about line 183) has the same `ReferenceEquals(node, modalOverlay.Top)` match and should call `Node.IsArrangedFormOf` once it pins 11.110. tianwen (TIA2608) pins 11.110, and its `EquipmentSwitchTests` "elsewhere" case should then pass.
+
 ## 11.109
 
 **#345: a confirm strip no longer draws its question over its own buttons in a narrow room.** Additive.
