@@ -480,9 +480,20 @@ public abstract partial record Node
     /// natural width, measured unconstrained on the main axis, fits the width offered; otherwise the narrow form
     /// replaces it whole, so the arranged list, painters, <c>InputRouter</c> and damage see only the chosen form (a
     /// click region exists only for it). The narrow form is never measured against a third form: its own
-    /// <c>NarrowForm</c> is ignored. Init-only on purpose, never a constructor parameter (the 9.1 binary-break rule).
+    /// <c>NarrowForm</c> is ignored. A modal's Top may carry one: the painter matches Top's arranged form through
+    /// <see cref="IsArrangedFormOf"/>, so the modal stays modal in the narrow form. Init-only on purpose, never a constructor parameter (the 9.1 binary-break rule).
     /// </summary>
     public Node? NarrowForm { get; init; }
+
+    /// <summary>
+    /// True when this node is what the engine arranged for <paramref name="declared"/>: the declared node itself, or its
+    /// <see cref="NarrowForm"/> (which <see cref="Engine.Arrange{T}"/> puts in the arranged list in its place). By
+    /// reference, never record equality, and one level only, matching the engine, which never takes a narrow form's own
+    /// <c>NarrowForm</c>. This is the way any surface matches an arranged node against a declared one, for instance a
+    /// modal's Top (<see cref="Overlay.Top"/>), which stays modal in its narrow form.
+    /// </summary>
+    public bool IsArrangedFormOf(Node declared)
+        => ReferenceEquals(this, declared) || (declared.NarrowForm is { } narrow && ReferenceEquals(this, narrow));
 
     /// <summary>Collapse threshold in design units, honoured by a parent <see cref="Stack"/>: when this
     /// node's resolved main-axis extent lands below the threshold, the node drops out of the arrangement

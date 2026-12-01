@@ -309,6 +309,59 @@ public class ConfirmStripNarrowTests
         state.IsAsking.ShouldBeFalse();
     }
 
+    // ---- modal routing in the narrow form (#347) ----
+
+    private static (Rig Rig, ConfirmState State, List<string> Log) ChoicesBelowARow()
+    {
+        var state = new ConfirmState { ListId = "camera" };
+        var log = new List<string>();
+        state.Ask();
+        var rig = new Rig(() => Column(Builder.VStack(
+            Builder.Spacer().RowH(20f).Clickable(new HitResult.ButtonHit("row"), _ => log.Add("row")),
+            Choices(state, log)), 220f));
+        return (rig, state, log);
+    }
+
+    [Fact]
+    public void Narrow_choices_consume_and_dismiss_on_a_press_on_a_row_painted_before_them()
+    {
+        var (rig, state, log) = ChoicesBelowARow();
+        state.IsAsking.ShouldBeTrue();
+        rig.PressCentre(rig.Region(h => h is HitResult.ButtonHit { Action: "row" }));
+        state.IsAsking.ShouldBeFalse("a press outside the strip closes it, narrow form or not");
+        log.ShouldBeEmpty("neither the row nor a choice runs");
+    }
+
+    [Fact]
+    public void Narrow_choices_consume_and_dismiss_on_a_press_right_of_the_column()
+    {
+        var (rig, state, log) = ChoicesBelowARow();
+        rig.Router.Handle(new InputEvent.MouseDown(350f, 250f, MouseButton.Left, InputModifier.None, 1)).ShouldBeTrue();
+        rig.Router.Handle(new InputEvent.MouseUp(350f, 250f, MouseButton.Left, InputModifier.None));
+        rig.Repaint();
+        state.IsAsking.ShouldBeFalse();
+        log.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Narrow_choices_close_on_Escape()
+    {
+        var (rig, state, log) = ChoicesBelowARow();
+        rig.Key(InputKey.Escape);
+        state.IsAsking.ShouldBeFalse();
+        log.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_press_on_the_narrow_strips_own_chrome_keeps_asking()
+    {
+        var (rig, state, log) = ChoicesBelowARow();
+        var chrome = rig.Region(h => h is HitResult.ChromeHit);
+        rig.PressCentre(chrome);
+        state.IsAsking.ShouldBeTrue();
+        log.ShouldBeEmpty();
+    }
+
     // ---- wireframe ----
 
     private static string Findings(Node tree, DesignScale scale, uint w, uint h)

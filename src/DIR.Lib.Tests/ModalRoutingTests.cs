@@ -230,4 +230,59 @@ public class ModalRoutingTests
         f.Fired.ShouldBe(["base-row", "base-shortcut"]);
         f.Back.Ui.PaintedModal.ShouldBeNull();
     }
+
+    [Fact]
+    public void A_Top_that_took_its_narrow_form_is_still_modal()
+    {
+        var renderer = new DeclarationStubRenderer(200, 200);
+        var widget = new DeclarationWidget(renderer);
+        var router = new InputRouter(widget.Ui, new BackgroundTaskTracker(), static () => { }) { Widgets = () => [widget] };
+        var fired = new List<string>();
+        var open = true;
+
+        void Paint()
+        {
+            var page = Layout.Builder.VStack(
+                Layout.Builder.Spacer().RowH(20f).Clickable(new HitResult.ChromeHit(), _ => fired.Add("base-row"))).Stretch();
+            Layout.Node? top = null;
+            if (open)
+            {
+                var at = new RectF32(120f, 100f, 0f, 0f);
+                var full = Layout.Builder.AnchoredTo(at,
+                    Layout.Builder.Box(400f, 20f).Clickable(new HitResult.ChromeHit(), _ => fired.Add("full")));
+                var narrow = Layout.Builder.AnchoredTo(at,
+                    Layout.Builder.Box(60f, 20f).Clickable(new HitResult.ChromeHit(), _ => fired.Add("narrow-card")));
+                top = full.OrWhenNarrow(narrow);
+            }
+
+            widget.Render(Layout.Builder.Modal(page, top, () => { open = false; fired.Add("dismissed"); }), new RectF32(0, 0, 200, 200));
+        }
+
+        bool Press(float x, float y) => router.Handle(new InputEvent.MouseDown(x, y, MouseButton.Left, InputModifier.None, 1));
+
+        Paint();
+        widget.Ui.PaintedModal.ShouldNotBeNull("the narrow form is what was painted, and it is still the modal's Top");
+
+        // On the narrow card: consumed, nothing closes.
+        Press(widget.Ui.PaintedModal!.Card.X + 5f, widget.Ui.PaintedModal.Card.Y + 5f).ShouldBeTrue();
+        fired.ShouldBe(["narrow-card"]);
+        fired.Clear();
+
+        // Outside the card, on the page row and on empty space.
+        Press(190f, 10f).ShouldBeTrue();
+        fired.ShouldBe(["dismissed"]);
+
+        open = true;
+        fired.Clear();
+        Paint();
+        Press(190f, 190f).ShouldBeTrue();
+        fired.ShouldBe(["dismissed"]);
+
+        open = true;
+        fired.Clear();
+        Paint();
+        router.Handle(new InputEvent.KeyDown(InputKey.Escape, InputModifier.None)).ShouldBeTrue();
+        fired.ShouldBe(["dismissed"]);
+        fired.ShouldNotContain("base-row");
+    }
 }
