@@ -1961,7 +1961,7 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
                     continue;
                 }
 
-                if (node.HoverBackground is not null || node.PressedBackground is not null)
+                if (node.HoverBackground is not null || node.FocusHoverBackground is not null || node.PressedBackground is not null)
                 {
                     return node;
                 }

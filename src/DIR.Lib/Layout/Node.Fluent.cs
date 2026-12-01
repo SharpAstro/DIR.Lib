@@ -77,6 +77,9 @@ public abstract partial record Node
     /// motion; without one this is inert.</summary>
     public Node BgHover(RGBAColor32 color) => this with { HoverBackground = color };
 
+    /// <summary>Fill for a node that is both hovered and the list cursor's row. See <see cref="Node.FocusHoverBackground"/>.</summary>
+    public Node BgFocusHover(RGBAColor32 color) => this with { FocusHoverBackground = color };
+
     /// <summary>Paint <paramref name="color"/> instead of <see cref="Node.Bg"/> while the pointer is over the nearest
     /// enclosing node with a hit (see <see cref="Node.HitHoverBackground"/>).</summary>
     public Node BgHoverWithHit(RGBAColor32 color) => this with { HitHoverBackground = color };

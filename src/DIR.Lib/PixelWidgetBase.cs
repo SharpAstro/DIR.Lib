@@ -1584,7 +1584,7 @@ namespace DIR.Lib
                 // (WindowUiSettings.IsCoveredBySurface), and the surface's own note when it is one.
                 var paintOrder = Ui.NotePaintedNode();
 
-                if (node.Hit is not null || node.HoverBackground is not null || node.IsSelected)
+                if (node.Hit is not null || node.HoverBackground is not null || node.FocusHoverBackground is not null || node.IsSelected)
                 {
                     rowScopes.Push((arrangedNode.Depth, bounds, node.IsSelected, paintOrder));
                 }
@@ -1646,9 +1646,12 @@ namespace DIR.Lib
                 // what the pointer is over are the same rectangle by construction -- the guarantee the
                 // click region below already has. A node with no HoverBackground, or a host that sets no
                 // Pointer, paints exactly as it did before.
-                // Pressed outranks hover, hover outranks focus, and a disabled node shows neither pressed nor hover.
+                // Pressed outranks a hovered focus row (FocusHoverBackground, else FocusBackground), which outranks
+                // hover, hover outranks focus, and a disabled node shows neither pressed nor hover.
                 var nodeFill = !disabled && node.PressedBackground is { } pressed
                         && PressedWithin(bounds, openPopoverDepth >= 0, paintOrder) ? pressed
+                    : !disabled && (node.FocusHoverBackground ?? node.FocusBackground) is { } focusHover
+                        && CursorIsOn(node.Hit) && PointerWithin(bounds, openPopoverDepth >= 0, paintOrder) ? focusHover
                     : !disabled && node.HoverBackground is { } hover && PointerWithin(bounds, openPopoverDepth >= 0, paintOrder) ? hover
                     // A part of a control lights with the nearest enclosing hit (a knob with its track).
                     : !disabled && node.HitHoverBackground is { } partHover && hitScopes.Count > 0
