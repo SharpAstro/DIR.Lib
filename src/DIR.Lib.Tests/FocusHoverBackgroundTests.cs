@@ -36,12 +36,13 @@ public class FocusHoverBackgroundTests
         public TestWidget Widget { get; }
         public InputRouter Router { get; }
         public Layout.Node Root;
+        public int Redraws;
 
         public Harness(Layout.Node root)
         {
             Root = root;
             Widget = new TestWidget(Renderer);
-            Router = new InputRouter(Widget.Ui, new BackgroundTaskTracker(), () => { })
+            Router = new InputRouter(Widget.Ui, new BackgroundTaskTracker(), () => Redraws++)
             {
                 Widgets = () => [Widget],
             };
@@ -128,13 +129,62 @@ public class FocusHoverBackgroundTests
     }
 
     [Fact]
-    public void Disabled_ShowsNoHoverFill()
+    public void Disabled_HoveringTheCursorRow_PaintsTheFocusFill_NotFocusHoverOrHover()
     {
+        // Focus is not gated by disabled (the cursor can sit on a disabled row); hover, focus-hover and pressed are.
         var h = Make(Row(true, disabled: true), true);
+        var unhovered = h.Pixel(30, 30);
+        unhovered.ShouldBe(Sel, "the cursor's row paints the focus fill even when disabled");
+
         h.Move(30, 30);
         h.Paint();
+
+        h.Pixel(30, 30).ShouldBe(unhovered, "the pointer changes nothing on a disabled row");
         h.Pixel(30, 30).ShouldNotBe(SelHot);
         h.Pixel(30, 30).ShouldNotBe(Hot);
+    }
+
+    [Fact]
+    public void Disabled_HoveredWithNoCursor_PaintsNoHoverFill()
+    {
+        var h = Make(Row(true, disabled: true), false);
+        var rest = h.Pixel(30, 30);
+
+        h.Move(30, 30);
+        h.Paint();
+
+        h.Pixel(30, 30).ShouldBe(rest, "a disabled row has no hover fill");
+        h.Pixel(30, 30).ShouldNotBe(Hot);
+        h.Pixel(30, 30).ShouldNotBe(SelHot);
+    }
+
+    [Fact]
+    public void TheRouterAsksForAFrame_WhenThePointerEntersAndLeavesANodeWithOnlyAFocusHoverFill()
+    {
+        // No HoverBackground and no pressed fill: only the router's hover gate (InputRouter.ResolveHoverNode) can see this node.
+        var h = new Harness(Layout.Builder.Spacer().Stretch().Bg(Rest).BgFocusHover(SelHot));
+        h.Redraws = 0;
+
+        h.Move(30, 30);
+        h.Redraws.ShouldBe(1, "entering the node changes what the frame shows");
+        h.Move(31, 31);
+        h.Redraws.ShouldBe(1, "moving inside it does not");
+        h.Move(5, 5);
+        h.Redraws.ShouldBe(2, "leaving it does");
+    }
+
+    [Fact]
+    public void ARevealedNode_ShowsWhilePointerIsInItsFocusHoverRow()
+    {
+        // The row has no hit, no HoverBackground and is not selected: only FocusHoverBackground makes it a row scope (PixelWidgetBase).
+        var revealed = Layout.Builder.Spacer().WFixed(10).HStar().Bg(Hot).RevealOnRowHover();
+        var row = Layout.Builder.HStack(Layout.Builder.Spacer().Stretch(), revealed).Stretch().Bg(Rest).BgFocusHover(SelHot);
+        var h = new Harness(row);
+
+        h.Pixel(45, 30).ShouldBe(Rest, "hidden at rest");
+        h.Move(15, 30);   // in the row, far from the revealed node
+        h.Paint();
+        h.Pixel(45, 30).ShouldBe(Hot, "shown while the pointer is in its row");
     }
 
     [Fact]

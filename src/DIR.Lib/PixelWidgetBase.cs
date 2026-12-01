@@ -1646,8 +1646,8 @@ namespace DIR.Lib
                 // what the pointer is over are the same rectangle by construction -- the guarantee the
                 // click region below already has. A node with no HoverBackground, or a host that sets no
                 // Pointer, paints exactly as it did before.
-                // Pressed outranks a hovered focus row (FocusHoverBackground, else FocusBackground), which outranks
-                // hover, hover outranks focus, and a disabled node shows neither pressed nor hover.
+                // Order: pressed, then a hovered cursor row (FocusHoverBackground, else FocusBackground), then hover,
+                // then focus. A disabled node shows none of pressed, focus-hover or hover.
                 var nodeFill = !disabled && node.PressedBackground is { } pressed
                         && PressedWithin(bounds, openPopoverDepth >= 0, paintOrder) ? pressed
                     : !disabled && (node.FocusHoverBackground ?? node.FocusBackground) is { } focusHover

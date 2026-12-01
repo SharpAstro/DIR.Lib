@@ -13,7 +13,7 @@ changed and why.
 
 **#349: a hovered focus row keeps its selection.** Additive, no binary break (init-only properties only).
 - New `Node.FocusHoverBackground` (init-only) with fluent `BgFocusHover(color)`. The painter now resolves the fill in this order: pressed, then focus and hover together (`FocusHoverBackground`, else `FocusBackground`), then hover, then focus, then `Background`. `LayoutDamage` signs and damages it consistently.
-- New `GroupedTreeTableStyle.FocusHoverFill` (init-only `RGBAColor32?`, null paints `FocusFill`), declared on every row as `BgFocusHover`.
+- New `GroupedTreeTableStyle.FocusHoverFill` (init-only `RGBAColor32?`). When set it is declared on every row as `BgFocusHover`; when null no focus-hover fill is declared, and a hovered cursor row paints `FocusFill` through the painter's fallback.
 - Behaviour change for consumers: a row that declares both a hover fill and a focus fill used to show the hover fill when the pointer was over the cursor's row, so the selection vanished under the pointer. It now shows the focus fill (or `FocusHoverBackground` when declared) whenever both apply.
 - Tests: `FocusHoverBackgroundTests`, and a hovered cursor row in `LayoutGroupedTreeTableTests`.
 
