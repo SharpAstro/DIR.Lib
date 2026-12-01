@@ -333,7 +333,9 @@ public sealed class WindowUiSettings
     /// Records that a modal's Top began painting in <paramref name="widget"/>. <paramref name="regionStart"/> and
     /// <paramref name="nodeStart"/> are how many regions and painted nodes the widget held BEFORE Top painted, so
     /// those at or after them are Top's. <paramref name="card"/> is where Top draws (a press outside it is an
-    /// outside press) and <paramref name="dismiss"/> what closes it.
+    /// outside press) and <paramref name="dismiss"/> what closes it. A surface matches the node it paints against the
+    /// modal's Top through <see cref="Layout.Node.IsArrangedFormOf"/>, so a Top that took its
+    /// <see cref="Layout.Node.NarrowForm"/> is still modal.
     /// </summary>
     public ModalClaim NoteModalPainted(object widget, int regionStart, int nodeStart, RectF32 card, Action? dismiss)
         => PaintedModal = new ModalClaim(widget, regionStart, nodeStart, card, dismiss);

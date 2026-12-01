@@ -1558,7 +1558,7 @@ namespace DIR.Lib
                     modalDepth = arrangedNode.Depth;
                     modalOverlay = declaredModal;
                 }
-                else if (modalOverlay is not null && modalClaim is null && ReferenceEquals(node, modalOverlay.Top))
+                else if (modalOverlay is not null && modalClaim is null && node.IsArrangedFormOf(modalOverlay.Top))
                 {
                     // Top begins here: everything this widget registers from now on is Top's. Noted before the
                     // node is captured or registers anything, so the counts are exactly what lay beneath.
