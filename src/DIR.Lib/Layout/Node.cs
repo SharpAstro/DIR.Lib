@@ -148,6 +148,15 @@ public abstract partial record Node
     public RGBAColor32? PressedBackground { get; init; }
 
     /// <summary>
+    /// Background painted while the pointer is over this node AND the keyboard cursor is on it (<see cref="FocusBackground"/>'s
+    /// condition), so a hovered focus row keeps its selection instead of showing plain hover. Order: pressed, then this
+    /// (falling back to <see cref="FocusBackground"/> when null and the node declares one), then <see cref="HoverBackground"/>,
+    /// <see cref="HitHoverBackground"/>, <see cref="FocusBackground"/>, <see cref="Background"/>. A disabled node never shows it.
+    /// Init-only, so the record's constructor keeps its shape. Treated like a hover fill for damage and hover targeting.
+    /// </summary>
+    public RGBAColor32? FocusHoverBackground { get; init; }
+
+    /// <summary>
     /// Background to paint instead of <see cref="Background"/> while the KEYBOARD cursor is on this
     /// node — the same idea as <see cref="HoverBackground"/>, for the other pointing device.
     /// <para>

@@ -82,6 +82,18 @@ namespace DIR.Lib.Tests
             Damage(tree, tree, null, (10f, 10f)).Count.ShouldBe(1);
         }
 
+        /// <summary>A node declaring only <c>FocusHoverBackground</c> still damages on a pointer enter and leave.</summary>
+        [Fact]
+        public void FocusHoverOnlyNodeDamagesWhenThePointerEntersAndLeaves()
+        {
+            var node = Arranged(Layout.Builder.Text("row").Bg(Plain) with { FocusHoverBackground = Lit }, 0, 0, 100, 40);
+            var tree = new[] { node };
+
+            Damage(tree, tree, null, (10f, 10f)).Count.ShouldBe(1);
+            Damage(tree, tree, (10f, 10f), null).Count.ShouldBe(1);
+            Damage(tree, tree, (10f, 10f), (80f, 30f)).ShouldBeEmpty();
+        }
+
         /// <summary>
         /// A node that VANISHED damages its old rect, which is the tooltip case.
         /// </summary>

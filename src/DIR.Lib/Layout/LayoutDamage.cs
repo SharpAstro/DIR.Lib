@@ -162,7 +162,10 @@ namespace DIR.Lib
 
             var background = n.PressedBackground is { } pressed && !n.IsDisabled
                     && Contains(bounds, pointer) && Contains(bounds, pressOrigin) ? pressed
-                : n.HoverBackground is { } hover && !n.IsDisabled && Contains(bounds, pointer) ? hover
+                // The signature holds no cursor: whether the cursor is on the node (FocusHoverBackground, FocusBackground)
+                // is resolved by the painter, and a cursor move needs a host repaint, as the FocusRing doc says. Hover alone
+                // is signed as HoverBackground ?? FocusHoverBackground, so entering and leaving still changes the signature.
+                : (n.HoverBackground ?? n.FocusHoverBackground) is { } hover && !n.IsDisabled && Contains(bounds, pointer) ? hover
                 : n.Background;
 
             var signature = n is Layout.Node.Leaf { Content: { } content }
@@ -296,7 +299,7 @@ namespace DIR.Lib
                 }
 
                 var hidden = hiddenDepth >= 0;
-                if (!hidden && (node.Node.Hit is not null || node.Node.HoverBackground is not null || node.Node.IsSelected))
+                if (!hidden && (node.Node.Hit is not null || node.Node.HoverBackground is not null || node.Node.FocusHoverBackground is not null || node.Node.IsSelected))
                 {
                     rows.Push((node.Depth, node.Bounds, node.Node.IsSelected));
                 }
