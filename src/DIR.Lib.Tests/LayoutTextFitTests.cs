@@ -222,10 +222,11 @@ public class LayoutTextFitTests
     }
 
     [Fact]
-    public void ASqueezedWStarRun_DoesNotDrawOverAFixedBlock()
+    public void ASqueezedWStarRun_DrawsNothingBesideAFixedBlock()
     {
-        // A filled block painted BEFORE the run, the red run squeezed to no room after it, and a transparent block
-        // that takes the rest: drawn whole, the red run would land on the white surface after the filled block.
+        // A filled block painted BEFORE the run, the red run squeezed to no room after it (drawn whole it would land
+        // beside the block, at x=60), and a transparent block that takes the rest: the whole row must equal the row
+        // with no text.
         var font = Path.Combine(AppContext.BaseDirectory, "Fonts", "DejaVuSans.ttf");
         var red = new RGBAColor32(200, 30, 30, 255);
         byte[] Row(string question)
