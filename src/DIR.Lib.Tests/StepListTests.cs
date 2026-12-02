@@ -129,7 +129,18 @@ public class StepListTests
         StepListItem[] steps = [new("a", StepPhase.None), new("b", StepPhase.None)];
         var rows = Texts(Arrange(Builder.StepList(steps, Theme, 15f)));
         rows.Count.ShouldBe(2);
-        rows[1].Bounds.Y.ShouldBeGreaterThanOrEqualTo(rows[0].Bounds.Y + rows[0].Bounds.Height - 0.001f);
+        // Row height is the mark's size (15); the 14 high text sits centred in it (tops 0.5 and 15.5), so any gap moves the second.
+        rows[0].Bounds.Y.ShouldBe(0.5f, 0.001f);
+        rows[1].Bounds.Y.ShouldBe(15.5f, 0.001f);
         rows[1].Bounds.X.ShouldBe(rows[0].Bounds.X);
+    }
+
+    [Fact]
+    public void A_step_name_cut_to_the_row_carries_its_whole_numbered_label_on_hover()
+    {
+        StepListItem[] steps = [new("remove-stars", StepPhase.None), new("denoise", StepPhase.Running)];
+        var texts = Texts(Arrange(Builder.StepList(steps, Theme, 15f)));
+        texts.Select(n => n.Node.Tooltip).ShouldBe(["1. remove-stars", "2. denoise"]);
+        texts.Select(n => n.Node.Tooltip).ShouldBe(texts.Select(n => TextOf(n).Value));
     }
 }
