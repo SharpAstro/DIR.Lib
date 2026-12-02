@@ -69,8 +69,8 @@ public readonly record struct ButtonGroupStyle(
     /// <summary>How much of the row's height a segment's background fills, centred: 1 fills it, 0.7 draws
     /// an inset pill. The press still covers the whole height, so an inset look costs no hit area. The pill is
     /// never shorter than its label's font size, so a row too short for the fraction (one terminal row) gives
-    /// the label the row rather than to the inset. The floor is the builder's <c>fontSize</c> in design units, mapped like
-    /// any Fixed extent: a cell-authored tree (one design unit a cell) passes a <c>fontSize</c> in rows, and a size
+    /// the label the row rather than to the inset. The floor is the builder's <c>fontSize</c> in design units, applied as the star's
+    /// Min clamp, which goes through <c>ToSurfaceX</c>/<c>ToSurfaceY</c> (plain rounding), not <c>MapExtent</c>: a cell-authored tree (one design unit a cell) passes a <c>fontSize</c> in rows, and a size
     /// that maps to 0 surface units gets no floor. A band shorter than the label grows to it.</summary>
     public float InsetFraction { get; init; } = 1f;
 
