@@ -9,6 +9,7 @@ namespace DIR.Lib.Tests;
 /// it measured fewer lines than it took in its column, and in pilot's chat each long reply's last line was drawn over the
 /// row below.
 /// </summary>
+[Collection(MeasureCountCollection.Name)]
 public class LayoutStackMeasureTests
 {
     // Eighteen 10-wide items, beside a 20-wide label and a 10-wide time with gaps of 5: in a row of 100 the items get 60,

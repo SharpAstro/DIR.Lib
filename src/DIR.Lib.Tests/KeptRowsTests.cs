@@ -7,6 +7,7 @@ namespace DIR.Lib.Tests;
 /// <see cref="KeptRows{TId, TKey}"/> keeps each row's node while its key stands, so the measure memo and a scrolled
 /// stack's kept extents (both keyed by node reference) hit for a host that builds its tree every frame (DIR.Lib #338).
 /// </summary>
+[Collection(MeasureCountCollection.Name)]
 public class KeptRowsTests(ITestOutputHelper output)
 {
     private const float Width = 600f;
