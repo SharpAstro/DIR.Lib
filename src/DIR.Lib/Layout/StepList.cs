@@ -89,7 +89,7 @@ public static partial class Builder
             var underWay = step.Phase is StepPhase.Running or StepPhase.Stopping;
             var label = numbered ? $"{i + 1}. {step.Label}" : step.Label;
             rows[i] = HStack(StepMark(step.Phase, theme, fontSize),
-                    Text(label, fontSize, underWay ? palette.BodyText : palette.DimText, TextAlign.Near, TextAlign.Center).WStar())
+                    Text(label, fontSize, underWay ? palette.BodyText : palette.DimText, TextAlign.Near, TextAlign.Center).WithTooltip(label).WStar())
                 .WithGap(StepGap).CrossCenter().WStar();
         }
         return VStack(rows).WStar();
