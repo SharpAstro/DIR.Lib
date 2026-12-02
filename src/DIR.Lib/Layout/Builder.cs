@@ -392,9 +392,12 @@ public static partial class Builder
 
             // The press covers the whole cell even when the look is an inset pill, so the hit sits on the
             // OUTER node: the engine binds a node's background and its hit to the same rect, so an inset
-            // background and a full-height hit cannot share one leaf.
+            // background and a full-height hit cannot share one leaf. The face is never shorter than its label
+            // (a Min of the font size): on a grid of whole rows a one-row segment split 1/8, 3/4, 1/8 floors the
+            // face to nothing and gives the row to the bottom spacer, so a terminal drew a switch of blank cells
+            // that still took clicks (pilot #1071). Where the band is taller than the label already, nothing moves.
             var cell = style.InsetFraction < 1f
-                ? VStack(Spacer().HStar(insetWeight), face.HStar(style.InsetFraction), Spacer().HStar(insetWeight))
+                ? VStack(Spacer().HStar(insetWeight), face.HStar(style.InsetFraction, min: fontSize), Spacer().HStar(insetWeight))
                 : face;
             cell = style.SegmentWidth is { } width ? cell.WFixed(width).HStar() : cell.WStar().HStar();
 

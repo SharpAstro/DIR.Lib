@@ -67,7 +67,9 @@ public readonly record struct ButtonGroupStyle(
     public float CornerRadius { get; init; }
 
     /// <summary>How much of the row's height a segment's background fills, centred: 1 fills it, 0.7 draws
-    /// an inset pill. The press still covers the whole height, so an inset look costs no hit area.</summary>
+    /// an inset pill. The press still covers the whole height, so an inset look costs no hit area. The pill is
+    /// never shorter than its label's font size, so a row too short for the fraction (one terminal row) gives
+    /// the label the row rather than to the inset.</summary>
     public float InsetFraction { get; init; } = 1f;
 
     /// <summary>A fixed width per segment in design units, or null to share the row equally.</summary>
