@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using DIR.Lib;
 using DIR.Lib.Layout;
+using SharpAstro.Png;
 using Shouldly;
 using Xunit;
 
@@ -11,10 +13,16 @@ namespace DIR.Lib.Tests;
 /// <summary>
 /// <see cref="Builder.StepMark"/> and <see cref="Builder.StepList"/>: each phase's mark and ink (the pending ring is the spinner's
 /// ring, a running step is the busy button's spinner), the names standing still whatever the phases, the numbers, and the running
-/// step's name in body text.
+/// step's name in body text. Pixel baselines step_marks_dark.png and step_marks_light.png: every phase's mark at two sizes, with
+/// no text in them, so a change to a font's hinting leaves them alone.
 /// </summary>
 public class StepListTests
 {
+    private static readonly bool UpdateBaselines = Environment.GetEnvironmentVariable("DIR_LIB_UPDATE_BASELINES") == "1";
+    private static readonly string FontPath = Path.Combine(AppContext.BaseDirectory, "Fonts", "DejaVuSans.ttf");
+    private static readonly string BaselineDir = Path.Combine(AppContext.BaseDirectory, "Baselines");
+    private static readonly string SourceBaselineDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Baselines");
+
     private static RGBAColor32 Hex(int rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 0xff);
 
     private static readonly UiPalette Palette = new()
@@ -142,5 +150,72 @@ public class StepListTests
         var texts = Texts(Arrange(Builder.StepList(steps, Theme, 15f)));
         texts.Select(n => n.Node.Tooltip).ShouldBe(["1. remove-stars", "2. denoise"]);
         texts.Select(n => n.Node.Tooltip).ShouldBe(texts.Select(n => TextOf(n).Value));
+    }
+
+    /// <summary>The light look: the notifications baselines' light palette, with a ring colour of its own.</summary>
+    private static readonly UiPalette LightPalette = NotificationsRenderTests.Light with { SeparatorStrong = new(176, 182, 192, 255) };
+
+    private sealed class Widget(Renderer<RgbaImage> renderer) : PixelWidgetBase<RgbaImage>(renderer)
+    {
+        public Node Tree { get; set; } = Builder.Box(0, 0);
+        public void Render(float w, float h)
+        {
+            BeginFrame();
+            RenderLayout(Tree, new RectF32(0, 0, w, h), FontPath, DesignScale.One);
+        }
+    }
+
+    /// <summary>
+    /// Every phase's mark, None to Skipped left to right, at 16 and 24 units, at a fixed motion time: what pins the glyphs' three
+    /// quarters of the box and the ring and spinner as pixels, where the tests above pin only their bounds and inks.
+    /// </summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void The_marks_of_every_phase(string look)
+    {
+        var palette = look == "dark" ? Palette : LightPalette;
+        var theme = new UiTheme { Palette = palette, Metrics = Theme.Metrics };
+        Node Row(float size) => Builder.HStack([.. Enum.GetValues<StepPhase>().Select(p => Builder.StepMark(p, theme, size))])
+            .WithGap(size * 0.75f).CrossCenter();
+        const uint W = 300u, H = 88u;
+        var renderer = new RgbaImageRenderer(W, H);
+        renderer.Surface.Clear(palette.ContentBg);
+        var widget = new Widget(renderer) { FontPath = FontPath, Tree = Builder.VStack(Row(16f), Row(24f)).WithGap(12f).Pad(12f) };
+        widget.Ui.MotionMilliseconds = 250;
+        widget.Render(W, H);
+        widget.Ui.IsMoving.ShouldBeTrue("the running and stopping spinners move");
+        CompareBaseline(renderer.Surface, $"step_marks_{look}.png");
+    }
+
+    private static void CompareBaseline(RgbaImage img, string name)
+    {
+        var baselinePath = Path.Combine(BaselineDir, name);
+        if (UpdateBaselines)
+        {
+            Directory.CreateDirectory(SourceBaselineDir);
+            Directory.CreateDirectory(BaselineDir);
+            var png = PngWriter.Encode(img.Pixels, img.Width, img.Height);
+            File.WriteAllBytes(Path.Combine(SourceBaselineDir, name), png);
+            File.WriteAllBytes(baselinePath, png);
+            return;
+        }
+
+        File.Exists(baselinePath).ShouldBeTrue($"Baseline '{name}' is missing; generate it with DIR_LIB_UPDATE_BASELINES=1.");
+        var baseline = PngReader.Decode(File.ReadAllBytes(baselinePath));
+        baseline.Width.ShouldBe(img.Width);
+        baseline.Height.ShouldBe(img.Height);
+        var maxDiff = 0;
+        for (var i = 0; i < baseline.Pixels.Length; i++)
+        {
+            maxDiff = Math.Max(maxDiff, Math.Abs(img.Pixels[i] - baseline.Pixels[i]));
+        }
+
+        if (maxDiff > 2)
+        {
+            var actualPath = Path.ChangeExtension(baselinePath, ".actual.png");
+            PngWriter.Save(actualPath, img.Pixels, img.Width, img.Height);
+            Assert.Fail($"Baseline mismatch for '{name}': max diff={maxDiff}. Actual saved to '{actualPath}'.");
+        }
     }
 }
