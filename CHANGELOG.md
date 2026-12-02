@@ -9,6 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.112
+
+**pilot #1071: an inset button-group face keeps its label's row.** No binary break.
+- Fix: `Builder.ButtonGroup` with `InsetFraction < 1` split each segment 1/8, 3/4, 1/8 by star weight. On a grid of whole rows (a terminal) a one-row segment floors those to 0, 0 and 1, so the bottom spacer took the row and the face got none: pilot-tui's Flights view switch drew blank cells that still took clicks. The face's star band now carries a Min of the label's font size, so the engine's clamp gives it the row. Where the band is taller than the label already (a GUI pill, or a terminal segment of several rows) nothing moves.
+- Tests: `LayoutButtonGroupTests` (a one-row inset segment on a cell grid gives its label the row at 0.75 and 0.6; a four-row one keeps its inset; the 30-unit pixel pill is still 18 units).
+
+Left to consumer flights: pilot pins 11.112 and checks its Flights view switch at `PixelAuthored` (one row high at 160x44 and 250x50).
+
 ## 11.111
 
 **#349: a hovered focus row keeps its selection.** Additive, no binary break (init-only properties only).

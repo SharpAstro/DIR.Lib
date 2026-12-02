@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Immutable;
 using System.Linq;
 using DIR.Lib;
@@ -136,6 +137,54 @@ public class LayoutButtonGroupTests
             Options(), Side.Mount, _ => { }, Style with { InsetFraction = 0.6f }));
 
         regions[1].Height.ShouldBe(30f, 0.5f, "the press covers the full row, not only the pill");
+    }
+
+    // On a grid of whole rows (a terminal: 8x16 design units a cell) a one-row inset segment split 1/8, 3/4, 1/8 floored
+    // its face to no row and gave the row to the bottom spacer: pilot's Flights view switch drew blank cells (pilot #1071).
+    // The face keeps the row; a taller segment keeps its inset, and the pixel pill is unchanged.
+    private sealed class CellCtx : Layout.IMeasureContext<int>
+    {
+        public Layout.Size<int> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length, 1);
+        public int ToSurface(float designUnits) => (int)MathF.Round(designUnits);
+        public int ToSurfaceX(float designUnits) => (int)MathF.Round(designUnits / 8f);
+        public int ToSurfaceY(float designUnits) => (int)MathF.Round(designUnits / 16f);
+    }
+
+    // Design units one to one, as pixels at scale 1.
+    private sealed class UnitCtx : Layout.IMeasureContext<float>
+    {
+        public Layout.Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length * 7f, fontSize);
+        public float ToSurface(float designUnits) => designUnits;
+        public float ToSurfaceX(float designUnits) => designUnits;
+        public float ToSurfaceY(float designUnits) => designUnits;
+    }
+
+    private static Rect<int> LabelOnCells(Layout.Node group, int rows, string label) =>
+        Layout.Engine.Arrange(group, new Rect<int>(0, 0, 60, rows), new CellCtx())
+            .Single(a => a.Node is Layout.Node.Leaf { Content: Layout.Content.Text { Value: var text } } && text == label).Bounds;
+
+    [Theory]
+    [InlineData(0.75f)]
+    [InlineData(0.6f)]
+    public void AnInsetSegmentOneRowHighOnACellGridGivesTheRowToItsLabel(float inset)
+    {
+        var group = Layout.Builder.ButtonGroup<Side>(Options(), Side.Mount, _ => { }, Style with { InsetFraction = inset });
+
+        LabelOnCells(group, 1, "Mount").Height.ShouldBe(1, "the label's face holds the one row");
+        LabelOnCells(group, 1, "Profile").Height.ShouldBe(1);
+    }
+
+    [Fact]
+    public void AnInsetSegmentTallerThanItsLabelKeepsItsInsetOnBothGrids()
+    {
+        var group = Layout.Builder.ButtonGroup<Side>(Options(), Side.Mount, _ => { }, Style with { InsetFraction = 0.6f });
+
+        // Four rows on the cell grid: the band is 0.6 of them, its spacers still there.
+        LabelOnCells(group, 4, "Mount").Height.ShouldBeLessThan(4);
+        // The 30-unit pixel row: the pill is 0.6 of it (18 units), taller than its 14-unit label, so the Min moves nothing.
+        var pill = Layout.Engine.Arrange(group.RowH(30f), new Rect<float>(0, 0, 300, 30), new UnitCtx())
+            .Single(a => a.Node is Layout.Node.Leaf { Content: Layout.Content.Text { Value: "Mount" } }).Bounds;
+        pill.Height.ShouldBe(18f, 0.5f);
     }
 
     // A group with nowhere to send a choice is a DISPLAY: nothing registers, so a press reaches the row
