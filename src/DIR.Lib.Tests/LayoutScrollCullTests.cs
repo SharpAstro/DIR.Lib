@@ -19,6 +19,7 @@ namespace DIR.Lib.Tests;
 /// test: that is what the extent was before culling, so a culled arrange has to land on the same number.
 /// </para>
 /// </remarks>
+[Collection(MeasureCountCollection.Name)]
 public class LayoutScrollCullTests(ITestOutputHelper output)
 {
     private const int Rows = 300;

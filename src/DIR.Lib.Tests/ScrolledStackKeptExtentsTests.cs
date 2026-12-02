@@ -10,6 +10,7 @@ namespace DIR.Lib.Tests;
 /// the arranged window and not the list's length (DIR.Lib #338). The rows are the shape <see cref="LayoutScrollCullTests"/>
 /// uses, built once and kept between frames, with a fresh stack built around them every frame.
 /// </summary>
+[Collection(MeasureCountCollection.Name)]
 public class ScrolledStackKeptExtentsTests(ITestOutputHelper output)
 {
     private const float Width = 600f;

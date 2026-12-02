@@ -7,6 +7,7 @@ namespace DIR.Lib.Tests;
 /// A subtree's measure is kept across frames, keyed by node reference, available size and the context's key, and within one
 /// pass no child is measured twice at the same available size (DIR.Lib #170, part 2).
 /// </summary>
+[Collection(MeasureCountCollection.Name)]
 public class LayoutMeasureMemoTests
 {
     private static readonly Layout.Size<float> Room = new(200f, 1000f);
