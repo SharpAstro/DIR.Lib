@@ -68,6 +68,7 @@ public static partial class Builder
     private const float BusyStopSquare = 9f;
     private const float BusyDefaultWidth = 140f;
     private const float BusySpinnerSize = 14f;
+    private const float SpinnerRingWidth = 2f;
     private const float BusyGap = 8f;
     private const float BusyEstimateGap = 10f;
     private const float BusyEstimateScale = 12f / 14f;
@@ -136,10 +137,7 @@ public static partial class Builder
         }
 
         var stopping = state.Phase == BusyPhase.Stopping;
-        var spinner = Overlay(
-            Spacer().WFixed(BusySpinnerSize).HFixed(BusySpinnerSize).Border(palette.SeparatorStrong, 2f, BusySpinnerSize / 2f),
-            Icon(IconKind.Spinner, BusySpinnerSize, stopping ? palette.DimText : palette.Accent)).WFixed(BusySpinnerSize).HFixed(BusySpinnerSize);
-        var busyPart = HStack(spinner, Text(stopping ? stoppingLabel : busyLabel, fontSize, palette.DimText, TextAlign.Near, TextAlign.Center))
+        var busyPart = HStack(Spinner(theme, BusySpinnerSize, stopping), Text(stopping ? stoppingLabel : busyLabel, fontSize, palette.DimText, TextAlign.Near, TextAlign.Center))
             .WithGap(BusyGap).CrossCenter().Pad(standard.PaddingX, 0f).WFixed(width).HFixed(height)
             // A press on the busy part is swallowed and starts nothing.
             .Clickable(new HitResult.ChromeHit(), null, CursorKind.Default);
@@ -168,4 +166,25 @@ public static partial class Builder
         var control = Overlay(row, Spacer().Stretch().Radius(radius).Border(edgeColour, standard.EdgeWidth, radius));
         return Row(Beside(estimate, state.PastEstimate ? palette.Warn : palette.DimText), control);
     }
+
+    /// <summary>
+    /// The busy mark on its own, the one <see cref="BusyButton"/> draws: the accent arc turning on a
+    /// <see cref="UiPalette.SeparatorStrong"/> ring, <paramref name="size"/> design units square. For a task's progress shown
+    /// outside its button, such as the step that is running in a list of a task's steps. <paramref name="stopping"/> draws the
+    /// arc in <see cref="UiPalette.DimText"/>, as a stopping busy button does.
+    /// </summary>
+    /// <remarks>Like the busy button's, it moves with <see cref="WindowUiSettings.MotionMilliseconds"/> and raises
+    /// <see cref="WindowUiSettings.IsMoving"/> while it is painted, so the host keeps frames coming. <see cref="StepMark"/> draws
+    /// it for a running step, and its ring alone for a step still to come.</remarks>
+    public static Node Spinner(UiTheme theme, float size = BusySpinnerSize, bool stopping = false)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        var palette = theme.Palette;
+        return Overlay(SpinnerRing(palette, size), Icon(IconKind.Spinner, size, stopping ? palette.DimText : palette.Accent))
+            .WFixed(size).HFixed(size);
+    }
+
+    /// <summary>The ring a spinner's arc turns on, <paramref name="size"/> design units square.</summary>
+    private static Node SpinnerRing(UiPalette palette, float size)
+        => Spacer().WFixed(size).HFixed(size).Border(palette.SeparatorStrong, SpinnerRingWidth, size / 2f);
 }

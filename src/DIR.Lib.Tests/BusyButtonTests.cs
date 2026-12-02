@@ -149,6 +149,29 @@ public class BusyButtonTests
         arranged.Any(n => n.Node is Node.Leaf { Content: Content.Icon { Kind: IconKind.Spinner } }).ShouldBeFalse();
     }
 
+    private static ArrangedNode<float> Arc(List<ArrangedNode<float>> a) => a.Single(n => n.Node is Node.Leaf { Content: Content.Icon { Kind: IconKind.Spinner } });
+
+    private static RGBAColor32 InkOfIcon(ArrangedNode<float> icon) => ((Content.Icon)((Node.Leaf)icon.Node).Content).Color;
+
+    [Fact]
+    public void A_spinner_alone_is_the_busy_buttons_mark_at_the_size_asked()
+    {
+        var alone = Arrange(Builder.Spinner(Theme, 20f));
+        var arc = Arc(alone);
+        InkOfIcon(arc).ShouldBe(Palette.Accent);
+        arc.Bounds.Width.ShouldBe(20f);
+        arc.Bounds.Height.ShouldBe(20f);
+        alone.ShouldContain(n => n.Node.BorderStyle != null && n.Node.BorderStyle.Color == Palette.SeparatorStrong, "the ring the arc turns on");
+
+        var stopping = Arc(Arrange(Builder.Spinner(Theme, stopping: true)));
+        InkOfIcon(stopping).ShouldBe(Palette.DimText, "a stopping task's arc, as in a stopping busy button");
+
+        var inButton = Arc(Arrange(Busy(BusyState.Busy)));
+        inButton.Bounds.Width.ShouldBe(stopping.Bounds.Width, "the busy button draws this spinner at the default size");
+        InkOfIcon(inButton).ShouldBe(Palette.Accent);
+        InkOfIcon(Arc(Arrange(Busy(BusyState.Stopping)))).ShouldBe(Palette.DimText);
+    }
+
     [Fact]
     public void Failed_is_the_rest_button_with_the_reason_in_Error()
     {

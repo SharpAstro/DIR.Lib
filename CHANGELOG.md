@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.113
+
+**A task's steps, each marked where it is: `Builder.StepList`, `Builder.StepMark` and `Builder.Spinner`.** Additive, no binary break.
+- New `Builder.Spinner(theme, size = 14, stopping = false)`: the accent arc turning on a `SeparatorStrong` ring, `size` design units square, the arc in `DimText` when stopping. It is the mark `Builder.BusyButton` draws, which now builds its spinner through it, so the two cannot drift. Like the busy button's, it moves with the motion clock and raises `IsMoving` while painted.
+- New `StepPhase` (None, Pending, Running, Stopping, Done, Failed, Skipped) and `Builder.StepMark(phase, theme, size)`: nothing with its room kept, the spinner's empty ring, the spinner, the dimmed spinner, a Success tick, an Error warning, a DimText dash. One mark for every list or tree that says where a task's steps are; the ring a step waits with is the ring its spinner turns on.
+- New `StepListItem(Label, Phase)` and `Builder.StepList(steps, theme, fontSize, numbered = true)`: the steps one to a row, each after its mark and its number, the step under way in BodyText and the rest in DimText. Every row keeps its mark's room, so the names stand still as a run starts, moves on and ends. A later field of `StepListItem` is an init-only property.
+- Nothing a consumer already draws changes: the busy button's tree and its pixel baseline are as before.
+- Tests: `BusyButtonTests.A_spinner_alone_is_the_busy_buttons_mark_at_the_size_asked`; `StepListTests` (each phase's mark and ink, the pending ring is the spinner's, the names stand still across phases, numbers and inks of the rows, no gap between rows).
+
+Left to consumer flights: tianwen pins 11.113 for its Enhance popover's step list. A step tree with its own marks (tianwen's workbench) can take `StepMark`; its "stale" and "derived" states have no phase yet.
+
 ## 11.112
 
 **pilot #1071: an inset button-group face keeps its label's row.** No binary break.
