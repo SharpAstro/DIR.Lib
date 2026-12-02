@@ -174,13 +174,44 @@ public class LayoutButtonGroupTests
         LabelOnCells(group, 1, "Profile").Height.ShouldBe(1);
     }
 
+    // Pilot's Flights view switch is built from icon faces.
+    [Theory]
+    [InlineData(0.75f)]
+    [InlineData(0.6f)]
+    public void AnInsetIconSegmentOneRowHighOnACellGridGivesTheRowToItsIcon(float inset)
+    {
+        Layout.ButtonGroupOption<Side>[] options =
+        [
+            new(Side.Mount, Icon: Layout.IconKind.Check),
+            new(Side.Profile, Icon: Layout.IconKind.Grid),
+        ];
+        var group = Layout.Builder.ButtonGroup<Side>(options, Side.Mount, _ => { }, Style with { InsetFraction = inset });
+
+        var icons = Layout.Engine.Arrange(group, new Rect<int>(0, 0, 60, 1), new CellCtx())
+            .Where(a => a.Node is Layout.Node.Leaf { Content: Layout.Content.Icon }).ToList();
+
+        icons.Count.ShouldBe(2);
+        icons.ShouldAllBe(a => a.Bounds.Height == 1, "the icon's face holds the one row");
+    }
+
+    [Fact]
+    public void AnInsetSegmentShorterThanItsLabelGrowsToTheLabelOnAPixelRow()
+    {
+        var group = Layout.Builder.ButtonGroup<Side>(Options(), Side.Mount, _ => { }, Style with { InsetFraction = 0.5f });
+
+        // Half of 20 units is 10, under the 14-unit label: the pill grows to the label.
+        var pill = Layout.Engine.Arrange(group.RowH(20f), new Rect<float>(0, 0, 300, 20), new UnitCtx())
+            .Single(a => a.Node is Layout.Node.Leaf { Content: Layout.Content.Text { Value: "Mount" } }).Bounds;
+        pill.Height.ShouldBe(14f, 0.5f);
+    }
+
     [Fact]
     public void AnInsetSegmentTallerThanItsLabelKeepsItsInsetOnBothGrids()
     {
         var group = Layout.Builder.ButtonGroup<Side>(Options(), Side.Mount, _ => { }, Style with { InsetFraction = 0.6f });
 
         // Four rows on the cell grid: the band is 0.6 of them, its spacers still there.
-        LabelOnCells(group, 4, "Mount").Height.ShouldBeLessThan(4);
+        LabelOnCells(group, 4, "Mount").Height.ShouldBe(3, "the face keeps its 0.6 band, rounded to whole rows");
         // The 30-unit pixel row: the pill is 0.6 of it (18 units), taller than its 14-unit label, so the Min moves nothing.
         var pill = Layout.Engine.Arrange(group.RowH(30f), new Rect<float>(0, 0, 300, 30), new UnitCtx())
             .Single(a => a.Node is Layout.Node.Leaf { Content: Layout.Content.Text { Value: "Mount" } }).Bounds;
