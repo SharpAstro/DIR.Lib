@@ -26,6 +26,26 @@ namespace DIR.Lib.Notifications
         /// <summary>The cross at the top right of a fading toast: dismisses it. Painted over the card, so its click
         /// does not reach the card's <see cref="Toast"/> region.</summary>
         Close,
+        /// <summary>The bar's edge handle (11.114): a floating overlay tab, 26 x 80 design units at the window's right edge. A page-wide
+        /// check treats a region with this part as a floating overlay, as it does the open bar. Toggles the bar.</summary>
+        Handle,
+        /// <summary>The pin in the open bar's header: switches the bar between over the page and docked beside it.</summary>
+        Pin,
+    }
+
+    /// <summary>How the edge handle is tinted: neutral (the bar's surface), new (the accent: something arrived while collapsed), needs-you (the warning colour: a card rings).</summary>
+    public enum NotificationsHandleTint
+    {
+        Neutral,
+        New,
+        NeedsYou,
+    }
+
+    /// <summary>How the open bar sits: over the right of the page (a press outside collapses it) or docked, the page and the bar side by side.</summary>
+    public enum NotificationBarMode
+    {
+        Over,
+        Docked,
     }
 
     /// <summary>What a region of the notifications UI is, so a host can tell hover and clicks apart. <see cref="Id"/> is zero for the parts that name no notification.</summary>
@@ -42,10 +62,48 @@ namespace DIR.Lib.Notifications
     public sealed class NotificationsState
     {
         /// <summary>True when the side bar covers the right of the page; false when only the strip shows.</summary>
-        public bool Open { get; set; }
+        public bool Open
+        {
+            get => _open;
+            set
+            {
+                _open = value;
+                if (value)
+                {
+                    NewWhileCollapsed = false;
+                }
+            }
+        }
+
+        private bool _open;
+        private long _seenPosted;
 
         /// <summary>Flips <see cref="Open"/>.</summary>
         public void Toggle() => Open = !Open;
+
+        /// <summary>Over the page (the default) or docked beside it. Only read when the host turns on <see cref="NotificationsStyle.EdgeHandle"/>.</summary>
+        public NotificationBarMode Mode { get; set; }
+
+        /// <summary>Flips <see cref="Mode"/>: what the header's pin does.</summary>
+        public void TogglePin() => Mode = Mode == NotificationBarMode.Docked ? NotificationBarMode.Over : NotificationBarMode.Docked;
+
+        /// <summary>True when a notification arrived while the bar was collapsed and the bar has not been opened since; held here, cleared on open.</summary>
+        public bool NewWhileCollapsed { get; private set; }
+
+        /// <summary>
+        /// Tells the state what the feed holds, once per frame: a notification posted since the last call sets
+        /// <see cref="NewWhileCollapsed"/> while the bar is collapsed; an open bar has seen everything.
+        /// </summary>
+        public void Observe(NotificationFeed feed)
+        {
+            ArgumentNullException.ThrowIfNull(feed);
+            if (feed.PostedCount != _seenPosted && !_open)
+            {
+                NewWhileCollapsed = true;
+            }
+
+            _seenPosted = feed.PostedCount;
+        }
 
         /// <summary>Scrolls the list in the open bar.</summary>
         public ListScrollController ListScroll { get; } = new();
@@ -89,6 +147,27 @@ namespace DIR.Lib.Notifications
         /// <see cref="From(UiPalette)"/> takes <see cref="UiPalette.ContentBg"/>.
         /// </summary>
         public RGBAColor32 Page { get => _page ?? Surface; init => _page = value; }
+
+        private readonly RGBAColor32? _accent;
+
+        /// <summary>The "new" tint of the edge handle. Defaults to <see cref="Info"/>; <see cref="From(UiPalette)"/> takes <see cref="UiPalette.Accent"/>.</summary>
+        public RGBAColor32 Accent { get => _accent ?? Info; init => _accent = value; }
+
+        /// <summary>
+        /// The edge handle's fill and the ink of its chevron for <paramref name="tint"/>: <see cref="Surface"/> (neutral),
+        /// <see cref="Accent"/> (new) or <see cref="Warn"/> (needs you), each moved toward <see cref="Text"/> until it reaches
+        /// 3:1 against <see cref="Page"/> (<see cref="OnPage"/>), the chevron the ink that reaches 3:1 on that fill.
+        /// </summary>
+        public (RGBAColor32 Fill, RGBAColor32 Ink) HandleColors(NotificationsHandleTint tint)
+        {
+            var fill = OnPage(tint switch
+            {
+                NotificationsHandleTint.NeedsYou => Warn,
+                NotificationsHandleTint.New => Accent,
+                _ => Surface,
+            });
+            return (fill, CrossOn(fill));
+        }
 
         /// <summary>
         /// Ink on a filled severity button. Null (the default) derives it per severity as black or white, whichever
@@ -235,6 +314,7 @@ namespace DIR.Lib.Notifications
             Edge = p.Edge,
             Page = p.ContentBg,
             OneHue = p.IsOneHue,
+            Accent = p.Accent,
             Info = p.Info,
             Warn = p.Warn,
             Error = p.Error,
@@ -291,6 +371,27 @@ namespace DIR.Lib.Notifications
         public float CountdownHeight { get; init; } = 3f;
         /// <summary>The key that toggles the bar.</summary>
         public KeyChord ToggleKey { get; init; } = new(InputKey.N, InputModifier.Ctrl);
+
+        /// <summary>
+        /// Opt in (11.114, #280) to the edge handle and the bar's modes. Off (the default), <c>Build</c> draws exactly what it did
+        /// before. On: the handle (a floating overlay tab, <see cref="HandleWidth"/> x <see cref="HandleHeight"/>, vertically centred at
+        /// the window's right edge, taking no layout room), an open bar that is a modal while <see cref="NotificationsState.Mode"/> is
+        /// Over (a press outside collapses it), and docked beside the page (page Star, bar fixed at <see cref="BarWidth"/>) when it is
+        /// Docked, with a pin in the header (when <see cref="Theme"/> is set).
+        /// </summary>
+        public bool EdgeHandle { get; init; }
+
+        /// <summary>Width of the edge handle, in design units.</summary>
+        public float HandleWidth { get; init; } = 26f;
+
+        /// <summary>Height of the edge handle, in design units.</summary>
+        public float HandleHeight { get; init; } = 80f;
+
+        /// <summary>Size of the handle's chevron.</summary>
+        public float HandleIconSize { get; init; } = 16f;
+
+        /// <summary>The theme the header pin (an <c>IconToggle</c>) is drawn from. Null leaves the pin out.</summary>
+        public UiTheme? Theme { get; init; }
     }
 
     /// <summary>
@@ -315,7 +416,11 @@ namespace DIR.Lib.Notifications
             ArgumentNullException.ThrowIfNull(style);
 
             Node fill;
-            if (state.Open)
+            if (style.EdgeHandle)
+            {
+                fill = BuildWithHandle(page, feed, state, colors, style);
+            }
+            else if (state.Open)
             {
                 fill = Builder.Overlay(page, BarLayer(feed, state, colors, style));
             }
@@ -370,6 +475,84 @@ namespace DIR.Lib.Notifications
 #pragma warning restore CS0618
             return new RectF32(content.Right - style.Margin - style.ToastWidth, content.Y + style.Margin,
                 style.ToastWidth, height);
+        }
+
+        /// <summary>
+        /// How the edge handle is tinted now: needs-you while something rings, new while a notification arrived with the bar collapsed
+        /// (held on <paramref name="state"/>, cleared on open; the host calls <see cref="NotificationsState.Observe"/> each frame), else neutral.
+        /// </summary>
+        public static NotificationsHandleTint HandleTint(NotificationFeed feed, NotificationsState state)
+        {
+            ArgumentNullException.ThrowIfNull(feed);
+            ArgumentNullException.ThrowIfNull(state);
+            return feed.BellCount > 0 ? NotificationsHandleTint.NeedsYou
+                : state.NewWhileCollapsed && !state.Open ? NotificationsHandleTint.New
+                : NotificationsHandleTint.Neutral;
+        }
+
+        private static Node BuildWithHandle(Node page, NotificationFeed feed, NotificationsState state,
+            NotificationsColors c, NotificationsStyle s)
+        {
+            var handle = HandleLayer(feed, state, c, s);
+            if (!state.Open)
+            {
+                var toasts = ToastsOf(feed, s);
+                var body = toasts.Count == 0 ? page : Builder.Overlay(page, ToastLayer(toasts, feed, c, s, s.Corner));
+                return Builder.Overlay(body, handle);
+            }
+
+            var pin = PinButton(state, s);
+            if (state.Mode == NotificationBarMode.Docked)
+            {
+                // Docked: page and bar side by side, the page a star and the bar its fixed width; the handle floats over the seam.
+                var docked = ListFrame(feed, state, c, s, pin).BorderLeft(c.Separator).WithCursor(CursorKind.Default).HStar();
+                return Builder.Overlay(Builder.Dock(page, Builder.Right(docked, s.BarWidth)), handle);
+            }
+
+            // Over: a modal whose card is the bar alone (an Anchored Top, so the engine takes the bar's rect as the card), so a
+            // press outside the bar collapses it. The handle is painted after the modal; a press on it is outside the card too,
+            // and collapses the bar just as its own toggle does.
+            var bar = ListFrame(feed, state, c, s, pin).BorderLeft(c.Separator).WithCursor(CursorKind.Default)
+                .AsSurface().WFixed(s.BarWidth).HStar();
+            return Builder.Overlay(Builder.Modal(page, Builder.Anchored(bar, DockSide.Right), () => state.Open = false), handle);
+        }
+
+        private static Node? PinButton(NotificationsState state, NotificationsStyle s)
+        {
+            if (s.Theme is not { } theme)
+            {
+                return null;
+            }
+
+            var docked = state.Mode == NotificationBarMode.Docked;
+            return Builder.IconToggle(IconKind.Pin, docked, _ => state.TogglePin(), theme,
+                docked ? "Docked beside the page: press to let the bar open over it" : "Open over the page: press to dock the bar beside it",
+                hit: new NotificationHit(NotificationPart.Pin));
+        }
+
+        private static Node HandleLayer(NotificationFeed feed, NotificationsState state, NotificationsColors c, NotificationsStyle s)
+        {
+            var (fill, ink) = c.HandleColors(HandleTint(feed, state));
+            var chevron = Builder.Icon(state.Open ? IconKind.CaretRight : IconKind.CaretLeft, s.HandleIconSize, ink);
+            var tab = Builder.HStack(chevron).CrossCenter()
+                .Bg(fill)
+                .Radius(Math.Min(c.CornerRadius, s.HandleWidth / 2f))
+                .Clickable(new NotificationHit(NotificationPart.Handle), _ => state.Toggle(), CursorKind.Pointer)
+                .WithTooltip(state.Open ? "Collapse notifications" : "Open notifications", DockSide.Left)
+                .WFixed(s.HandleWidth).HFixed(s.HandleHeight);
+            // The ToggleKey lives on the strip when there is one; a strip-less host gets it here.
+            if (s.StripWidth <= 0f)
+            {
+                tab = tab.WithShortcut(s.ToggleKey);
+            }
+
+            // At the window's right edge, vertically centred; an open bar puts it on its left edge. A layer takes no layout room.
+            var row = state.Open
+                ? Builder.HStack(Builder.Spacer().WStar(), tab,
+                    // A transparent fill, so a cell surface keeps the bar's width instead of rounding an empty extent away.
+                    Builder.Spacer().Bg(new RGBAColor32(0, 0, 0, 0)).WFixed(s.BarWidth))
+                : Builder.HStack(Builder.Spacer().WStar(), tab);
+            return Builder.VStack(Builder.Spacer().HStar(), row.CrossCenter().WStar(), Builder.Spacer().HStar()).Stretch();
         }
 
         /// <summary>The notification a hit names as a toast, for the host to pass to <see cref="NotificationFeed.PointerOver"/>; null otherwise.</summary>
@@ -622,24 +805,24 @@ namespace DIR.Lib.Notifications
             return ListFrame(feed, state, colors, style).WStar().HStar();
         }
 
-        private static Node BarLayer(NotificationFeed feed, NotificationsState state, NotificationsColors c, NotificationsStyle s)
+        private static Node BarLayer(NotificationFeed feed, NotificationsState state, NotificationsColors c, NotificationsStyle s, Node? pin = null)
         {
-            var bar = ListFrame(feed, state, c, s).BorderLeft(c.Separator)
+            var bar = ListFrame(feed, state, c, s, pin).BorderLeft(c.Separator)
                 .WithCursor(CursorKind.Default)
                 .AsSurface()   // over the page's right: nothing of the page beneath it gets the pointer
                 .WFixed(s.BarWidth).HStar();
             return Builder.HStack(Builder.Spacer().WStar().HStar(), bar).Stretch();
         }
 
-        private static Node ListFrame(NotificationFeed feed, NotificationsState state, NotificationsColors c, NotificationsStyle s)
+        private static Node ListFrame(NotificationFeed feed, NotificationsState state, NotificationsColors c, NotificationsStyle s, Node? pin = null)
         {
-            var header = Builder.HStack(
-                    Builder.Text("Notifications", s.FontSize, c.Text).WStar(),
-                    Builder.HStack(Builder.Text("Clear", s.FontSize, feed.History.Count > 0 ? c.Text : c.Dim, TextAlign.Center).WAuto())
-                        .Pad(s.Padding, 2f)
-                        .Bg(c.Card)
-                        .Clickable(new NotificationHit(NotificationPart.Clear), _ => feed.Clear(), CursorKind.Pointer)
-                        .WAuto())
+            var title = Builder.Text("Notifications", s.FontSize, c.Text).WStar();
+            var clear = Builder.HStack(Builder.Text("Clear", s.FontSize, feed.History.Count > 0 ? c.Text : c.Dim, TextAlign.Center).WAuto())
+                .Pad(s.Padding, 2f)
+                .Bg(c.Card)
+                .Clickable(new NotificationHit(NotificationPart.Clear), _ => feed.Clear(), CursorKind.Pointer)
+                .WAuto();
+            var header = (pin is null ? Builder.HStack(title, clear) : Builder.HStack(title, pin, clear))
                 .WithGap(s.Gap).CrossCenter().WStar();
 
             var rows = new List<Node>();

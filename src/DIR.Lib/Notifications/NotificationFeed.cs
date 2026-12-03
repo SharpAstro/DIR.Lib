@@ -52,6 +52,10 @@ namespace DIR.Lib.Notifications
         /// <summary>Rises on every change a view could show; a host repaints when it moved.</summary>
         public long Version { get; private set; }
 
+        /// <summary>How many notifications have been posted, ever. It only rises (a dismiss or a prune does not lower it), so a host or
+        /// <see cref="NotificationsState.Observe"/> can tell that something arrived since it last looked.</summary>
+        public long PostedCount { get; private set; }
+
         /// <summary>Raised after <see cref="Version"/> rises.</summary>
         public event Action? Changed;
 
@@ -66,6 +70,7 @@ namespace DIR.Lib.Notifications
         {
             ArgumentNullException.ThrowIfNull(notification);
             Advance(now);
+            PostedCount++;
             var stored = notification with { Id = _nextId++, Posted = now };
             _entries.Add(new Entry(stored));
             Touch();
