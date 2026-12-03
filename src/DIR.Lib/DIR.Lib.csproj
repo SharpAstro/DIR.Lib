@@ -87,7 +87,7 @@
   </ItemGroup>
 
   <!--
-    SharpAstro.Png decodes the PNG and animated PNG a prototype's image element names (Prototype/PrototypeImages.cs),
+    SharpAstro.Png decodes the PNG and animated PNG a prototype's image element names (Prototype/PrototypeAssets.cs and PictureSource.cs),
     so DIR.Lib now declares it directly. It was already in the runtime closure, through SharpAstro.Fonts (CBDT colour
     glyphs), but that floors it at 3.23, which has no PngReader.EnumerateFrames. This is the one pixel codec DIR.Lib
     references; the 4.0 release dropped the phantom SharpAstro.Tiff / .Exif / .Color.Icc declarations, and RenderToRgba
