@@ -1980,10 +1980,14 @@ namespace DIR.Lib
                             var pw = (int)MathF.Round(placed.Width);
                             var ph = (int)MathF.Round(placed.Height);
                             if (pw <= 0 || ph <= 0) break;
-                            // A drawing is rasterised at most at the surface's longer side (uniformly scaled down past
-                            // it) and the renderer scales those pixels to the placed rect, so the cost of a vector
-                            // picture follows the surface, not what the document declares. A bitmap ignores the size.
-                            var (rw, rh) = RasterSize(pw, ph, Math.Max(1L, Math.Max((long)Renderer.Width, Renderer.Height)));
+                            // A drawing is rasterised at most at ImageRasterSurfaces times the surface's longer
+                            // side (uniformly scaled down past it) and the renderer scales those pixels to the placed
+                            // rect, so the cost of a vector picture follows the surface, not what the document declares.
+                            // The allowance keeps a Cover overflow or a picture under a scrolled viewport sharp at the
+                            // usual few-fold overshoot; only a far larger one is upscaled (nearest sample). A bitmap
+                            // ignores the size.
+                            var (rw, rh) = RasterSize(pw, ph,
+                                Math.Max(1L, Math.Max((long)Renderer.Width, Renderer.Height)) * ImageRasterSurfaces);
                             var pixels = picture.Source.Pixels(rw, rh);
                             var dx = (int)MathF.Round(placed.X);
                             var dy = (int)MathF.Round(placed.Y);
@@ -2165,6 +2169,9 @@ namespace DIR.Lib
 
         /// <summary>The farthest from the origin, in surface pixels, a placed image may reach and still be drawn.</summary>
         private const float MaxImageExtent = 1 << 24;
+
+        /// <summary>How many surface-lengths a drawing may be rasterised at before it is scaled down.</summary>
+        private const long ImageRasterSurfaces = 4;
 
         /// <summary>
         /// The size to rasterise a picture placed <paramref name="width"/> x <paramref name="height"/> pixels at: the
