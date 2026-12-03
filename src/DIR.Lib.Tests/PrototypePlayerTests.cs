@@ -177,4 +177,62 @@ public sealed class PrototypePlayerTests
         rect.Width.ShouldBe(360f);
         rect.X.ShouldBe(180f, "centred");
     }
+
+    private const string WideScreenJson = """
+        { "width": 360, "height": 640, "entry": "a", "screens": [ { "id": "a", "root": {
+          "kind": "hstack", "gap": 0, "background": "PanelBg", "children": [
+            { "kind": "button", "text": "Near", "action": "set:inside=true" },
+            { "kind": "box", "width": 600, "height": 40, "color": "Accent" },
+            { "kind": "button", "text": "Far", "action": "set:outside=true" } ] } } ] }
+        """;
+
+    [Fact]
+    public void RenderClipsDrawingAndHitsToTheFittedRect()
+    {
+        var bounds = new RectF32(320, 30, 360, 640);
+        var renderer = new DeclarationStubRenderer(1000, 700);
+        var bare = new DeclarationStubRenderer(1000, 700);
+        var loaded = Prototype.Load(WideScreenJson);
+        loaded.Problems.ShouldBeEmpty();
+        var player = new PrototypePlayer<RgbaImage>(renderer, loaded.Document!, PrototypeKit.Theme, "stub.ttf");
+        var router = new InputRouter(player.Ui, new BackgroundTaskTracker(), () => { }) { Widgets = () => [player] };
+
+        renderer.ClipDepth.ShouldBe(0);
+        player.Render(bounds);
+        renderer.ClipDepth.ShouldBe(0, "the clip is pushed and popped");
+
+        // Every pixel outside the fitted rect is as the bare surface left it.
+        var got = renderer.Surface.Pixels;
+        var want = bare.Surface.Pixels;
+        var changedInside = false;
+        for (var y = 0; y < 700; y++)
+        {
+            for (var x = 0; x < 1000; x++)
+            {
+                var o = (y * 1000 + x) * 4;
+                var same = got.AsSpan(o, 4).SequenceEqual(want.AsSpan(o, 4));
+                var inside = x >= 320 && x < 680 && y >= 30 && y < 670;
+                if (inside) changedInside |= !same;
+                else same.ShouldBeTrue($"pixel {x},{y} outside the rect was painted");
+            }
+        }
+        changedInside.ShouldBeTrue("something was drawn inside the rect");
+
+        // The far button is laid out past the rect's right edge: no press reaches it.
+        player.GetRegisteredRegions().Where(r => r.Result is HitResult.ButtonHit { Action: "set:outside=true" })
+            .ShouldBeEmpty("a control wholly outside the rect registers no region");
+        router.Handle(new InputEvent.MouseDown(900f, 50f, MouseButton.Left, InputModifier.None, 1));
+        router.Handle(new InputEvent.MouseUp(900f, 50f, MouseButton.Left));
+        player.Render(bounds);
+        player.State.GetBool("outside").ShouldBeFalse();
+
+        var near = player.GetRegisteredRegions().Single(r => r.Result is HitResult.ButtonHit { Action: "set:inside=true" });
+        near.X.ShouldBeGreaterThanOrEqualTo(320f);
+        var cx = near.X + near.Width / 2f;
+        var cy = near.Y + near.Height / 2f;
+        router.Handle(new InputEvent.MouseDown(cx, cy, MouseButton.Left, InputModifier.None, 1));
+        router.Handle(new InputEvent.MouseUp(cx, cy, MouseButton.Left));
+        player.Render(bounds);
+        player.State.GetBool("inside").ShouldBeTrue();
+    }
 }

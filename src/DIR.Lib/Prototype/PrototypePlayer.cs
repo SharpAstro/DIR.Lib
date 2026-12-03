@@ -126,7 +126,34 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
     {
         BeginFrame();
         var (rect, scale) = Fit(bounds);
-        RenderLayout(BuildTree(), rect, FontPath, scale);
+        // The fitted rect rounded outward to whole pixels: a screen laid out wider than its target paints
+        // nothing outside it and answers no press there. Hit areas follow through HitClip.
+        var x0 = MathF.Floor(rect.X);
+        var y0 = MathF.Floor(rect.Y);
+        var x1 = MathF.Ceiling(rect.X + rect.Width);
+        var y1 = MathF.Ceiling(rect.Y + rect.Height);
+        var clip = new RectF32(x0, y0, x1 - x0, y1 - y0);
+        PushClip(clip.X, clip.Y, clip.Width, clip.Height);
+        var outer = HitClip;
+        HitClip = outer is { } o ? IntersectClip(o, clip) : clip;
+        try
+        {
+            RenderLayout(BuildTree(), rect, FontPath, scale);
+        }
+        finally
+        {
+            HitClip = outer;
+            PopClip();
+        }
+    }
+
+    private static RectF32 IntersectClip(RectF32 a, RectF32 b)
+    {
+        var l = Math.Max(a.X, b.X);
+        var t = Math.Max(a.Y, b.Y);
+        var r = Math.Min(a.X + a.Width, b.X + b.Width);
+        var bt = Math.Min(a.Y + a.Height, b.Y + b.Height);
+        return new RectF32(l, t, Math.Max(0f, r - l), Math.Max(0f, bt - t));
     }
 
     private void OnAction(PrototypeAction action)
