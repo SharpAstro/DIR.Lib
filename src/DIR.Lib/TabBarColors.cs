@@ -69,6 +69,41 @@ public record TabBarColors
     /// </remarks>
     public RGBAColor32 DisabledText { get; init; } = new(0x4a, 0x4a, 0x58, 0xff);
 
+    /// <summary>Base colour of <see cref="TabTint.New"/>. Null (the default) takes <see cref="ActiveAccent"/>.</summary>
+    public RGBAColor32? NewTint { get; init; }
+
+    /// <summary>Base colour of <see cref="TabTint.NeedsYou"/>. Null (the default) is amber (#e0a030).</summary>
+    public RGBAColor32? NeedsYouTint { get; init; }
+
+    /// <summary>
+    /// The colour a <paramref name="tint"/> mark and badge pill are drawn in on <paramref name="plate"/>: the base colour,
+    /// moved toward white on a dark plate and toward black on a light one in steps of a tenth until it reaches 3:1 on it.
+    /// </summary>
+    public RGBAColor32 TintMark(TabTint tint, RGBAColor32 plate)
+    {
+        var baseColor = tint == TabTint.NeedsYou ? NeedsYouTint ?? new RGBAColor32(0xe0, 0xa0, 0x30, 0xff) : NewTint ?? ActiveAccent;
+        var target = plate.RelativeLuminance < 0.18f ? new RGBAColor32(0xff, 0xff, 0xff, 0xff) : new RGBAColor32(0, 0, 0, 0xff);
+        var c = baseColor;
+        for (var step = 1; step <= 10 && RGBAColor32.ContrastRatio(c, plate) < 3f; step++)
+        {
+            var t = step / 10f;
+            c = new RGBAColor32(
+                (byte)(baseColor.Red + (target.Red - baseColor.Red) * t),
+                (byte)(baseColor.Green + (target.Green - baseColor.Green) * t),
+                (byte)(baseColor.Blue + (target.Blue - baseColor.Blue) * t), 0xff);
+        }
+
+        return c;
+    }
+
+    /// <summary>The digits' ink on a badge pill of <paramref name="fill"/>: black or white, whichever contrasts more (at least 4.5:1 for any fill).</summary>
+    public static RGBAColor32 BadgeInk(RGBAColor32 fill)
+    {
+        var white = new RGBAColor32(0xff, 0xff, 0xff, 0xff);
+        var black = new RGBAColor32(0, 0, 0, 0xff);
+        return RGBAColor32.ContrastRatio(white, fill) >= RGBAColor32.ContrastRatio(black, fill) ? white : black;
+    }
+
     /// <summary>
     /// Derives a bar palette from the shared chrome roles in <paramref name="palette"/>, so an app that
     /// already holds a <see cref="UiTheme"/> drives the bar from that one source instead of restating
