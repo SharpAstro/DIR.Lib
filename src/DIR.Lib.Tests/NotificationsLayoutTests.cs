@@ -547,7 +547,7 @@ public class NotificationsLayoutTests
         var all = Arrange(Tree(feed, new NotificationsState()), cells);
 
         var dismiss = all.First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Dismiss }).Rect;
-        var body = all.First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Toast }).Rect;
+        var body = all.First(p => p.Node.IsSurface).Rect;
         dismiss.X.ShouldBeGreaterThan(body.X + body.Width / 2f, "a lone Dismiss stays at the right");
     }
 
@@ -577,10 +577,10 @@ public class NotificationsLayoutTests
         opted.Post(Stay("s") with { HostDismiss = true }, At(0));
 
         var withDismiss = Arrange(Tree(plain, new NotificationsState()), cells)
-            .First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Toast }).Rect;
+            .First(p => p.Node.IsSurface).Rect;
         var without = Arrange(Tree(opted, new NotificationsState()), cells);
         without.Any(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Dismiss }).ShouldBeFalse();
-        without.First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Toast }).Rect.Height
+        without.First(p => p.Node.IsSurface).Rect.Height
             .ShouldBeLessThan(withDismiss.Height, "no empty button row is left behind");
     }
 
