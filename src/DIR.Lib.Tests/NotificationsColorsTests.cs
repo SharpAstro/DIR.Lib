@@ -139,6 +139,68 @@ public sealed class NotificationsColorsTests
         (c with { OnSeverity = ink }).InkOn(NotificationSeverity.Info).ShouldBe(ink);
     }
 
+    private static readonly NotificationSeverity[] AllSeverities =
+        [NotificationSeverity.Info, NotificationSeverity.Warn, NotificationSeverity.Error, NotificationSeverity.Success];
+
+    public static TheoryData<string> PaletteNames => new() { "night", "dark", "light", "onehue" };
+
+    private static NotificationsColors ColorsOf(string name) => name switch
+    {
+        "night" => NotificationsRenderTests.NightColors(),
+        "dark" => NotificationsColors.From(NotificationsRenderTests.Dark),
+        "light" => NotificationsColors.From(NotificationsRenderTests.Light),
+        _ => NotificationsColors.From(NotificationsRenderTests.OneHue),
+    };
+
+    [Theory]
+    [MemberData(nameof(PaletteNames))]
+    public void TitleMessageSourceAndPlainButtonReach4Point5AndTheCloseCross3AgainstTheFillDrawn(string palette)
+    {
+        var c = ColorsOf(palette);
+        foreach (var s in AllSeverities)
+        {
+            var fill = c.TintedFill(s);
+            RGBAColor32.ContrastRatio(c.TextOn(fill), fill).ShouldBeGreaterThanOrEqualTo(4.5f, $"{palette} title {s}");
+            RGBAColor32.ContrastRatio(c.BodyOn(fill), fill).ShouldBeGreaterThanOrEqualTo(4.5f, $"{palette} body {s}");
+            RGBAColor32.ContrastRatio(c.DimOn(fill), fill).ShouldBeGreaterThanOrEqualTo(4.5f, $"{palette} source {s}");
+            RGBAColor32.ContrastRatio(c.CrossOn(fill), fill).ShouldBeGreaterThanOrEqualTo(3f, $"{palette} close {s}");
+            RGBAColor32.ContrastRatio(c.TextOn(c.Card), c.Card).ShouldBeGreaterThanOrEqualTo(4.5f, $"{palette} row ink");
+        }
+    }
+
+    [Fact]
+    public void TheNightPalettesPlainBlackMissesSoTheInkMovesAndStaysRed()
+    {
+        var c = NotificationsRenderTests.NightColors();
+        RGBAColor32.ContrastRatio(c.Text, c.Raised).ShouldBeLessThan(4.5f);
+        var fill = c.TintedFill(NotificationSeverity.Error);
+        var ink = c.TextOn(fill);
+        ink.ShouldNotBe(c.Text);
+        ink.R.ShouldBeGreaterThan(ink.G);
+    }
+
+    [Fact]
+    public void ATintBacksOffOnlyWhereTheInkThenKeepsAA()
+    {
+        var c = NotificationsColors.From(NotificationsRenderTests.Dark) with { TintAmount = 0.9f };
+        var fill = c.TintedFill(NotificationSeverity.Warn);
+        RGBAColor32.ContrastRatio(c.Text, fill).ShouldBeGreaterThanOrEqualTo(4.5f);
+        fill.ShouldNotBe(RGBAColor32.Mix(c.Raised, c.Warn, 0.9f));
+        var plain = NotificationsColors.From(NotificationsRenderTests.Dark);
+        plain.TintedFill(NotificationSeverity.Warn).ShouldBe(RGBAColor32.Mix(plain.Raised, plain.Warn, 0.15f));
+    }
+
+    [Fact]
+    public void AHostsToastInkIsWhatIsDrawn()
+    {
+        var ink = C(1, 2, 3);
+        var c = NotificationsRenderTests.NightColors() with { ToastInk = ink };
+        var fill = c.TintedFill(NotificationSeverity.Info);
+        c.TextOn(fill).ShouldBe(ink);
+        c.BodyOn(fill).ShouldBe(ink);
+        c.CrossOn(fill).ShouldBe(ink);
+    }
+
     [Fact]
     public void UiMetricsDefaultsSurviveDefaultStruct()
     {

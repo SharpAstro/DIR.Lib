@@ -9,6 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.114
+
+**Toast ink reaches AA on the tinted fill actually drawn, in every palette including a dark red night one (#304, #305).** Additive, no binary break (init-only members, a new `PlainButton` overload).
+- New `NotificationsColors.TintAmount` (default 0.15) and `ToastInk` (default null, a host's own ink, drawn as stated). `TintedFill` backs the tint off toward `Raised` in tenths where that lets the ink keep 4.5:1 unchanged.
+- New `TextOn(fill)`, `BodyOn(fill)` and `CrossOn(fill)`: `Text` (or `Body`) when it reaches 4.5:1 (the cross 3:1) on the fill, else moved toward whichever of black or white contrasts more, in tenths, so a red ink stays as red as AA allows. `DimOn` falls back to `TextOn` when even `Text` misses. A night palette (`Text` 200,0,0) misses 4.5:1 even on black, so the ink moves; lowering the tint alone could not reach AA.
+- The toast title, message, source, time, plain buttons and the Close cross, and the rows of the list (on `Card`), draw through these. New overload `NotificationsLayout.PlainButton(label, colors, style, hit, run, fill)` for a host's own plain buttons on a tinted card; the old one is unchanged.
+- Tests: `NotificationsColorsTests` (night, dark, light and one-hue, every severity, against `TintedFill` as drawn); new night baselines `notifications_toast_look_night.png` and `_night_narrow.png`.
+
 ## 11.113
 
 **A task's steps, each marked where it is: `Builder.StepList`, `Builder.StepMark` and `Builder.Spinner`.** Additive, no binary break.
