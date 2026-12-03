@@ -153,7 +153,7 @@ public class NotificationsEdgeHandleTests
         var feed = new NotificationFeed();
         for (var i = 0; i < 4; i++)
         {
-            feed.Post(new Notification { Title = $"Toast {i}", Kind = NotificationKind.Fading }, T0);
+            feed.Post(new Notification { Title = $"Toast {i}", Text = "A message that wraps onto a second line of the toast card so it is tall", Source = "Mount", Kind = NotificationKind.Fading }, T0);
         }
 
         var all = Arrange(Tree(feed, new NotificationsState()), cells);
@@ -161,22 +161,19 @@ public class NotificationsEdgeHandleTests
         var handle = all[handleIndex].Rect;
         var closes = all.Select((p, i) => (p, i)).Where(x => x.p.Node.Hit is NotificationHit { Part: NotificationPart.Close }).ToList();
         closes.Count.ShouldBeGreaterThanOrEqualTo(3);
-        var overlapping = 0;
         foreach (var (p, i) in closes)
         {
-            if (p.Rect.X < handle.Right && p.Rect.Right > handle.X && p.Rect.Y < handle.Bottom && p.Rect.Bottom > handle.Y)
-            {
-                overlapping++;
-            }
-
             // Painted later is on top, so a press in the overlap reaches the toast's Close, not the handle.
             i.ShouldBeGreaterThan(handleIndex, "every Close is painted over the handle");
         }
 
-        // Every toast card (a surface) is painted over the handle too.
-        all.Select((p, i) => (p, i)).Where(x => x.p.Node.IsSurface && x.p.Rect.Width > 100f && !(x.p.Node.Hit is NotificationHit))
-            .ShouldAllBe(x => x.i > handleIndex);
-        overlapping.ShouldBeGreaterThan(0, "the stack and the handle do overlap, so the paint order is what is pinned");
+        // Every toast card (a surface) that reaches the handle is painted over it too.
+        var cards = all.Select((p, i) => (p, i))
+            .Where(x => x.i != handleIndex && x.p.Node.IsSurface && x.p.Rect.X < handle.Right && x.p.Rect.Right > handle.X
+                && x.p.Rect.Y < handle.Bottom && x.p.Rect.Bottom > handle.Y)
+            .ToList();
+        cards.Count.ShouldBeGreaterThan(0, "the stack and the handle do overlap, so the paint order is what is pinned");
+        cards.ShouldAllBe(x => x.i > handleIndex);
     }
 
     [Fact]
