@@ -32,6 +32,8 @@ public sealed class PrototypeTargetTests
         return player.BuildTree();
     }
 
+    private static readonly string RealFont = Path.Combine(AppContext.BaseDirectory, "Fonts", "DejaVuSans.ttf");
+
     private static bool Has(Node tree, string text) => PrototypeKit.Texts(tree).Contains(text);
 
     private static string[] Paths(string json)
@@ -144,7 +146,7 @@ public sealed class PrototypeTargetTests
 
     [Fact]
     public void ATargetMissingFieldsIsReportedPerField()
-        => Paths(Wrap("\"targets\": [ {} ],")).ShouldBe(["$.targets[0].name", "$.targets[0].width", "$.targets[0].height"]);
+        => Paths(Wrap("\"targets\": [ {} ],")).ShouldBe(["$.targets[0].name"]);
 
     [Fact]
     public void ANonPositiveNumberIsReported()
@@ -190,4 +192,50 @@ public sealed class PrototypeTargetTests
                 "$.screens[0].root.children[0].action",
                 "$.screens[0].root.children[1].action",
                 "$.screens[0].root.children[2].bind"]);
+    [Fact]
+    public void ANameAloneLoadsAsAnUnsizedTarget()
+    {
+        var t = Doc("\"targets\": [ { \"name\": \"phone\" } ],").Targets.ShouldHaveSingleItem();
+        (t.Name, t.Width, t.Height, t.Scale).ShouldBe(("phone", 0f, 0f, 1f));
+        t.HasSize.ShouldBeFalse();
+        (t with { Width = 390, Height = 844 }).HasSize.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void OnlyOneOfWidthAndHeightIsReportedAtItsPath()
+    {
+        Paths(Wrap("\"targets\": [ { \"name\": \"a\", \"width\": 10 } ],")).ShouldBe(["$.targets[0].height"]);
+        Paths(Wrap("\"targets\": [ { \"name\": \"a\", \"height\": 10 } ],")).ShouldBe(["$.targets[0].width"]);
+    }
+
+    [Fact]
+    public void CheckSaysPlainlyThatAnUnsizedTargetHasNoSize_AndRenderRefusesIt()
+    {
+        var doc = Doc("\"targets\": [ { \"name\": \"phone\" } ],");
+        var finding = Prototype.Check(doc, PrototypeKit.Theme, null, RealFont).ShouldHaveSingleItem();
+        finding.Target.ShouldBe("phone");
+        finding.Finding.Message.ShouldBe("@phone has no size: the host resolves it");
+        Should.Throw<ArgumentException>(() => Prototype.Render(doc, PrototypeKit.Theme, RealFont))
+            .Message.ShouldContain("@phone");
+    }
+
+    [Fact]
+    public void ThePlayerDrawsAnUnsizedTargetAtTheDocumentsSize()
+    {
+        var player = new PrototypePlayer<RgbaImage>(new RgbaImageRenderer(10, 10), Doc(), PrototypeKit.Theme, "font.ttf")
+        {
+            Target = new PrototypeTarget { Name = "phone" },
+        };
+        player.DesignSize.ShouldBe((360f, 640f));
+    }
+
+    [Fact]
+    public void AResolvedCopyChecksAndRendersAsASizedTarget()
+    {
+        var doc = Doc("\"targets\": [ { \"name\": \"phone\" } ],");
+        doc = doc with { Targets = [doc.Targets[0] with { Width = 390, Height = 844 }] };
+        Prototype.Check(doc, PrototypeKit.Theme, null, RealFont).ShouldAllBe(f => f.Width == 390 && f.Height == 844);
+        var r = Prototype.Render(doc, PrototypeKit.Theme, RealFont).ShouldHaveSingleItem();
+        (r.Image.Width, r.Image.Height).ShouldBe((390, 844));
+    }
 }
