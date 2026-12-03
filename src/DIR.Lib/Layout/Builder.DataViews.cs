@@ -175,10 +175,18 @@ public static partial class Builder
                 var divider = i;
                 // A divider that would resize nothing is a gap like any other: no grip, no resize cursor.
                 var gap = Spacer().WFixed(style.Gap).HStar() with { Separator = true };
+                // The rule is one SURFACE pixel, so its design width is the inverse of the arranged scale (a fixed
+                // design unit would be 1.5 px at 150%). A cell context maps it as it maps any Fixed extent.
+                // Lit while this divider's drag is live (the pointer may have left the gap at a column's limit).
+                var rule = Spacer().WFixed(1f / scaleOrOne.X).HStar()
+                    .Bg(widths.DraggingDivider == i ? style.DividerHoverOrDerived : style.DividerLineOrDerived)
+                    .BgHoverWithHit(style.DividerHoverOrDerived);
+                // The grip declares a (transparent) hover fill, which BgHoverWithHit needs from its enclosing hit and which
+                // makes entering and leaving the grip change LayoutDamage's signature, so a repaint-gated host redraws.
                 top.Add(columns[i].GripAfter && widths.CanDrag(columns, i)
-                    ? gap.Pressable(
+                    ? (HStack(Spacer().WStar().HStar(), rule, Spacer().WStar().HStar()).WFixed(style.Gap).HStar().Pressable(
                         new HitResult.ButtonHit($"{hitPrefix}divider:{i}"), DividerPress(copy, widths, i, scaleOrOne),
-                        CursorKind.ResizeEW).DoubleClickable(_ => widths.Fit(copy, divider))
+                        CursorKind.ResizeEW).BgHover(default(RGBAColor32)).DoubleClickable(_ => widths.Fit(copy, divider))) with { Separator = true }
                     : gap);
             }
         }
@@ -204,7 +212,12 @@ public static partial class Builder
             }
 
             void To(in PointerMove at) => gesture.Apply(scale.ToDesignX(at.X - press.X));
-            return new DragCapture(move => To(move), release => To(release));
+            widths.DraggingDivider = divider;
+            return new DragCapture(move => To(move), release =>
+            {
+                To(release);
+                widths.DraggingDivider = null;
+            });
         };
 
     /// <summary>

@@ -778,6 +778,15 @@ public abstract partial record Node
         /// band wider than the divider is placed over both panes' edges and kept inside the split.
         /// </summary>
         public float GrabThickness { get; init; }
+
+        /// <summary>
+        /// The least the second pane keeps along the axis, in design units (mapped like <see cref="FirstExtent"/>).
+        /// The first pane gives way: the arrange and the divider drag both cap it at the room left after the divider and
+        /// this minimum, never below zero, so no caller clamps <see cref="FirstExtent"/> by hand. When the whole split is
+        /// smaller than divider plus minimum the second pane takes what is left. Zero (the default) is no minimum.
+        /// Init-only, so the record's constructor keeps its shape.
+        /// </summary>
+        public float MinSecondExtent { get; init; }
     }
 
     /// <summary>

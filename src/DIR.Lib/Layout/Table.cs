@@ -84,6 +84,11 @@ public sealed class TableColumnWidths
     /// <summary>The narrowest a column may be when it states no <see cref="TableColumn.MinWidth"/>, design units.</summary>
     public float DefaultMinWidth { get; init; } = 24f;
 
+    /// <summary>The divider (the index of the column on its left) whose grip drag is live, else null. Set when the grip's press
+    /// starts a drag and cleared on its release; the header draws that divider's rule in <see cref="TableStyle.DividerHover"/>
+    /// while it is set, so the rule stays lit when the pointer leaves the gap because a column reached its limit.</summary>
+    public int? DraggingDivider { get; internal set; }
+
     /// <summary>Invoked whenever a drag changed a width, so a host can ask for a frame.</summary>
     public Action? Changed { get; set; }
 
@@ -494,4 +499,17 @@ public readonly record struct TableStyle(
 
     /// <summary>Horizontal padding at both ends of the row, design units.</summary>
     public float PadX { get; init; } = 6f;
+
+    /// <summary>The rule drawn in the gap of a column grip that can drag (#215), one surface pixel wide and centred in
+    /// the gap over the header's height. Null derives a faint one from <see cref="HeaderText"/>.</summary>
+    public RGBAColor32? DividerLine { get; init; }
+
+    /// <summary>The rule while the pointer is over its grip. Null derives a brighter one from <see cref="HeaderText"/>.</summary>
+    public RGBAColor32? DividerHover { get; init; }
+
+    // 0xA0 of HeaderText keeps the idle rule above 3:1 against the header fill on the dark and light palettes (a control
+    // edge, WCAG AA); a host passing DividerLine owns the contrast of its own colour.
+    internal RGBAColor32 DividerLineOrDerived => DividerLine ?? HeaderText.WithAlpha(0xA0);
+
+    internal RGBAColor32 DividerHoverOrDerived => DividerHover ?? HeaderText.WithAlpha(0xE0);
 }

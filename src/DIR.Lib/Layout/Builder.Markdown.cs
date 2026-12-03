@@ -101,7 +101,7 @@ public static partial class Builder
     {
         foreach (var line in lines)
         {
-            yield return Text(line.Length == 0 ? " " : line, style.FontSize, style.Code);
+            yield return Text(line.Length == 0 ? " " : line, style.FontSize, style.Code).Mono();
         }
     }
 
@@ -225,6 +225,10 @@ public static partial class Builder
     private static Node MarkdownPart(MarkdownRun run, float size, MarkdownStyle style)
     {
         var node = Text(run.Text, size, run.Color).WAuto();
+        if (run.Mono)
+        {
+            node = node.Mono();
+        }
         return run.Url is { } url && style.OnLink is { } open
             ? node.Clickable(new HitResult.LinkHit(url), _ => open(url))
             : node;
@@ -241,7 +245,7 @@ public static partial class Builder
                     runs.Add(new MarkdownRun(literal.Text, color, url));
                     break;
                 case MdCodeInline code:
-                    runs.Add(new MarkdownRun(code.Content, style.Code, url));
+                    runs.Add(new MarkdownRun(code.Content, style.Code, url) { Mono = true });
                     break;
                 case MdMathInline math:
                     runs.Add(new MarkdownRun(math.Unicode, style.Code, url));
@@ -274,5 +278,8 @@ public static partial class Builder
     private sealed record MarkdownRun(string Text, RGBAColor32 Color, string? Url)
     {
         public bool HardBreak { get; init; }
+
+        // Inline code is drawn in the monospace face; ordinary text and math stay in the UI face.
+        public bool Mono { get; init; }
     }
 }

@@ -29,6 +29,23 @@ public class LayoutMarkdownTests
             // A word's text ends in its space; the tests name the word.
             .Select(a => (((Content.Text)((Node.Leaf)a.Node).Content).Value.TrimEnd(), ((Content.Text)((Node.Leaf)a.Node).Content).Color, a.Bounds))];
 
+    private static List<Content.Text> TextLeaves(Node tree)
+        => [.. Engine.Arrange(tree, new Rect<float>(0, 0, 400, 1000), new PixelCtx())
+            .Where(a => a.Node is Node.Leaf { Content: Content.Text })
+            .Select(a => (Content.Text)((Node.Leaf)a.Node).Content)];
+
+    [Fact]
+    public void CodeFenceLinesAndInlineCodeAreMonoAndOtherTextIsUi()
+    {
+        var leaves = TextLeaves(Builder.Markdown("plain `code` text\n\n```\nline one\nline two\n```\n"));
+
+        leaves.Single(t => t.Value.Trim() == "code").Face.ShouldBe(TextFace.Mono);
+        leaves.Single(t => t.Value.Trim() == "line one").Face.ShouldBe(TextFace.Mono);
+        leaves.Single(t => t.Value.Trim() == "line two").Face.ShouldBe(TextFace.Mono);
+        leaves.Single(t => t.Value.Trim() == "plain").Face.ShouldBe(TextFace.Ui);
+        leaves.Single(t => t.Value.Trim() == "text").Face.ShouldBe(TextFace.Ui);
+    }
+
     [Fact]
     public void AParagraphWrapsItsWordsAtTheWidthItIsGiven()
     {

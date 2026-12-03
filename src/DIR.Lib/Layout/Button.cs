@@ -42,7 +42,7 @@ public static partial class Builder
 
     // The button itself; a fixed width (design units) centres the label in it instead of sizing the button to the label.
     internal static Node ButtonCore(string label, ButtonKind kind, Action onClick, UiTheme theme,
-        IconKind? icon, bool opens, string? disabledReason, string? tooltip, HitResult? hit, float? fixedWidth)
+        IconKind? icon, bool opens, string? disabledReason, string? tooltip, HitResult? hit, float? fixedWidth, bool fill = false)
     {
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(onClick);
@@ -66,12 +66,16 @@ public static partial class Builder
 
         // IconWordGap is the one size not taken from the theme: the icon-to-word gap Segmented and IconToggle share, kept
         // in one constant so the three controls agree. Moving it to UiMetrics is for all three at once, not this button.
-        if (fixedWidth is not null)
+        // fill: no width of its own, but the label is centred in whatever width the parent gives (BusyButton's measured width).
+        if (fixedWidth is not null || fill)
         {
             parts.Insert(0, Spacer().WStar());
             parts.Add(Spacer().WStar());
         }
-        var cell = HStack([.. parts]).WithGap(IconWordGap).CrossCenter()
+        // The centring spacers are not content: with a bare label they take no gap, or a measured button would be two gaps wider
+        // than its label and padding (BusyButton's other states are not).
+        var gap = (fixedWidth is not null || fill) && icon is null && !opens ? 0f : IconWordGap;
+        var cell = HStack([.. parts]).WithGap(gap).CrossCenter()
             .Pad(style.PaddingX, 0f).HFixed(theme.Metrics.ButtonHeight).Radius(style.Radius);
         if (fixedWidth is { } fixedW) cell = cell.WFixed(fixedW);
         if (style.RestFill is { } rest) cell = cell.Bg(rest);

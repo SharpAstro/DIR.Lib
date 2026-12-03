@@ -36,6 +36,25 @@ public class LayoutPopoverTests
         => widget.GetRegisteredRegions().Cast<ClickableRegion?>()
             .FirstOrDefault(r => r!.Value.Result is HitResult.ChromeHit);
 
+    [Fact]
+    public void TallContentNearTheBottomEdgeIsCappedToTheRoomBelowTheAnchor()
+    {
+        var tall = Layout.Builder.Box(50f, 500f).Clickable(new HitResult.LinkHit("tall"), _ => { });
+        var tree = Layout.Builder.AnchoredTo(new RectF32(40f, 150f, 20f, 10f), tall, Layout.DockSide.Bottom);
+
+        var arranged = Layout.Engine.Arrange(tree, new Rect<float>(0, 0, 200, 200), new CapCtx());
+
+        var b = arranged.Single(a => a.Node is Layout.Node.Leaf).Bounds;
+        b.Y.ShouldBe(160f);
+        (b.Y + b.Height).ShouldBeLessThanOrEqualTo(200f);
+    }
+
+    private sealed class CapCtx : Layout.IMeasureContext<float>
+    {
+        public Layout.Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length * 7f, 16f);
+        public float ToSurface(float designUnits) => designUnits;
+    }
+
     // ---- the state ------------------------------------------------------------------
 
     [Fact]

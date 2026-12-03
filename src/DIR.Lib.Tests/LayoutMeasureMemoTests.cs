@@ -168,6 +168,34 @@ public class LayoutMeasureMemoTests
         wideAgain.ShouldBe(wide);
     }
 
+    [Fact]
+    public void ThePerCallTableIsDroppedAfterAHugePassAndKeptAfterANormalOne()
+    {
+        var ctx = new CountingContext();
+        var size = new Layout.Size<float>(1f, 1f);
+
+        static void Pass(int entries, CountingContext ctx, Layout.Size<float> size)
+        {
+            Layout.MeasureMemo<float>.Enter();
+            try
+            {
+                for (var i = 0; i < entries; i++)
+                {
+                    Layout.MeasureMemo<float>.Store(Layout.Builder.Spacer(), size, ctx, null, size);
+                }
+            }
+            finally
+            {
+                Layout.MeasureMemo<float>.Exit();
+            }
+        }
+
+        Pass(10, ctx, size);
+        Layout.MeasureMemo<float>.HasCallTable.ShouldBeTrue("a normal pass keeps its table, cleared");
+        Pass(Layout.MeasureMemo<float>.CallTrimThreshold + 1, ctx, size);
+        Layout.MeasureMemo<float>.HasCallTable.ShouldBeFalse("a huge pass does not keep its capacity for the thread's life");
+    }
+
     private sealed class CountingContext : Layout.IMeasureContext<float>
     {
         public object? Key { get; init; }
