@@ -219,4 +219,49 @@ public class RgbaImageContentTransformTests
         PixelAt(renderer.Surface, 9, 9).ShouldBe(Red);
         PixelAt(renderer.Surface, 0, 0).ShouldBe(new RGBAColor32(0, 0, 0, 0));
     }
+
+    /// <summary>UnmapRect is the inverse of MapRect for every quarter turn, so a device clip walks back to its content rect.</summary>
+    [Theory]
+    [InlineData(Rotation90.None)]
+    [InlineData(Rotation90.Cw90)]
+    [InlineData(Rotation90.Half)]
+    [InlineData(Rotation90.Cw270)]
+    public void UnmapRect_InvertsMapRect(Rotation90 rotation)
+    {
+        var img = Turned(17, 17, rotation);
+        var (dx0, dy0, dx1, dy1) = img.MapRect(2, 3, 9, 12);
+        img.UnmapRect(dx0, dy0, dx1, dy1).ShouldBe((2, 3, 9, 12));
+    }
+
+    /// <summary>DrawImage on a turned surface: the picture turns with the frame and the clip (a device rect) still bounds it.</summary>
+    [Theory]
+    [InlineData(Rotation90.Half)]
+    [InlineData(Rotation90.Cw90)]
+    public void DrawImage_OnAContentMappedSurface_LandsWhereFillRectangleWould_AndHonoursTheClip(Rotation90 rotation)
+    {
+        const int n = 10;
+        var picture = new RgbaImage(2, 2);
+        for (var i = 0; i < picture.Pixels.Length; i += 4)
+        {
+            picture.Pixels[i] = 255;
+            picture.Pixels[i + 3] = 255;
+        }
+
+        var rect = new RectInt(new PointInt(5, 4), new PointInt(1, 0));
+        var drawn = new RgbaImageRenderer(n, n) { ContentTransform = ContentTransform.CenteredRotation(rotation, n, n) };
+        drawn.DrawImage(picture, rect);
+        var filled = new RgbaImageRenderer(n, n) { ContentTransform = ContentTransform.CenteredRotation(rotation, n, n) };
+        filled.FillRectangle(rect, Red);
+        drawn.Surface.Pixels.ShouldBe(filled.Surface.Pixels);
+
+        // A clip over part of the device rect leaves the rest untouched, and the walk is bounded by it.
+        var clipped = new RgbaImageRenderer(n, n) { ContentTransform = ContentTransform.CenteredRotation(rotation, n, n) };
+        var (cx0, cy0, cx1, cy1) = clipped.Surface.MapRect(1, 0, 5, 4);
+        clipped.Surface.SetClip(cx0, cy0, (cx0 + cx1) / 2 + 1, cy1);
+        clipped.DrawImage(picture, rect);
+        var covered = 0;
+        for (var i = 3; i < clipped.Surface.Pixels.Length; i += 4) if (clipped.Surface.Pixels[i] != 0) covered++;
+        covered.ShouldBeGreaterThan(0);
+        covered.ShouldBeLessThan(16);
+    }
 }

@@ -1967,8 +1967,8 @@ namespace DIR.Lib
                             break;
                         case Layout.Content.Image picture when bounds.Width > 0f && bounds.Height > 0f:
                         {
-                            // Placed by fit in the content rect. A vector picture is rasterised at the placed size (kept
-                            // per size by its VectorIcon), a bitmap is scaled by the renderer. Cover overflows the rect,
+                            // Placed by fit in the content rect. A vector picture is rasterised at the placed size, up to the
+                            // raster cap (kept per size by its VectorIcon), a bitmap is scaled by the renderer. Cover overflows the rect,
                             // so it is drawn inside a clip of the rect; the other fits stay inside and need none.
                             var placed = Layout.ImagePlacement.Place(picture.Fit, picture.Source.Width, picture.Source.Height,
                                 new RectF32(bounds.X, bounds.Y, bounds.Width, bounds.Height));
