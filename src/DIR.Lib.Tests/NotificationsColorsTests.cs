@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using DIR.Lib.Notifications;
 using Shouldly;
 
@@ -199,6 +202,102 @@ public sealed class NotificationsColorsTests
         c.TextOn(fill).ShouldBe(ink);
         c.BodyOn(fill).ShouldBe(ink);
         c.CrossOn(fill).ShouldBe(ink);
+    }
+
+    // ---- the ink drawn, read from the arranged toasts (R1.5) ----
+
+    private sealed class FloatCtx : DIR.Lib.Layout.IMeasureContext<float>
+    {
+        public DIR.Lib.Layout.Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length * fontSize * 0.55f, fontSize * 1.2f);
+        public float ToSurface(float designUnits) => designUnits;
+    }
+
+    private static readonly DateTimeOffset At0 = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>A staying toast (action, plain Dismiss, message, source) and a fading one (Close cross), both Error.</summary>
+    private static NotificationFeed TwoToasts()
+    {
+        var feed = new NotificationFeed { MaxToasts = 5 };
+        feed.Post(new Notification { Title = "Camera lost", Text = "Reconnect to resume.", Source = "camera", Severity = NotificationSeverity.Error,
+            Kind = NotificationKind.Staying, ActionLabel = "Reconnect", Action = () => { } }, At0);
+        feed.Post(new Notification { Title = "Focus failed", Text = "Star too faint.", Source = "focuser", Severity = NotificationSeverity.Error,
+            Kind = NotificationKind.Fading }, At0);
+        feed.Advance(At0);
+        return feed;
+    }
+
+    /// <summary>Each text and icon leaf drawn inside a toast card, with the fill actually under it: the nearest node painted
+    /// before it that has a Background and holds its rect (the card, or a filled button on it).</summary>
+    private static List<(DIR.Lib.Layout.Content Content, RGBAColor32 Under)> InkOnToasts(NotificationsColors c)
+    {
+        var tree = NotificationsLayout.Build(DIR.Lib.Layout.Builder.Spacer().Stretch(), TwoToasts(), new NotificationsState(), c,
+            new NotificationsStyle { MaxToasts = 5 });
+        var all = DIR.Lib.Layout.Engine.Arrange(tree, new Rect<float>(0, 0, 1000, 700), new FloatCtx()).ToList();
+        static bool Holds(Rect<float> o, Rect<float> i)
+            => i.X >= o.X - 0.01f && i.Y >= o.Y - 0.01f && i.X + i.Width <= o.X + o.Width + 0.01f && i.Y + i.Height <= o.Y + o.Height + 0.01f;
+        var fills = AllSeverities.Select(c.TintedFill).ToHashSet();
+        var cards = all.Where(a => a.Node.IsSurface && a.Node.Background is { } b && fills.Contains(b)).ToList();
+        cards.Count.ShouldBe(2, "one card per toast");
+
+        var found = new List<(DIR.Lib.Layout.Content, RGBAColor32)>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            if (all[i].Node is not DIR.Lib.Layout.Node.Leaf { Content: DIR.Lib.Layout.Content.Text or DIR.Lib.Layout.Content.Icon } leaf
+                || !cards.Any(k => Holds(k.Bounds, all[i].Bounds)))
+            {
+                continue;
+            }
+
+            var under = Enumerable.Range(0, i).Reverse().Select(j => all[j])
+                .First(a => a.Node.Background is not null && Holds(a.Bounds, all[i].Bounds)).Node.Background!.Value;
+            found.Add((leaf.Content, under));
+        }
+
+        return found;
+    }
+
+    private static string TextOf(DIR.Lib.Layout.Content content) => content is DIR.Lib.Layout.Content.Text t ? t.Value : "";
+
+    [Theory]
+    [InlineData("night")]
+    [InlineData("dark")]
+    public void TheInkDrawnOnEachToastReachesAAAgainstTheCardsFill(string palette)
+    {
+        var c = ColorsOf(palette);
+        var found = InkOnToasts(c);
+        var texts = found.Select(f => TextOf(f.Content)).ToList();
+        foreach (var expected in new[] { "Camera lost", "camera", "Reconnect", "Dismiss", "Focus failed", "focuser" })
+            texts.ShouldContain(expected, $"{palette}: {expected} is drawn on a card");
+        texts.ShouldContain(t => t.Contains("resume", StringComparison.Ordinal), $"{palette}: the message is drawn");
+        found.ShouldContain(f => f.Content is DIR.Lib.Layout.Content.Icon { Kind: DIR.Lib.Layout.IconKind.Close }, $"{palette}: the Close cross is drawn");
+
+        foreach (var (content, under) in found)
+        {
+            switch (content)
+            {
+                case DIR.Lib.Layout.Content.Text t:
+                    RGBAColor32.ContrastRatio(t.Color, under).ShouldBeGreaterThanOrEqualTo(4.5f, $"{palette} \"{t.Value}\" on {under}");
+                    break;
+                case DIR.Lib.Layout.Content.Icon ic:
+                    RGBAColor32.ContrastRatio(ic.Color, under).ShouldBeGreaterThanOrEqualTo(3f, $"{palette} {ic.Kind} on {under}");
+                    break;
+            }
+        }
+    }
+
+    [Fact]
+    public void AHostsToastInkIsTheColourOnTheTitleMessagePlainButtonAndCrossDrawn()
+    {
+        var ink = C(1, 2, 3);
+        var found = InkOnToasts(NotificationsRenderTests.NightColors() with { ToastInk = ink });
+        RGBAColor32 TextInk(Func<string, bool> match) => found.Select(f => f.Content).OfType<DIR.Lib.Layout.Content.Text>().First(t => match(t.Value)).Color;
+
+        TextInk(v => v == "Camera lost").ShouldBe(ink, "staying title");
+        TextInk(v => v == "Focus failed").ShouldBe(ink, "fading title");
+        TextInk(v => v.Contains("resume", StringComparison.Ordinal)).ShouldBe(ink, "message");
+        TextInk(v => v == "Dismiss").ShouldBe(ink, "plain button");
+        found.Select(f => f.Content).OfType<DIR.Lib.Layout.Content.Icon>().Single(i => i.Kind == DIR.Lib.Layout.IconKind.Close).Color
+            .ShouldBe(ink, "Close cross");
     }
 
     [Fact]

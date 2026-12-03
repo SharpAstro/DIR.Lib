@@ -200,7 +200,7 @@ public class NotificationsEdgeHandleTests
         }
     }
 
-    public static TheoryData<string> Palettes =>new() { "night", "dark", "light", "onehue" };
+    public static TheoryData<string> Palettes => new() { "night", "dark", "light", "onehue" };
 
     private static NotificationsColors ColorsOf(string name) => name switch
     {
