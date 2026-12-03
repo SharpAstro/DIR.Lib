@@ -490,6 +490,23 @@ namespace DIR.Lib.Notifications
                 : NotificationsHandleTint.Neutral;
         }
 
+        /// <summary>
+        /// What a host puts on the tab (or rail cell) that carries the one bell: the tint (needs-you while a card rings, new while
+        /// something arrived with the bar collapsed, else none: the same rule as <see cref="HandleTint"/>) and the count
+        /// (<see cref="NotificationFeed.BellCount"/>, null when zero). Use with <c>TabItem.Tint</c> and <c>TabItem.Badge</c>
+        /// and set <see cref="NotificationsStyle.StripWidth"/> to 0 so the library's own strip bell is left out.
+        /// </summary>
+        public static (TabTint Tint, int? Badge) BellTab(NotificationFeed feed, NotificationsState state)
+        {
+            var tint = HandleTint(feed, state) switch
+            {
+                NotificationsHandleTint.NeedsYou => TabTint.NeedsYou,
+                NotificationsHandleTint.New => TabTint.New,
+                _ => TabTint.None,
+            };
+            return (tint, feed.BellCount > 0 ? feed.BellCount : null);
+        }
+
         private static Node BuildWithHandle(Node page, NotificationFeed feed, NotificationsState state,
             NotificationsColors c, NotificationsStyle s)
         {

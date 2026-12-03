@@ -113,6 +113,12 @@ public interface ITabStripSource
     /// <remarks>A default member for the reason <see cref="Shortcut"/> is one.</remarks>
     string? Tooltip(int index) => null;
 
+    /// <summary>The tab's tint (<see cref="TabItem{T}.Tint"/>). A default member, so an older source answers none.</summary>
+    TabTint Tint(int index) => TabTint.None;
+
+    /// <summary>The tab's badge count (<see cref="TabItem{T}.Badge"/>), or null. A default member.</summary>
+    int? Badge(int index) => null;
+
     /// <summary>
     /// What selecting this tab does, or null for a surface that reads the strip's registered regions back
     /// instead of being called. Default: none.
@@ -168,6 +174,12 @@ public readonly struct TabItemsSource<T>(IReadOnlyList<TabItem<T>> items) : ITab
 
     /// <inheritdoc/>
     public string? Tooltip(int index) => items[index].Tooltip;
+
+    /// <inheritdoc/>
+    public TabTint Tint(int index) => items[index].Tint;
+
+    /// <inheritdoc/>
+    public int? Badge(int index) => items[index].Badge;
 
     /// <inheritdoc/>
     /// <remarks>The item's handler is given the tab's VALUE, which is what it is for; the modifier the
@@ -354,9 +366,12 @@ public static class TabStripTree
             var label = options.Decoration.Apply(source.Label(i), active);
 
             var iconExtent = icon is null ? 0f : m.IconBox + m.Pad * 0.5f;
+            var tint = source.Tint(i);
+            var badgeText = uniform ? null : BadgeText(source.Badge(i));
+            var badgeExtent = badgeText is null ? 0f : measureLabel(badgeText) + m.Pad;
             var extent = uniform
                 ? m.Thickness
-                : Math.Clamp(measureLabel(label) + iconExtent + m.Pad * 2 + closeBox,
+                : Math.Clamp(measureLabel(label) + iconExtent + (badgeText is null ? 0f : badgeExtent + m.Pad * 0.5f) + m.Pad * 2 + closeBox,
                     m.MinTabExtent, m.MaxTabExtent);
 
             // The gap BEFORE this tab counts against the budget, or a strip that drops on overflow keeps
@@ -396,7 +411,8 @@ public static class TabStripTree
 
             children.Add(Tab(icon, label, i, extent, iconExtent, closeBox,
                 active, enabled, hovered, closeHovered, uniform, vertical, outerAtStart, m, options, onSelect,
-                source.Shortcut(i), source.Select(i), source.Press(i), source.CloseTab(i), source.Tooltip(i)));
+                source.Shortcut(i), source.Select(i), source.Press(i), source.CloseTab(i), source.Tooltip(i),
+                tint, badgeText, badgeExtent));
 
             used = tabStart + extent;
             tabsEnd = used;
@@ -449,7 +465,8 @@ public static class TabStripTree
         bool active, bool enabled, bool hovered, bool closeHovered, bool uniform, bool vertical, bool outerAtStart,
         TabStripMetrics m, TabStripOptions options, Action<int>? onSelect,
         KeyChord? shortcut = null, Action<InputModifier>? select = null,
-        Func<PointerPress, DragCapture?>? press = null, Action<InputModifier>? close = null, string? tooltip = null)
+        Func<PointerPress, DragCapture?>? press = null, Action<InputModifier>? close = null, string? tooltip = null,
+        TabTint tint = TabTint.None, string? badgeText = null, float badgeExtent = 0f)
     {
         var colors = options.Colors;
 
@@ -469,7 +486,8 @@ public static class TabStripTree
             ? Builder.Text(icon ?? label, icon is not null ? m.IconSize ?? m.FontSize : m.FontSize,
                     ink, TextAlign.Center, TextAlign.Center)
                 .WStar().HStar()
-            : Row(icon, label, iconExtent, closeBox, ink, m, colors, index, enabled, closeHovered, close);
+            : Row(icon, label, iconExtent, closeBox, ink, m, colors, index, enabled, closeHovered, close,
+                badgeText, badgeExtent, colors.TintMark(tint == TabTint.None ? TabTint.New : tint, plate));
 
         // Accent on the OUTER cross edge, content filling the rest. Zero border means no accent at all,
         // which is a cell surface: it cannot rule a fraction of a cell.
@@ -478,6 +496,15 @@ public static class TabStripTree
                 ? CrossStack(vertical, Accent(vertical, m, colors), content.Across(vertical, null))
                 : CrossStack(vertical, content.Across(vertical, null), Accent(vertical, m, colors)))
             : content;
+
+        // The tint: a band of the same thickness on the INNER cross edge (the accent is on the outer one, so both
+        // can show), in a colour that reaches 3:1 on the plate. Not on a cell surface (no border), which has the badge.
+        if (tint != TabTint.None && m.Border > 0f)
+        {
+            var band = Builder.Spacer().Bg(colors.TintMark(tint, plate)).Across(vertical, m.Border * 2).Along(vertical, null);
+            var inner = body.Across(vertical, null);
+            body = outerAtStart ? CrossStack(vertical, inner, band) : CrossStack(vertical, band, inner);
+        }
 
         // Separator along the tab's TRAILING flow edge, then the whole thing fixed to its extent.
         var tab = m.Border > 0f
@@ -550,7 +577,7 @@ public static class TabStripTree
     private static Node Row(
         string? icon, string label, float iconExtent, float closeBox, RGBAColor32 ink,
         TabStripMetrics m, TabBarColors colors, int index, bool enabled, bool closeHovered,
-        Action<InputModifier>? close)
+        Action<InputModifier>? close, string? badgeText = null, float badgeExtent = 0f, RGBAColor32 badgeFill = default)
     {
         var parts = ImmutableArray.CreateBuilder<Node>(6);
         parts.Add(Builder.Spacer().WFixed(m.Pad).HStar());
@@ -565,6 +592,13 @@ public static class TabStripTree
         // Trim.End: the engine owns the rect, the run owns which half of itself carries the meaning.
         parts.Add(Builder.Text(label, m.FontSize, ink, TextAlign.Near, TextAlign.Center, TextTrim.End)
             .WStar().HStar());
+
+        if (badgeText is not null)
+        {
+            parts.Add(Builder.Text(badgeText, m.FontSize, TabBarColors.BadgeInk(badgeFill), TextAlign.Center, TextAlign.Center)
+                .WFixed(badgeExtent).HStar().Bg(badgeFill).Radius(badgeExtent * 0.25f));
+            parts.Add(Builder.Spacer().WFixed(m.Pad * 0.5f).HStar());
+        }
 
         if (closeBox > 0f && enabled)
         {
@@ -605,6 +639,9 @@ public static class TabStripTree
     /// </remarks>
     private static Node Accent(bool vertical, TabStripMetrics m, TabBarColors colors)
         => Builder.Spacer().Bg(colors.ActiveAccent).Across(vertical, m.Border * 2).Along(vertical, null);
+
+    private static string? BadgeText(int? count)
+        => count is > 0 ? (count > 99 ? "99+" : count.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)) : null;
 
     /// <summary>Stacks children along the axis tabs advance on.</summary>
     /// <remarks>

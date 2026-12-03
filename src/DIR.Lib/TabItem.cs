@@ -128,6 +128,21 @@ public readonly record struct TabItem<T>(string Label, T Value)
     /// </remarks>
     public Action<T>? OnClose { get; init; }
 
+    /// <summary>
+    /// What the tab wants the reader to notice: a mark on its inner edge (<see cref="TabTint"/>), in a colour that
+    /// reaches 3:1 on the tab's plate in every palette (<see cref="TabBarColors.TintMark"/>). <see cref="TabTint.None"/>
+    /// (the default, so <c>default(TabItem&lt;T&gt;)</c> is unchanged) draws nothing. Colour is not the only carrier: the mark is an
+    /// edge, and <see cref="Badge"/> says the count in words.
+    /// </summary>
+    /// <remarks>Init-only, so the record's constructor and <c>Deconstruct</c> keep their shape.</remarks>
+    public TabTint Tint { get; init; }
+
+    /// <summary>
+    /// A count drawn as a pill after the label (99 and over read "99+"), or null for none; zero draws nothing. The pill takes the
+    /// tint's colour (the accent when <see cref="Tint"/> is none), its digits at 4.5:1 on it. Uniform (rail) cells have no room for it.
+    /// </summary>
+    public int? Badge { get; init; }
+
     /// <summary>A tab that cannot be selected, and says why.</summary>
     public static TabItem<T> Disabled(string label, T value, string? reason = null)
         => new(label, value) { IsEnabled = false, Tooltip = reason };
@@ -136,6 +151,17 @@ public readonly record struct TabItem<T>(string Label, T Value)
     /// when it is not — the shape a caller with a precondition check actually has.</summary>
     public static TabItem<T> When(bool enabled, string label, T value, string? reason = null)
         => new(label, value) { IsEnabled = enabled, Tooltip = enabled ? null : reason };
+}
+
+/// <summary>What a tab asks the reader to notice (<see cref="TabItem{T}.Tint"/>).</summary>
+public enum TabTint
+{
+    /// <summary>Nothing: the tab as it has always been drawn.</summary>
+    None,
+    /// <summary>Something new (the accent).</summary>
+    New,
+    /// <summary>Something needs the reader (a warning amber).</summary>
+    NeedsYou,
 }
 
 /// <summary>
