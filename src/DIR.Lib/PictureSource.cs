@@ -36,7 +36,7 @@ public sealed class BitmapPicture(RgbaImage image) : PictureSource
     public override RgbaImage Pixels(int width, int height) => Image;
 }
 
-/// <summary>A picture that is a vector drawing, rasterised at the size it is drawn (kept by <see cref="VectorIcon"/>).</summary>
+/// <summary>A picture that is a vector drawing, rasterised at the size it is drawn, up to the surface raster cap (kept by <see cref="VectorIcon"/>).</summary>
 public sealed class VectorPicture(VectorIcon icon) : PictureSource
 {
     /// <summary>The drawing.</summary>
