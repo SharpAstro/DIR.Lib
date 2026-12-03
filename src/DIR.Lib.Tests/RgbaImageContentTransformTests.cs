@@ -259,9 +259,12 @@ public class RgbaImageContentTransformTests
         // SetClip takes content coordinates and maps them itself: clip the left half of the content rect.
         clipped.Surface.SetClip(1, 0, 3, 4);
         clipped.DrawImage(picture, rect);
-        var covered = 0;
-        for (var i = 3; i < clipped.Surface.Pixels.Length; i += 4) if (clipped.Surface.Pixels[i] != 0) covered++;
-        covered.ShouldBeGreaterThan(0);
-        covered.ShouldBeLessThan(16);
+        // The exact expectation: a solid fill of the same rect under the same clip covers the same pixels.
+        var clippedFill = new RgbaImageRenderer(n, n) { ContentTransform = ContentTransform.CenteredRotation(rotation, n, n) };
+        clippedFill.Surface.SetClip(1, 0, 3, 4);
+        clippedFill.FillRectangle(rect, Red);
+        clipped.Surface.Pixels.ShouldBe(clippedFill.Surface.Pixels);
+        clipped.Surface.Pixels.ShouldNotBe(drawn.Surface.Pixels);
+        clipped.Surface.Pixels.Any(b => b != 0).ShouldBeTrue();
     }
 }
