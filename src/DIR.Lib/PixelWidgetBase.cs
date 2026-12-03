@@ -1960,6 +1960,31 @@ namespace DIR.Lib
                         case Layout.Content.Box box when box.Color.Alpha > 0:
                             FillRect(bounds.X, bounds.Y, bounds.Width, bounds.Height, box.Color, radius);
                             break;
+                        case Layout.Content.Image picture when bounds.Width > 0f && bounds.Height > 0f:
+                        {
+                            // Placed by fit in the content rect. A vector picture is rasterised at the placed size (kept
+                            // per size by its VectorIcon), a bitmap is scaled by the renderer. Cover overflows the rect,
+                            // so it is drawn inside a clip of the rect; the other fits stay inside and need none.
+                            var placed = Layout.ImagePlacement.Place(picture.Fit, picture.Source.Width, picture.Source.Height,
+                                new RectF32(bounds.X, bounds.Y, bounds.Width, bounds.Height));
+                            var pw = (int)MathF.Round(placed.Width);
+                            var ph = (int)MathF.Round(placed.Height);
+                            if (pw <= 0 || ph <= 0) break;
+                            var pixels = picture.Source.Pixels(pw, ph);
+                            var dx = (int)MathF.Round(placed.X);
+                            var dy = (int)MathF.Round(placed.Y);
+                            var clipped = picture.Fit == Layout.ImageFit.Cover;
+                            if (clipped) PushClip(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                            try
+                            {
+                                Renderer.DrawImage(pixels, new RectInt(new PointInt(dx + pw, dy + ph), new PointInt(dx, dy)));
+                            }
+                            finally
+                            {
+                                if (clipped) PopClip();
+                            }
+                            break;
+                        }
                         case Layout.Content.Icon icon:
                             // Draw at the size the icon DECLARES, centred, rather than filling whatever rect
                             // it was arranged into. Size was previously consulted only at measure time, which

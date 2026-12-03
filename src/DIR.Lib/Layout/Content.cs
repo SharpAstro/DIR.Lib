@@ -106,6 +106,16 @@ public abstract record Content
     }
 
     /// <summary>
+    /// A picture (a decoded bitmap or a vector drawing) drawn into the node's content rect by <paramref name="Fit"/>.
+    /// Its intrinsic (Auto) size is the picture's own size in design units. A pixel surface draws it; a CELL surface
+    /// (Console.Lib) paints nothing for it yet, and a host that needs one there gives the node a fallback itself.
+    /// A new content type rather than a parameter on an existing record, so no published constructor changes.
+    /// </summary>
+    /// <param name="Source">The picture, kept by the caller: the painter asks it for pixels every frame.</param>
+    /// <param name="Fit">How the picture sits in the rect when their proportions differ.</param>
+    public sealed record Image(PictureSource Source, ImageFit Fit = ImageFit.Contain) : Content;
+
+    /// <summary>
     /// A small pictogram named by MEANING, so that each surface can draw it the way that surface actually
     /// can: the pixel painter constructs it from rectangles, a cell painter picks a block-element glyph.
     /// <para>
@@ -661,4 +671,39 @@ public enum IconKind
 
     /// <summary>All of it: a stack of three layers. Pilot's Everything filter (DIR.Lib #299). Embedded SVG outline.</summary>
     Everything,
+}
+
+/// <summary>How a <see cref="Content.Image"/> sits in a rect whose proportions are not its own.</summary>
+public enum ImageFit
+{
+    /// <summary>The whole picture, proportions kept, as large as fits and centred; the rest of the rect is left bare.</summary>
+    Contain,
+
+    /// <summary>Proportions kept, large enough to cover the rect, centred; what overflows is clipped to the rect.</summary>
+    Cover,
+
+    /// <summary>Stretched to the rect, proportions not kept.</summary>
+    Stretch,
+}
+
+/// <summary>Where a picture lands in a rect for an <see cref="ImageFit"/>: one rule, shared by every painter and the tests.</summary>
+public static class ImagePlacement
+{
+    /// <summary>
+    /// The rect the picture is drawn into, in the rect's own units. <see cref="ImageFit.Contain"/> is inside
+    /// <paramref name="bounds"/>, <see cref="ImageFit.Cover"/> may overflow it (the painter clips to the bounds), and
+    /// <see cref="ImageFit.Stretch"/> is the bounds. A picture or a rect with no area gives an empty rect.
+    /// </summary>
+    public static RectF32 Place(ImageFit fit, float pictureWidth, float pictureHeight, RectF32 bounds)
+    {
+        if (!(pictureWidth > 0f) || !(pictureHeight > 0f) || !(bounds.Width > 0f) || !(bounds.Height > 0f))
+            return new RectF32(bounds.X, bounds.Y, 0f, 0f);
+        if (fit == ImageFit.Stretch) return bounds;
+        var sx = bounds.Width / pictureWidth;
+        var sy = bounds.Height / pictureHeight;
+        var s = fit == ImageFit.Cover ? MathF.Max(sx, sy) : MathF.Min(sx, sy);
+        var w = pictureWidth * s;
+        var h = pictureHeight * s;
+        return new RectF32(bounds.X + (bounds.Width - w) / 2f, bounds.Y + (bounds.Height - h) / 2f, w, h);
+    }
 }

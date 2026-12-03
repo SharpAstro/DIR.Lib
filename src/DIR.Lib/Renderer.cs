@@ -1013,6 +1013,49 @@ public abstract class Renderer<TSurface>(TSurface surface) : IDisposable
     }
 
     /// <summary>
+    /// Draws <paramref name="image"/> (straight, non-premultiplied RGBA) stretched to fill <paramref name="dest"/>,
+    /// alpha-blended over what is there and clipped by the current clip. The default reads the picture a pixel at a
+    /// time (nearest sample) and draws each run of equal pixels through <see cref="FillRectangles"/>, so every backend
+    /// shows something; it is slow for a large picture. Virtual, not abstract, so every renderer compiles unchanged: a
+    /// GPU renderer should override it with a textured quad, and <see cref="RgbaImageRenderer"/> does with a blit.
+    /// </summary>
+    public virtual void DrawImage(RgbaImage image, in RectInt dest)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var dw = dest.LowerRight.X - dest.UpperLeft.X;
+        var dh = dest.LowerRight.Y - dest.UpperLeft.Y;
+        if (dw <= 0 || dh <= 0 || image.Width <= 0 || image.Height <= 0) return;
+        var runs = new List<(RectInt Rect, RGBAColor32 Color)>();
+        var px = image.Pixels;
+        for (var y = 0; y < dh; y++)
+        {
+            var sy = (int)((long)y * image.Height / dh);
+            var runStart = 0;
+            var runColor = default(RGBAColor32);
+            for (var x = 0; x <= dw; x++)
+            {
+                RGBAColor32 c = default;
+                if (x < dw)
+                {
+                    var i = (sy * image.Width + (int)((long)x * image.Width / dw)) * 4;
+                    c = new RGBAColor32(px[i], px[i + 1], px[i + 2], px[i + 3]);
+                }
+                if (x == 0) { runColor = c; continue; }
+                if (x < dw && c.Equals(runColor)) continue;
+                if (runColor.Alpha > 0)
+                {
+                    var top = dest.UpperLeft.Y + y;
+                    runs.Add((new RectInt(new PointInt(dest.UpperLeft.X + x, top + 1),
+                        new PointInt(dest.UpperLeft.X + runStart, top)), runColor));
+                }
+                runStart = x;
+                runColor = c;
+            }
+        }
+        FillRectangles(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(runs));
+    }
+
+    /// <summary>
     /// Fills <paramref name="bounds"/> with a translucent scrim color to dim the content beneath a modal overlay.
     /// Delegates to <see cref="FillRectangle"/>; override when the backend provides a more efficient alpha-blend path.
     /// </summary>

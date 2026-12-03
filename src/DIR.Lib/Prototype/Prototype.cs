@@ -354,6 +354,8 @@ public static partial class Prototype
                                     || kindName == "treeRow" && p.Name is "mark" or "trailingIcon")
                                 && !Enum.TryParse<IconKind>(value.Text, out _))
                                 Add(pp, $"unknown icon '{value.Text}' (an IconKind name)");
+                            if (kindName == "image" && p.Name == "source" && PrototypeAssets.SourceProblem(value.Text) is { } badSource)
+                                Add(pp, badSource);
                             if (kindName == "treeRow" && p.Name == "trailingAction") ReadAction(p.Value, pp);
                             props[p.Name] = value;
                             if (p.Name == "key") CheckKey(value.Text, pp);

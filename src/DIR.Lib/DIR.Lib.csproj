@@ -87,14 +87,22 @@
   </ItemGroup>
 
   <!--
-    DIR.Lib is codec-agnostic. The 4.0 release dropped its phantom dependencies
-    on SharpAstro.Tiff / .Exif / .Color.Icc — those were leftover declarations
-    from the Phase 1 codec extraction (commit 7190245 in the StbImageSharp repo)
-    that never had matching `using` directives in DIR.Lib source. RenderToRgba
-    returns an RgbaImage and callers (Console.Lib, tianwen, etc.) own the
-    choice of encoder. Consumers that need TIFF / Png / JPEG / ICC declare
-    those packages directly themselves.
+    SharpAstro.Png decodes the PNG and animated PNG a prototype's image element names (Prototype/PrototypeImages.cs),
+    so DIR.Lib now declares it directly. It was already in the runtime closure, through SharpAstro.Fonts (CBDT colour
+    glyphs), but that floors it at 3.23, which has no PngReader.EnumerateFrames. This is the one pixel codec DIR.Lib
+    references; the 4.0 release dropped the phantom SharpAstro.Tiff / .Exif / .Color.Icc declarations, and RenderToRgba
+    still returns an RgbaImage whose encoder the caller chooses. Consumers that need TIFF / JPEG / ICC declare those
+    packages themselves. Sibling-or-package, like SharpAstro.Svg above; the package is in the Codecs repo.
   -->
+  <PropertyGroup>
+    <UseLocalSharpAstroPng Condition="'$(UseLocalSharpAstroPng)' == '' AND Exists('..\..\..\Codecs\src\SharpAstro.Png\SharpAstro.Png.csproj')">true</UseLocalSharpAstroPng>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseLocalSharpAstroPng)' == 'true'">
+    <ProjectReference Include="..\..\..\Codecs\src\SharpAstro.Png\SharpAstro.Png.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseLocalSharpAstroPng)' != 'true'">
+    <PackageReference Include="SharpAstro.Png" />
+  </ItemGroup>
 
   <!--
     SharpAstro.LALR.CC drives the math-mode LaTeX grammar plus the markdown

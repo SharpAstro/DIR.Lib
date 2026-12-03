@@ -142,6 +142,8 @@ public static class PrototypeVocabulary
         Of(K("tableRow", 0, -1, false), parentKind: "table"),
         K("markdown", 0, 0, false, P("source", PrototypePropertyType.String, true)),
         K("icon", 0, 0, false, P("icon", PrototypePropertyType.String, true), Extent("iconSize"), Color),
+        K("image", 0, 0, false, P("source", PrototypePropertyType.String, true),
+            P("fit", PrototypePropertyType.Enum, values: W("contain", "cover", "stretch"))),
         K("box", 0, 0, false, Color),
         K("fill", 0, 0, false, Extent("minWidth"), Extent("minHeight")),
         K("spacer", 0, 0, false),

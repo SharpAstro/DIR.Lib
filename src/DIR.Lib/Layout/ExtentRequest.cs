@@ -94,7 +94,7 @@ internal sealed class ExtentFacts
                 lines = CountLines(e.State.Text);
                 mutable = true;
                 break;
-            case Node.Leaf { Content: Content.TextInput or Content.Icon or Content.Slider }:
+            case Node.Leaf { Content: Content.TextInput or Content.Icon or Content.Slider or Content.Image }:
                 // A single-line field, a pictogram and a slider all paint: one line of content each.
                 has = true;
                 lines = 1;

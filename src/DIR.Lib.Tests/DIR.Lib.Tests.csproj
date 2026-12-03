@@ -15,13 +15,10 @@
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3" />
-    <!-- The baseline / stretchy / render-acceptance tests use SharpAstro.Png directly
-         (PNG artifacts + decoded baseline comparison), but deliberately do NOT declare
-         it: it arrives transitively via DIR.Lib -> SharpAstro.Fonts (which needs it for
-         CBDT emoji decoding), and that keeps in-tree and CI restores consistent. A
-         direct pin here would fight the transitive version and NU1605 whenever the
-         local Codecs sibling (or a future published Fonts.Lib) is ahead of the pin.
-         If SharpAstro.Fonts ever drops its Png dependency, re-add a reference here. -->
+    <!-- The baseline / stretchy / render-acceptance tests use SharpAstro.Png directly (PNG artifacts + decoded
+         baseline comparison), but do not declare it: DIR.Lib declares it itself (a prototype image is decoded
+         there) and it flows here through the ProjectReference, so one pin serves both and in-tree and CI
+         restores stay consistent. A direct pin here would only fight that one with NU1605. -->
   </ItemGroup>
 
   <ItemGroup>
