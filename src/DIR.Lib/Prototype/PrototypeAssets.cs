@@ -19,8 +19,9 @@ namespace DIR.Lib.Prototyping;
 /// then reads, limits and decodes the file. It never throws: a picture that could not be had is a
 /// <see cref="PrototypePicture"/> with an <see cref="PrototypePicture.Error"/> saying which, and the player draws a
 /// neutral placeholder for it.</para>
-/// <para>An animated PNG is drawn as its first frame, in <c>Render</c> and <c>Check</c> and in the player alike for now,
-/// so renders stay deterministic.</para>
+/// <para>An animated PNG is kept as an <see cref="AnimatedPicture"/> (every frame, its delays, the loop count). The
+/// player picks the frame from the host's motion clock; <c>Render</c> and <c>Check</c> run at clock 0, so they draw
+/// frame 0 and stay deterministic.</para>
 /// </remarks>
 public sealed class PrototypeAssets
 {
@@ -29,6 +30,9 @@ public sealed class PrototypeAssets
 
     /// <summary>The most pixels (or drawing units, for an SVG) on a side of a picture.</summary>
     public const int MaxSide = 2048;
+
+    /// <summary>The most pixels all the frames of an animated PNG may hold together (16 million, 64 MB decoded).</summary>
+    public const long MaxAnimationPixels = 16_000_000;
 
     private readonly Dictionary<string, PrototypePicture> _cache = new(StringComparer.Ordinal);
 
@@ -134,9 +138,21 @@ public sealed class PrototypeAssets
         if (Sized(source, header.Width, header.Height) is { } tooBig) return tooBig;
         try
         {
-            // Frame 0: for a still image its pixels, for an animated one the first frame composited on the canvas.
-            var frame = PngReader.EnumerateFrames(bytes).First();
-            return new PrototypePicture { Picture = new BitmapPicture(new RgbaImage(header.Width, header.Height, (byte[])frame.Rgba.Clone())) };
+            // A still image is its pixels; an animated one keeps every frame composited on the canvas, with its delays
+            // and loop count, so the player can pick a frame from the host's clock. Render and Check draw frame 0.
+            var frames = new List<RgbaImage>();
+            var delays = new List<int>();
+            foreach (var frame in PngReader.EnumerateFrames(bytes))
+            {
+                if ((frames.Count + 1L) * header.Width * header.Height > MaxAnimationPixels)
+                    return new PrototypePicture { Error = $"'{source}' holds more than {MaxAnimationPixels / 1_000_000} million pixels over its frames" };
+                frames.Add(new RgbaImage(header.Width, header.Height, (byte[])frame.Rgba.Clone()));
+                delays.Add((int)Math.Min(int.MaxValue / 2, Math.Round(frame.DelaySeconds * 1000.0)));
+            }
+            if (frames.Count == 0) return new PrototypePicture { Error = $"'{source}' holds no frame" };
+            if (frames.Count == 1) return new PrototypePicture { Picture = new BitmapPicture(frames[0]) };
+            var plays = PngReader.Decode(bytes).Animation?.PlayCount ?? 0u;
+            return new PrototypePicture { Picture = new AnimatedPicture(frames, delays, plays) };
         }
         catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or InvalidOperationException)
         {

@@ -9,8 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.117
 
-## 11.116
+Additive. Closes #306 and #271; #328 part 1 and 2.
+
+- A prototype `targets` entry may be a name alone (no width, no height): it loads as a target with no size (`PrototypeTarget.HasSize` false) for the host to resolve (pilot's `DesignTargets.Resolve` gives `phone` its built-in size), and the player draws such a target at the document's own size (#306).
+- `PrototypePlayer.Render` clips to its fitted rect, both the drawing and the hit areas, so a screen wider than its target paints nothing and answers no press outside the rect (#271).
+- The prototype `image` kind (#328): `source` (a path relative to the document's folder, `.svg` or `.png`, an animated PNG included), `width`, `height`, `fit` (contain, cover, stretch), `tooltip` and `action`. `PrototypeAssets` reads, limits (2 MB, 2048 px a side) and keeps the pictures by full path, `Prototype.CheckImages` reports a bad source at its JSON path, and a picture that cannot be had draws a neutral placeholder. New: `Renderer<TSurface>.DrawImage`, `Layout.Content.Image`, `PictureSource` (`BitmapPicture`, `VectorPicture`, `AnimatedPicture`), `ImageFit`, and a direct `SharpAstro.Png` reference.
+- `PrototypePlayer` plays an APNG's frames with their own delays and loop count on the host's clock (`WindowUiSettings.MotionMilliseconds`), restarting at frame 0 whenever its screen is entered. It raises `IsMoving` only while a frame is still to come, so an idle window or a finished animation asks for no frames; nothing polls or sleeps. `Render` and `Check` run at clock 0 and draw frame 0.
 
 Additive. Closes #299 and #301 together with Console.Lib's `IsCellGrid` change.
 

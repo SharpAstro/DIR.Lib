@@ -20,6 +20,7 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
     private readonly PrototypeTreeBuilder _builder;
     private PrototypeScreen _screen;
     private PrototypeTarget? _target;
+    private bool _entryPending = true;
 
     /// <summary>Creates a player on the document's entry screen.</summary>
     public PrototypePlayer(Renderer<TSurface> renderer, PrototypeDocument document, UiTheme theme, string fontPath)
@@ -106,6 +107,7 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
         if (!ReferenceEquals(next, _screen))
         {
             _screen = next;
+            _entryPending = true;
             ScreenChanged?.Invoke(next);
         }
         return true;
@@ -148,7 +150,19 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
         HitClip = outer is { } o ? IntersectClip(o, clip) : clip;
         try
         {
-            RenderLayout(BuildTree(), rect, FontPath, scale);
+            // The animated images read the host's clock, set once per frame; the entry time is the first frame
+            // painted after the screen was entered, so a screen always starts its animation at frame 0.
+            if (_entryPending)
+            {
+                _builder.EntryMilliseconds = Ui.MotionMilliseconds;
+                _entryPending = false;
+            }
+            _builder.MotionMilliseconds = Ui.MotionMilliseconds;
+            _builder.AnimationPending = false;
+            var tree = BuildTree();
+            // Only while a frame is still to come: an idle or finished animation asks the host for no more frames.
+            if (_builder.AnimationPending) Ui.NoteMoving();
+            RenderLayout(tree, rect, FontPath, scale);
         }
         finally
         {

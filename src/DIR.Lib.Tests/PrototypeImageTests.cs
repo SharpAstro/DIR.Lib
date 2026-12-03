@@ -387,6 +387,81 @@ public sealed class PrototypeImageTests : IDisposable
         At(img, 20, 20).ShouldBe(new RGBAColor32(255, 0, 0, 255));
     }
 
+    // ---- playing an APNG on the host's motion clock ----
+
+    private const string TwoScreensJson = """
+        { "width": 100, "height": 60, "entry": "a", "screens": [
+          { "id": "a", "root": { "kind": "vstack", "background": "ContentBg", "children": [
+            { "kind": "image", "source": "blink.png", "width": 100, "height": 50, "action": "goto:b" } ] } },
+          { "id": "b", "root": { "kind": "vstack", "background": "ContentBg", "children": [
+            { "kind": "text", "text": "Other" } ] } } ] }
+        """;
+
+    // Three frames (red, green, blue) of 100 ms each; plays 0 is for ever.
+    private PrototypePlayer<RgbaImage> Player(uint plays, out RgbaImageRenderer renderer)
+    {
+        var frames = new[] { PrototypeImageFixtures.Solid(32, 16, 255, 0, 0), PrototypeImageFixtures.Solid(32, 16, 0, 255, 0), PrototypeImageFixtures.Solid(32, 16, 0, 0, 255) };
+        File.WriteAllBytes(Path.Combine(_scratch, "blink.png"), PrototypeImageFixtures.Apng(32, 16, frames, plays));
+        renderer = new RgbaImageRenderer(100, 60);
+        return new PrototypePlayer<RgbaImage>(renderer, Load(TwoScreensJson), Prototype.DefaultTheme, FontPath) { Assets = new PrototypeAssets(_scratch) };
+    }
+
+    // Paints one frame with the clock at the given milliseconds; returns the colour at the picture's middle and IsMoving.
+    private static (RGBAColor32 Colour, bool Moving) Frame(PrototypePlayer<RgbaImage> player, RgbaImageRenderer renderer, long ms)
+    {
+        player.Ui.MotionMilliseconds = ms;
+        player.Render(new RectF32(0, 0, 100, 60));
+        return (At(renderer.Surface, 50, 25), player.Ui.IsMoving);
+    }
+
+    [Fact]
+    public void AnApngAdvancesAtEachFramesDelayOnTheHostsClock()
+    {
+        var player = Player(0, out var renderer);
+        Frame(player, renderer, 1000).Colour.ShouldBe(new RGBAColor32(255, 0, 0, 255)); // entered at 1000: frame 0
+        Frame(player, renderer, 1099).Colour.ShouldBe(new RGBAColor32(255, 0, 0, 255));
+        Frame(player, renderer, 1100).Colour.ShouldBe(new RGBAColor32(0, 255, 0, 255));
+        Frame(player, renderer, 1250).Colour.ShouldBe(new RGBAColor32(0, 0, 255, 255));
+        var (colour, moving) = Frame(player, renderer, 1300); // loops for ever
+        colour.ShouldBe(new RGBAColor32(255, 0, 0, 255));
+        moving.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ACountedApngHoldsItsLastFrameAndAsksForNoMoreFrames()
+    {
+        var player = Player(2, out var renderer);
+        Frame(player, renderer, 0).Moving.ShouldBeTrue();
+        Frame(player, renderer, 599).Moving.ShouldBeTrue(); // still inside the second play
+        var (colour, moving) = Frame(player, renderer, 600);
+        colour.ShouldBe(new RGBAColor32(0, 0, 255, 255));
+        moving.ShouldBeFalse();
+        Frame(player, renderer, 5000).Colour.ShouldBe(new RGBAColor32(0, 0, 255, 255));
+    }
+
+    [Fact]
+    public void LeavingTheScreenStopsTheAnimationAndReEnteringRestartsIt()
+    {
+        var player = Player(0, out var renderer);
+        Frame(player, renderer, 0);
+        Frame(player, renderer, 150).Colour.ShouldBe(new RGBAColor32(0, 255, 0, 255));
+        player.Goto("b").ShouldBeTrue();
+        Frame(player, renderer, 400).Moving.ShouldBeFalse(); // another screen: nothing moves
+        Frame(player, renderer, 900).Moving.ShouldBeFalse();
+        player.Goto("a").ShouldBeTrue();
+        var (colour, moving) = Frame(player, renderer, 1000); // re-entered: back to frame 0 at that moment
+        colour.ShouldBe(new RGBAColor32(255, 0, 0, 255));
+        moving.ShouldBeTrue();
+        Frame(player, renderer, 1120).Colour.ShouldBe(new RGBAColor32(0, 255, 0, 255));
+    }
+
+    [Fact]
+    public void RenderAtClockZeroDrawsFrameZero()
+    {
+        var player = Player(0, out var renderer);
+        Frame(player, renderer, 0).Colour.ShouldBe(new RGBAColor32(255, 0, 0, 255));
+    }
+
     [Fact]
     public void APngDrawsItsPixelsAndALetterboxedContainLeavesTheBackground()
     {
