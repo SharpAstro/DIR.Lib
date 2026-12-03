@@ -508,6 +508,82 @@ public class NotificationsLayoutTests
         TextsOf(all).ShouldContain("Dismiss");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WrappedToastButtonsStartAtTheBodysLeftEdge(bool cells)
+    {
+        // #322: the wrapped buttons used to sit behind a spacer, so each line started wherever its width left it.
+        var feed = new NotificationFeed();
+        feed.Post(Stay("s") with
+        {
+            Buttons = () =>
+            [
+                NotificationsLayout.PrimaryButton("Nudge the worker", NotificationSeverity.Warn, Colors, Style, new HitResult.ButtonHit("nudge"), () => { }),
+                NotificationsLayout.PlainButton("Restart the worker", Colors, Style, new HitResult.ButtonHit("restart"), () => { }),
+            ],
+        }, At(0));
+        var all = Arrange(Tree(feed, new NotificationsState()), cells);
+
+        var nudge = all.First(p => p.Node.Hit is HitResult.ButtonHit { Action: "nudge" }).Rect;
+        var restart = all.First(p => p.Node.Hit is HitResult.ButtonHit { Action: "restart" }).Rect;
+        var dismiss = all.First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Dismiss }).Rect;
+        var lines = new[] { nudge, restart, dismiss }.GroupBy(r => r.Y).ToList();
+        lines.Count.ShouldBeGreaterThan(1, "the buttons wrap");
+        var left = new[] { nudge, restart, dismiss }.Min(r => r.X);
+        foreach (var line in lines)
+        {
+            line.Min(r => r.X).ShouldBe(left, Tol(cells), "every line starts at the body's left edge");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AToastRowThatFitsStaysRightAligned(bool cells)
+    {
+        var feed = new NotificationFeed();
+        feed.Post(Stay("s"), At(0));
+        var all = Arrange(Tree(feed, new NotificationsState()), cells);
+
+        var dismiss = all.First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Dismiss }).Rect;
+        var body = all.First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Toast }).Rect;
+        dismiss.X.ShouldBeGreaterThan(body.X + body.Width / 2f, "a lone Dismiss stays at the right");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HostDismissLeavesOutTheLibraryDismissInToastAndRow(bool cells)
+    {
+        var feed = new NotificationFeed();
+        feed.Post(WithHostButtons(Stay("s") with { HostDismiss = true }), At(0));
+        foreach (var open in new[] { false, true })
+        {
+            var all = Arrange(Tree(feed, new NotificationsState { Open = open }), cells);
+            all.Any(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Dismiss }).ShouldBeFalse();
+            all.Any(p => p.Node.Hit is HitResult.ButtonHit { Action: "fix" }).ShouldBeTrue("the host's own buttons stay");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HostDismissWithNothingElseAddsNoButtonRow(bool cells)
+    {
+        var plain = new NotificationFeed();
+        plain.Post(Stay("s"), At(0));
+        var opted = new NotificationFeed();
+        opted.Post(Stay("s") with { HostDismiss = true }, At(0));
+
+        var withDismiss = Arrange(Tree(plain, new NotificationsState()), cells)
+            .First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Toast }).Rect;
+        var without = Arrange(Tree(opted, new NotificationsState()), cells);
+        without.Any(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Dismiss }).ShouldBeFalse();
+        without.First(p => p.Node.Hit is NotificationHit { Part: NotificationPart.Toast }).Rect.Height
+            .ShouldBeLessThan(withDismiss.Height, "no empty button row is left behind");
+    }
+
     private static Notification WithHostButtons(Notification n, Action? onFix = null, Func<string>? label = null)
         => n with
         {
