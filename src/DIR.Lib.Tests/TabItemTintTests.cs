@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using DIR.Lib;
 using DIR.Lib.Layout;
+using DIR.Lib.Notifications;
 using SharpAstro.Png;
 using Shouldly;
 using Xunit;
