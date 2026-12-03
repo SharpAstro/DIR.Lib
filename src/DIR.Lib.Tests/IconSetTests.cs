@@ -31,7 +31,13 @@ public class IconSetTests
         Layout.IconKind.Terminal, Layout.IconKind.Rotate, Layout.IconKind.Pointer,
     ];
 
-    private static Layout.IconKind[] AllSvg => [.. SvgKinds, .. DeviceKinds];
+    private static readonly Layout.IconKind[] ActionKinds =
+    [
+        Layout.IconKind.Copy, Layout.IconKind.Help, Layout.IconKind.Refresh, Layout.IconKind.Link,
+        Layout.IconKind.OpenInWindow, Layout.IconKind.Log, Layout.IconKind.Canvas, Layout.IconKind.Night,
+    ];
+
+    private static Layout.IconKind[] AllSvg => [.. SvgKinds, .. DeviceKinds, .. ActionKinds];
 
     private static readonly bool UpdateBaselines = Environment.GetEnvironmentVariable("DIR_LIB_UPDATE_BASELINES") == "1";
     private static readonly string BaselineDir = Path.Combine(AppContext.BaseDirectory, "Baselines");
@@ -135,6 +141,8 @@ public class IconSetTests
 
         SvgKinds.Select(IconGlyphs.For).Distinct().Count().ShouldBeGreaterThan(8);
         DeviceKinds.Select(IconGlyphs.For).Distinct().Count().ShouldBe(DeviceKinds.Length);
+        ActionKinds.Select(IconGlyphs.For).Distinct().Count().ShouldBe(ActionKinds.Length);
+        ActionKinds.ShouldAllBe(k => IconGlyphs.For(k) != '?');
     }
 
     [Fact]
@@ -142,6 +150,30 @@ public class IconSetTests
 
     [Fact]
     public void BaselineSheetOfTheDeviceMarksAt12_18And32OnDarkAndLight() => Sheet(DeviceKinds, "iconset_devices_sheet.png");
+
+    [Fact]
+    public void BaselineSheetOfTheActionMarksAt12_18And32OnDarkAndLight() => Sheet(ActionKinds, "iconset_actions_sheet.png");
+
+    [Fact]
+    public void LookAlikePairsDifferInCoverage()
+    {
+        Differ(Layout.IconKind.Refresh, Layout.IconKind.Rotate);
+        Differ(Layout.IconKind.OpenInWindow, Layout.IconKind.OpenInPage);
+        Differ(Layout.IconKind.Night, Layout.IconKind.ThemeDark);
+    }
+
+    private static void Differ(Layout.IconKind a, Layout.IconKind b)
+    {
+        bool[] Cov(Layout.IconKind k)
+        {
+            var renderer = new RgbaImageRenderer(32, 32);
+            Paint(new IconWidget(renderer), k, 0, 0, 32, new RGBAColor32(255, 255, 255, 255));
+            var p = renderer.Surface.Pixels;
+            return Enumerable.Range(0, 32 * 32).Select(i => p[i * 4 + 3] > 0).ToArray();
+        }
+
+        Cov(a).Zip(Cov(b)).Count(t => t.First != t.Second).ShouldBeGreaterThan(20, $"{a} vs {b}");
+    }
 
     [Fact]
     public void TheFourDeviceMarksDifferPairwiseInCoverage()

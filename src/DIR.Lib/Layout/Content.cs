@@ -631,4 +631,28 @@ public enum IconKind
 
     /// <summary>A crosshair pointer: "Point at this" (#307, pilot's Designs page toolbar). Embedded SVG outline.</summary>
     Pointer,
+
+    /// <summary>Two overlapping sheets: Copy (#151, pilot's row actions). Embedded SVG outline.</summary>
+    Copy,
+
+    /// <summary>A question mark in a circle: Help (#151, pilot's row actions). Embedded SVG outline.</summary>
+    Help,
+
+    /// <summary>Two arrows chasing round a circle: Refresh (#151, pilot's row actions). Unlike <see cref="Rotate"/>, it holds no frame. Embedded SVG outline.</summary>
+    Refresh,
+
+    /// <summary>Two chain links: pilot's Connect (#151, pilot's row actions). Embedded SVG outline.</summary>
+    Link,
+
+    /// <summary>A window frame with an arrow leaving its corner: open in a window (#151, pilot's row actions). Unlike <see cref="OpenInPage"/>, it draws a title bar. Embedded SVG outline.</summary>
+    OpenInWindow,
+
+    /// <summary>A sheet with lines of text: Log (#151, pilot's row actions). Embedded SVG outline.</summary>
+    Log,
+
+    /// <summary>A free-form board with a sketched line: Canvas (#151, pilot's row actions). Embedded SVG outline.</summary>
+    Canvas,
+
+    /// <summary>A moon with a star: the night view (#151, pilot's row actions). Kept apart from <see cref="ThemeDark"/>, whose plain crescent says "dark theme", not "night". Embedded SVG outline.</summary>
+    Night,
 }
