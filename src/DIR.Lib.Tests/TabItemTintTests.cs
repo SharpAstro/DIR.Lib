@@ -147,6 +147,28 @@ public class TabItemTintTests
     }
 
     [Fact]
+    public void TintsComeFromThePaletteRoles_SoNightStaysRed()
+    {
+        foreach (var (name, palette) in Palettes)
+        {
+            var colors = TabBarColors.FromPalette(palette);
+            colors.NewTint.ShouldBe(palette.Accent, name);
+            colors.NeedsYouTint.ShouldBe(palette.Warn, name);
+        }
+
+        var night = TabBarColors.FromPalette(NotificationsRenderTests.Night);
+        foreach (var plate in new[] { night.InactiveBackground, night.ActiveBackground })
+        {
+            foreach (var tint in new[] { TabTint.New, TabTint.NeedsYou })
+            {
+                var m = night.TintMark(tint, plate);
+                ((int)m.Green).ShouldBeLessThanOrEqualTo(m.Red, $"night {tint} mark has no green cast");
+                ((int)m.Blue).ShouldBeLessThanOrEqualTo(m.Red, $"night {tint} mark has no blue cast");
+            }
+        }
+    }
+
+    [Fact]
     public void ContrastInEveryPalette()
     {
         foreach (var (name, palette) in Palettes)

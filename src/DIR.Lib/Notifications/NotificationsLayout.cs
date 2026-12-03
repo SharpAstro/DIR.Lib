@@ -77,6 +77,7 @@ namespace DIR.Lib.Notifications
 
         private bool _open;
         private long _seenPosted;
+        private bool _observed;
 
         /// <summary>Flips <see cref="Open"/>.</summary>
         public void Toggle() => Open = !Open;
@@ -97,12 +98,14 @@ namespace DIR.Lib.Notifications
         public void Observe(NotificationFeed feed)
         {
             ArgumentNullException.ThrowIfNull(feed);
-            if (feed.PostedCount != _seenPosted && !_open)
+            // The first call only learns what the feed already holds (a restored feed is not news).
+            if (_observed && feed.PostedCount != _seenPosted && !_open)
             {
                 NewWhileCollapsed = true;
             }
 
             _seenPosted = feed.PostedCount;
+            _observed = true;
         }
 
         /// <summary>Scrolls the list in the open bar.</summary>
@@ -166,7 +169,8 @@ namespace DIR.Lib.Notifications
                 NotificationsHandleTint.New => Accent,
                 _ => Surface,
             });
-            return (fill, CrossOn(fill));
+            // Not CrossOn: a host's ToastInk is for the toast and could miss 3:1 on this fill.
+            return (fill, InkReaching(Text, fill, 3f));
         }
 
         /// <summary>
@@ -193,7 +197,8 @@ namespace DIR.Lib.Notifications
 
         /// <summary>
         /// The ink a host wants on a tinted toast or a row, drawn as stated and never derived (so the host owns its
-        /// contrast). Null (the default) derives it per fill from <see cref="Text"/>; see <see cref="TextOn"/>.
+        /// contrast). Null (the default) derives it per fill from <see cref="Text"/>; see <see cref="TextOn"/>. It covers the title,
+        /// message, plain buttons and Close cross; the source and time lines keep their own dim ink (<see cref="Dim"/>).
         /// </summary>
         public RGBAColor32? ToastInk { get; init; }
 
@@ -514,8 +519,10 @@ namespace DIR.Lib.Notifications
             if (!state.Open)
             {
                 var toasts = ToastsOf(feed, s);
-                var body = toasts.Count == 0 ? page : Builder.Overlay(page, ToastLayer(toasts, feed, c, s, s.Corner));
-                return Builder.Overlay(body, handle);
+                // The handle is laid first and the toasts over it, so a toast's edge and Close cross always win the press
+                // where the stack and the handle overlap at the right edge.
+                var withHandle = Builder.Overlay(page, handle);
+                return toasts.Count == 0 ? withHandle : Builder.Overlay(withHandle, ToastLayer(toasts, feed, c, s, s.Corner));
             }
 
             var pin = PinButton(state, s);
