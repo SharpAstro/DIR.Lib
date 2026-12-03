@@ -601,18 +601,18 @@ public sealed class PrototypeImageTests : IDisposable
     }
 
     [Fact]
-    public void AHugeDeclaredPictureIsRasterisedNoLargerThanTheSurface()
+    public void AHugeDeclaredPictureIsRasterisedNoLargerThanFourSurfaces()
     {
-        // 100000 x 50000 declared, on a 200 x 120 surface: the drawing is asked for at most the surface's longer side,
-        // with its proportions, and the blit walks only what the surface shows.
+        // 100000 x 50000 declared, on a 200 x 120 surface: the drawing is asked for at most four times the surface's
+        // longer side (200 x 4 = 800), with its proportions, and the blit walks only what the surface shows.
         var picture = new RecordingPicture();
         var renderer = new DeclarationStubRenderer(200, 120);
         var widget = new DeclarationWidget(renderer);
         var node = new Node.Leaf(new Content.Image(picture, ImageFit.Stretch)).WFixed(100000f).HFixed(50000f);
         widget.Render(Builder.VStack(node), new RectF32(0, 0, 200, 120));
         var (w, h) = picture.Asked.ShouldHaveSingleItem();
-        w.ShouldBe(200);
-        h.ShouldBe(100);
+        w.ShouldBe(800);
+        h.ShouldBe(400);
     }
 
     [Theory]
