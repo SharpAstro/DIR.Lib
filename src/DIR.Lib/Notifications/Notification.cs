@@ -66,7 +66,7 @@ namespace DIR.Lib.Notifications
 
         /// <summary>
         /// True when the host's own <see cref="Row"/> carries its Dismiss, so the library draws none in the toast or the page row (#309).
-        /// Stored inverted from the host's view: default false keeps today's look. When nothing else is in the button row, no empty row is added.
+        /// When nothing else is in the button row, no empty row is added.
         /// </summary>
         public bool HostDismiss { get; init; }
     }

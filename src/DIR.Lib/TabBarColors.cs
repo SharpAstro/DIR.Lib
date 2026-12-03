@@ -134,5 +134,8 @@ public record TabBarColors
         InactiveText = palette.DimText,
         CloseMark = palette.BodyText,
         DisabledText = palette.SeparatorStrong,
+        // The same roles the notifications edge handle takes, so the two bells agree (and night stays one hue).
+        NewTint = palette.Accent,
+        NeedsYouTint = palette.Warn,
     };
 }
