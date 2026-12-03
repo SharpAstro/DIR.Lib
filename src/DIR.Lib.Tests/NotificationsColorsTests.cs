@@ -305,7 +305,11 @@ public sealed class NotificationsColorsTests
         TextInk(v => v == "Focus failed").ShouldBe(ink, "fading title");
         TextInk(v => v.Contains("resume", StringComparison.Ordinal)).ShouldBe(ink, "message");
         TextInk(v => v == "Dismiss").ShouldBe(ink, "plain button");
-        TextInk(v => v == "camera").ShouldNotBe(ink, "the source keeps its dim ink (R1.6)");
+        // Night's Dim misses AA on every fill, so DimOn falls back to TextOn (the host ink); a palette whose Dim
+        // reaches 4.5:1 shows the rule: the source keeps its own dim ink (R1.6).
+        var dark = InkOnToasts(NotificationsColors.From(NotificationsRenderTests.Dark) with { ToastInk = ink });
+        dark.Select(f => f.Content).OfType<DIR.Lib.Layout.Content.Text>().First(t => t.Value == "camera").Color
+            .ShouldNotBe(ink, "the source keeps its dim ink (R1.6)");
         found.Select(f => f.Content).OfType<DIR.Lib.Layout.Content.Icon>().Single(i => i.Kind == DIR.Lib.Layout.IconKind.Close).Color
             .ShouldBe(ink, "Close cross");
     }
