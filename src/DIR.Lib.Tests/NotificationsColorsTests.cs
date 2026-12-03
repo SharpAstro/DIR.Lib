@@ -269,7 +269,8 @@ public sealed class NotificationsColorsTests
         foreach (var expected in new[] { "Camera lost", "camera", "Reconnect", "Dismiss", "Focus failed", "focuser" })
             texts.ShouldContain(expected, $"{palette}: {expected} is drawn on a card");
         texts.ShouldContain(t => t.Contains("resume", StringComparison.Ordinal), $"{palette}: the message is drawn");
-        found.ShouldContain(f => f.Content is DIR.Lib.Layout.Content.Icon { Kind: DIR.Lib.Layout.IconKind.Close }, $"{palette}: the Close cross is drawn");
+        found.Select(f => f.Content).OfType<DIR.Lib.Layout.Content.Icon>().Any(i => i.Kind == DIR.Lib.Layout.IconKind.Close)
+            .ShouldBeTrue($"{palette}: the Close cross is drawn");
 
         foreach (var (content, under) in found)
         {
