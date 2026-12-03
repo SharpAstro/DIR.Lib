@@ -455,7 +455,10 @@ namespace DIR.Lib.Notifications
             var parts = new List<Node> { n.Row?.Invoke() ?? DefaultBody(n, c, s, showTime: false, c.TintedFill(n.Severity)) };
             if (!fading)
             {
-                parts.Add(Buttons(n, feed, c, s, c.TintedFill(n.Severity)));
+                if (Buttons(n, feed, c, s, c.TintedFill(n.Severity)) is { } buttons)
+                {
+                    parts.Add(buttons);
+                }
             }
             else
             {
@@ -501,7 +504,7 @@ namespace DIR.Lib.Notifications
             return Builder.Overlay(card.Clickable(new NotificationHit(NotificationPart.Toast, n.Id)).AsSurface(), closeLayer).WStar();
         }
 
-        private static Node Buttons(Notification n, NotificationFeed feed, NotificationsColors c, NotificationsStyle s, RGBAColor32 fill)
+        private static Node? Buttons(Notification n, NotificationFeed feed, NotificationsColors c, NotificationsStyle s, RGBAColor32 fill)
         {
             // Order: [Action, filled] [the host's own buttons] [Dismiss]. Dismiss is filled in the severity colour only when
             // it stands alone (no action and no host button); beside any other button it is plain.
@@ -521,16 +524,31 @@ namespace DIR.Lib.Notifications
                 hasOther = true;
             }
 
-            var dismissHit = new NotificationHit(NotificationPart.Dismiss, n.Id);
-            buttons.Add(hasOther
-                ? PlainButton("Dismiss", c, s, dismissHit, () => feed.Dismiss(n.Id), fill)
-                : PrimaryButton("Dismiss", n.Severity, c, s, dismissHit, () => feed.Dismiss(n.Id)));
+            if (n.HostDismiss)
+            {
+                // The host's row carries its own Dismiss (#309): the library draws none, and with nothing else, no empty row.
+                if (buttons.Count == 0)
+                {
+                    return null;
+                }
+            }
+            else
+            {
+                var dismissHit = new NotificationHit(NotificationPart.Dismiss, n.Id);
+                buttons.Add(hasOther
+                    ? PlainButton("Dismiss", c, s, dismissHit, () => feed.Dismiss(n.Id), fill)
+                    : PrimaryButton("Dismiss", n.Severity, c, s, dismissHit, () => feed.Dismiss(n.Id)));
+            }
 
-            // Right-aligned on one row while they fit; past that they wrap onto a second row rather than run past the card. A single
+            // Right-aligned on one row while they fit; past that they wrap onto further rows rather than run past the card. A single
             // row pushed Dismiss past the toast's edge, and past the window, once the host's buttons and Dismiss did not fit (pilot's
-            // toasts on a 320-unit card, 2026-11-23). The wrap is sized to its content (its longest row, never more than the card
-            // gives it), so the spacer before it keeps a row that fits at the right; every button keeps its whole label.
-            return Builder.HStack(Builder.Spacer().WStar(), Builder.WrapH([.. buttons]).WithGap(s.Gap).WithLineGap(s.Gap).WAuto()).WStar();
+            // toasts on a 320-unit card, 2026-11-23). The full form is the wrap sized to its content behind a spacer, so a row that
+            // fits stays at the right; every button keeps its whole label. When the buttons do not fit on one line the narrow form
+            // (#322) replaces it whole: the wrap spans the body from its left edge, so every line starts at the body's left edge.
+            // Declared, so pixel and cell contexts arrange alike.
+            Node Wrap() => Builder.WrapH([.. buttons]).WithGap(s.Gap).WithLineGap(s.Gap);
+            return Builder.HStack(Builder.Spacer().WStar(), Wrap().WAuto()).WStar()
+                .OrWhenNarrow(Builder.HStack(Wrap().WStar()).WStar());
         }
 
         /// <summary>Vertical padding of a toast button, in design units; primary and plain share it, so a row of them has one height.</summary>
@@ -662,7 +680,10 @@ namespace DIR.Lib.Notifications
             var parts = new List<Node> { n.Row?.Invoke() ?? DefaultBody(n, c, s, showTime: true, c.Card) };
             if (actions && n.Kind == NotificationKind.Staying)
             {
-                parts.Add(Buttons(n, feed, c, s, c.Card));
+                if (Buttons(n, feed, c, s, c.Card) is { } buttons)
+                {
+                    parts.Add(buttons);
+                }
             }
 
             return Builder.VStack([.. parts]).WithGap(s.Gap).Pad(s.Padding)

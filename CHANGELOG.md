@@ -15,6 +15,8 @@ changed and why.
 - New `NotificationsColors.TintAmount` (default 0.15) and `ToastInk` (default null, a host's own ink, drawn as stated). `TintedFill` backs the tint off toward `Raised` in tenths where that lets the ink keep 4.5:1 unchanged.
 - New `TextOn(fill)`, `BodyOn(fill)` and `CrossOn(fill)`: `Text` (or `Body`) when it reaches 4.5:1 (the cross 3:1) on the fill, else moved toward whichever of black or white contrasts more, in tenths, so a red ink stays as red as AA allows. `DimOn` falls back to `TextOn` when even `Text` misses. A night palette (`Text` 200,0,0) misses 4.5:1 even on black, so the ink moves; lowering the tint alone could not reach AA.
 - The toast title, message, source, time, plain buttons and the Close cross, and the rows of the list (on `Card`), draw through these. New overload `NotificationsLayout.PlainButton(label, colors, style, hit, run, fill)` for a host's own plain buttons on a tinted card; the old one is unchanged.
+- New init-only `Notification.HostDismiss` (default false, #309): the library draws no Dismiss in the toast or the page row when the host's own `Row` carries one; with no other button, no empty button row is added.
+- A toast's button row that does not fit one line now takes a narrow form (`OrWhenNarrow`, #322): the wrap spans the body from its left edge, so every line starts there. A row that fits on one line stays right-aligned, unchanged.
 - Tests: `NotificationsColorsTests` (night, dark, light and one-hue, every severity, against `TintedFill` as drawn); new night baselines `notifications_toast_look_night.png` and `_night_narrow.png`.
 
 ## 11.113
