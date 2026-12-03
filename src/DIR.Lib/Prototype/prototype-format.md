@@ -278,8 +278,10 @@ Example (a node, not a whole document):
   fetched from anywhere but that folder; the host gives it, and a host that gives none draws a placeholder and
   `Prototype.CheckImages` says so.
 - **Formats.** `.svg` is read by `SharpAstro.Svg` and rasterised at the size it is drawn (`<animate>` is not
-  supported). `.png` is decoded by `SharpAstro.Png`; an animated PNG draws its **first frame** in `Render`, in `Check`
-  and in the player, so renders stay deterministic.
+  supported). `.png` is decoded by `SharpAstro.Png`; `Render` and `Check` draw an animated PNG's
+  frame 0 (clock 0, so renders stay deterministic); the player plays it on the host's motion clock
+  (`WindowUiSettings.MotionMilliseconds`): each frame's own delay, the file's loop count (0 for ever), a hold on the
+  last frame when a counted play ends, and a restart at frame 0 on re-entering the screen.
 - **Sizing.** With a number for `width` or `height` alone, the other follows the picture's aspect ratio. With neither,
   the picture's own size is used (pixels for a PNG, the drawing's own units for an SVG). With both, the box is as
   given and `fit` decides what happens to the proportions: `contain` shows the whole picture inside the box and leaves
