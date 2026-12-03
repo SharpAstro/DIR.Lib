@@ -176,7 +176,7 @@ public sealed class NotificationsColorsTests
         var fill = c.TintedFill(NotificationSeverity.Error);
         var ink = c.TextOn(fill);
         ink.ShouldNotBe(c.Text);
-        ink.R.ShouldBeGreaterThan(ink.G);
+        ink.Red.ShouldBeGreaterThan(ink.Green);
     }
 
     [Fact]
