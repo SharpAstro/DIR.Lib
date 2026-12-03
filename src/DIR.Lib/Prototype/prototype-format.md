@@ -258,6 +258,38 @@ missing ones left empty. A row lights on hover, and takes `selectedWhen`, `actio
 | `iconSize` | number | omit to match the text beside it |
 | `color` | colour | |
 
+### `image`
+
+A picture from a file. The common `width`, `height`, `tooltip` and `action` apply, so a picture can be clicked
+(`goto:`) like any other leaf.
+
+| Property | Type | Notes |
+|---|---|---|
+| `source` | string | the file, relative to the document's folder, required |
+| `fit` | `contain`, `cover`, `stretch` | how the picture sits in its box; `contain` when omitted |
+
+```json
+{ "kind": "image", "source": "art/cat-asleep.svg", "width": 96, "fit": "contain", "tooltip": "Asleep", "action": "goto:awake" }
+```
+
+- **Source rules.** The path is relative to the folder the document lives in (the design's `draft/` or `versions/vN/`),
+  with `/` or `\` between segments. Load refuses, at the node's `source` path, an absolute path, a drive, a URL or any
+  scheme, a `..` that leaves the folder, and an extension other than `.svg` or `.png` (either case). Nothing is
+  fetched from anywhere but that folder; the host gives it, and a host that gives none draws a placeholder and
+  `Prototype.CheckImages` says so.
+- **Formats.** `.svg` is read by `SharpAstro.Svg` and rasterised at the size it is drawn (`<animate>` is not
+  supported). `.png` is decoded by `SharpAstro.Png`; an animated PNG draws its **first frame** in `Render`, in `Check`
+  and in the player, so renders stay deterministic.
+- **Sizing.** With a number for `width` or `height` alone, the other follows the picture's aspect ratio. With neither,
+  the picture's own size is used (pixels for a PNG, the drawing's own units for an SVG). With both, the box is as
+  given and `fit` decides what happens to the proportions: `contain` shows the whole picture inside the box and leaves
+  the rest bare, `cover` fills the box and crops what overflows, `stretch` fills it and distorts.
+- **Limits.** A file over 2 MB, or a picture over 2048 px on a side, is a `Prototype.CheckImages` problem (as is a
+  missing file, a folder, a path that leaves the folder, or bytes that cannot be decoded), reported at the node's
+  `source` path with its own message. A picture that failed draws as a neutral box in the palette's `HeaderBg` with a
+  `Separator` edge, and never throws.
+- A cell surface (Console.Lib) draws nothing for an image yet.
+
 ### `box`
 
 A fixed-size box; size it with the common `width` and `height`.
