@@ -8,6 +8,9 @@ public static partial class Builder
     /// <summary>Space between the segments of a <see cref="Builder.Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}, UiTheme, ListCursor, string, float)"/>, and between its edge and them, design units.</summary>
     internal const float SegmentedInset = 2f;
 
+    /// <summary>Side padding of a segment on a character-cell grid, design units. Assumes 8 design units per column (Console.Lib's PixelAuthored mapping floors it to one column), so it reads as one column a side; a context with another column width needs a matching value.</summary>
+    internal const float SegmentCellPadding = 8f;
+
     /// <summary>Corner radius of one segment inside a <see cref="Builder.Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}, UiTheme, ListCursor, string, float)"/>, design units.</summary>
     internal const float SegmentRadius = 7f;
 
@@ -34,6 +37,13 @@ public static partial class Builder
     /// <see cref="Node.NarrowForm"/> that replaces it whole when the full form does not fit the room it is given, so
     /// no host guesses a width. In the narrow form each segment's word is its tooltip. By default the control is as
     /// wide as its content; a sizing set on the result applies to the full form only.
+    /// </para>
+    /// <para>
+    /// <b>On a character-cell grid</b> (<see cref="IMeasureContext{T}.IsCellGrid"/>) the control takes its
+    /// <see cref="Node.CellForm"/>: one row of bare segments, with no track, inset, border or radius on the container, each segment
+    /// carrying its own fill (chosen <see cref="UiPalette.SeparatorStrong"/>, the others <see cref="UiPalette.HeaderBg"/>, hover
+    /// <see cref="UiPalette.Separator"/>), with an icon-only narrow form of its own. A parent reads the sizing of that form on a cell
+    /// grid, and a sizing set on the result applies to the pixel form only.
     /// </para>
     /// <para>
     /// <b>Keys.</b> The control declares a horizontal list (<see cref="DeclaredList.Horizontal"/>): with the control
@@ -95,13 +105,28 @@ public static partial class Builder
 
         var wide = new Node[options.Length];
         var narrow = new Node[options.Length];
+        var cellWide = new Node[options.Length];
+        var cellNarrow = new Node[options.Length];
         for (var i = 0; i < options.Length; i++)
         {
-            wide[i] = Segment(options[i], i, withWord: true);
-            narrow[i] = Segment(options[i], i, withWord: false);
+            wide[i] = Segment(options[i], i, withWord: true, cells: false);
+            narrow[i] = Segment(options[i], i, withWord: false, cells: false);
+            cellWide[i] = Segment(options[i], i, withWord: true, cells: true);
+            cellNarrow[i] = Segment(options[i], i, withWord: false, cells: true);
         }
 
-        return Container(wide).OrWhenNarrow(Container(narrow));
+        // On a character-cell grid the track cannot be drawn (a one-row filled container is a SolidStrip and the
+        // inset and border leave the segments no row), so the cell form is bare segments, each with its own fill.
+        return Container(wide).OrWhenNarrow(Container(narrow))
+            .OrInCells(CellContainer(cellWide).OrWhenNarrow(CellContainer(cellNarrow)));
+
+        Node CellContainer(Node[] segments)
+        {
+            var row = HStack(segments);
+            if (onSelect is null || locked) return row;
+            return row.WithFocusRing(palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap)
+                .ListOf(cursor, listId, horizontal: true, selectOnStep: true);
+        }
 
         Node Container(Node[] segments)
         {
@@ -117,7 +142,7 @@ public static partial class Builder
                 .ListOf(cursor, listId, horizontal: true, selectOnStep: true);
         }
 
-        Node Segment(ButtonGroupOption<T> option, int index, bool withWord)
+        Node Segment(ButtonGroupOption<T> option, int index, bool withWord, bool cells)
         {
             var isSelected = index == selectedIndex;
             var enabled = option.DisabledReason is null;
@@ -137,11 +162,17 @@ public static partial class Builder
                 face = Text(option.Label ?? string.Empty, fontSize, ink, TextAlign.Center, TextAlign.Center);
             }
 
-            var cell = face.Pad(withWord ? 10f : 8f, 0f).HStar().Radius(SegmentRadius);
+            // Cells: one row, one column of padding a side, no radius, and a fill of its own on every segment.
+            var cell = cells ? face.Pad(SegmentCellPadding, 0f) : face.Pad(withWord ? 10f : 8f, 0f).HStar().Radius(SegmentRadius);
             if (fillTrack) cell = cell.WStar();
             if (isSelected)
             {
                 cell = cell.Bg(locked ? palette.Separator : palette.SeparatorStrong);
+            }
+            else if (cells)
+            {
+                cell = cell.Bg(locked ? palette.PanelBg : palette.HeaderBg);
+                if (onSelect is not null && enabled && !locked) cell = cell.BgHover(palette.Separator);
             }
             else if (onSelect is not null && enabled && !locked)
             {

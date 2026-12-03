@@ -10,6 +10,14 @@ Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); th
 changed and why.
 
 
+## 11.116
+
+Additive. Closes #299 and #301 together with Console.Lib's `IsCellGrid` change.
+
+- `Layout.IconKind.InPlay` (a play triangle) and `Everything` (a stack of layers) are appended after `Night`, each an embedded 16-unit SVG with a cell glyph; `Canvas` is the one 11.115 added. New baseline: `iconset_filters_sheet.png`.
+- `Node.CellForm` (set with `OrInCells`) and the default interface member `IMeasureContext<T>.IsCellGrid` (false): the engine swaps the cell form in whole, in measure and arrange, float and int, when the context says it is a cell grid. Every existing context arranges as before. On a cell grid a parent reads the cell form's own `Width`/`Height`, so a sizing set on the declared node (`.WStar()`, `.HFixed(...)`) applies to the pixel form only.
+- `Builder.Segmented` carries a cell form on every overload: one row of bare segments, no inset, track border or radius, each segment its own fill (chosen `SeparatorStrong`, others `HeaderBg`, hover `Separator`; locked as the pixel form), every word drawn and every segment its own hit. Its narrow form is icon-only. The pixel form is unchanged.
+
 ## 11.115
 
 Additive. Fifteen new `Layout.IconKind` members are appended after `Spinner` (no existing value moves), each an embedded 16-unit SVG drawn by the existing `IconSet` path, with a cell glyph in `IconGlyphs.For`:

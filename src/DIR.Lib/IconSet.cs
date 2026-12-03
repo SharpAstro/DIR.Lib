@@ -10,7 +10,7 @@ namespace DIR.Lib;
 /// and kept as a <see cref="VectorIcon"/>.
 /// </summary>
 /// <remarks>
-/// All twenty-seven (the twelve of the first set, the seven frame and toolbar marks and the eight row-action marks) are drawn on one 16-unit grid with one stroke weight (1.5) and round caps, in black; the colour a
+/// All twenty-nine (the twelve of the first set, the seven frame and toolbar marks, the eight row-action marks and the two filter marks) are drawn on one 16-unit grid with one stroke weight (1.5) and round caps, in black; the colour a
 /// person sees is the ink the caller gives, applied to the coverage mask, never the outline's own.
 /// </remarks>
 public static class IconSet
@@ -83,6 +83,8 @@ public static class IconSet
         Layout.IconKind.Log => "log",
         Layout.IconKind.Canvas => "canvas",
         Layout.IconKind.Night => "night",
+        Layout.IconKind.InPlay => "in-play",
+        Layout.IconKind.Everything => "everything",
         _ => null,
     };
 }
@@ -143,6 +145,8 @@ public static class IconGlyphs
         Layout.IconKind.Log => '☰',
         Layout.IconKind.Canvas => '▦',
         Layout.IconKind.Night => '★',
+        Layout.IconKind.InPlay => '▷',
+        Layout.IconKind.Everything => '✱',
         _ => '?',
     };
 }

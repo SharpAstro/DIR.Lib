@@ -505,6 +505,15 @@ public abstract partial record Node
     public Node? NarrowForm { get; init; }
 
     /// <summary>
+    /// The form this node takes on a character-cell grid, or null for none. When the measure context says
+    /// <see cref="IMeasureContext{T}.IsCellGrid"/>, the engine replaces the node by this one whole, in
+    /// <see cref="Engine.Measure{T}"/> and <see cref="Engine.Arrange{T}"/> alike (one helper, with
+    /// <see cref="NarrowForm"/>), before <see cref="NarrowForm"/> is decided, so the cell form may carry its own
+    /// <c>NarrowForm</c>. On any other surface it is ignored. Init-only on purpose (the 9.1 binary-break rule). On a cell grid a parent reads the cell form's own <c>Width</c>/<c>Height</c>, so a sizing set on the declared node (<c>.WStar()</c>, <c>.HFixed(...)</c>) applies to the pixel form only.
+    /// </summary>
+    public Node? CellForm { get; init; }
+
+    /// <summary>
     /// True when this node is what the engine arranged for <paramref name="declared"/>: the declared node itself, or its
     /// <see cref="NarrowForm"/> (which <see cref="Engine.Arrange{T}"/> puts in the arranged list in its place). By
     /// reference, never record equality, and one level only, matching the engine, which never takes a narrow form's own
@@ -512,7 +521,9 @@ public abstract partial record Node
     /// modal's Top (<see cref="Overlay.Top"/>), which stays modal in its narrow form.
     /// </summary>
     public bool IsArrangedFormOf(Node declared)
-        => ReferenceEquals(this, declared) || (declared.NarrowForm is { } narrow && ReferenceEquals(this, narrow));
+        => ReferenceEquals(this, declared)
+            || (declared.NarrowForm is { } narrow && ReferenceEquals(this, narrow))
+            || (declared.CellForm is { } cell && (ReferenceEquals(this, cell) || (cell.NarrowForm is { } cellNarrow && ReferenceEquals(this, cellNarrow))));
 
     /// <summary>Collapse threshold in design units, honoured by a parent <see cref="Stack"/>: when this
     /// node's resolved main-axis extent lands below the threshold, the node drops out of the arrangement

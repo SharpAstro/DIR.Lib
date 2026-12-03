@@ -390,6 +390,10 @@ public abstract partial record Node
     /// </summary>
     public Node OrWhenNarrow(Node narrow) => this with { NarrowForm = narrow };
 
+    /// <summary>The form this node takes on a character-cell grid: <paramref name="cell"/> replaces it whole when the
+    /// measure context says <see cref="IMeasureContext{T}.IsCellGrid"/>, and is ignored elsewhere. See <see cref="Node.CellForm"/>.</summary>
+    public Node OrInCells(Node cell) => this with { CellForm = cell };
+
     /// <summary>
     /// Extra main-axis space before this child in a flow, suppressed when it starts a line. See
     /// <see cref="LeadingGap"/>.
