@@ -233,6 +233,38 @@ public class LayoutScrollCullTests(ITestOutputHelper output)
         ShouldArrangeTheViewportAndItsMargin(arranged, reference, scroll.Offset);
     }
 
+    [Theory]
+    [InlineData("top")]
+    [InlineData("middle")]
+    [InlineData("end")]
+    public void TheSecondFrameOfAKeyedListWhoseBarShowsCostsWhatItsVisibleRowsCost(string where)
+    {
+        // With a bar every row resolves at two widths against the memo's four slots per node; the second frame must still be kept.
+        var rows = BuildRows();
+        var scroll = new ListScrollController { Mode = ScrollBarMode.Interactive };
+        var ctx = new CountingContext { Key = "k" };
+
+        Frame(rows, scroll, ctx);
+        scroll.ContentCrossExtentPx.ShouldBeLessThan(Width, "the bar shows");
+        var reference = Reference(rows, new Layout.Size<float>(scroll.ContentCrossExtentPx - Pad, ViewportH - 2 * Pad));
+        scroll.AtomOffset = where switch
+        {
+            "middle" => (int)(scroll.MaxOffset / 2f),
+            "end" => (int)scroll.MaxOffset,
+            _ => 0,
+        };
+
+        ctx.TextCalls = 0;
+        var arranged = Frame(rows, scroll, ctx);
+
+        var visible = Visible(reference, scroll.Offset);
+        visible.Count.ShouldBeGreaterThan(2);
+        ShouldArrangeTheViewportAndItsMargin(arranged, reference, scroll.Offset);
+        scroll.TotalAtoms.ShouldBe(ExpectedAtoms(reference));
+        var visibleLeaves = visible.Sum(i => CountLeaves(rows[i]));
+        ctx.TextCalls.ShouldBeLessThanOrEqualTo(3 * visibleLeaves, "the measures are kept, and only what is shown could need one");
+    }
+
     [Fact]
     public void AShortListIsArrangedWhole()
     {

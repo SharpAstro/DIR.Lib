@@ -169,9 +169,30 @@ internal static class MeasureMemo<T> where T : INumber<T>
     {
         if (--_depth == 0)
         {
-            _call?.Clear();
+            if (_call is { } call)
+            {
+                // Clear keeps the grown capacity for the thread's life; drop a table one huge pass fattened.
+                if (call.Count > CallTrimThreshold)
+                {
+                    _call = null;
+                }
+                else
+                {
+                    call.Clear();
+                }
+            }
         }
     }
+
+    /// <summary>
+    /// Entries in the per-call table past which the outermost <see cref="Exit"/> drops it instead of clearing it. A dictionary never
+    /// shrinks on Clear, so without this one pass over a very large list would hold that capacity for the thread's life; a
+    /// normal frame stays well under it and keeps its table.
+    /// </summary>
+    internal const int CallTrimThreshold = 4096;
+
+    /// <summary>A test seam: whether this thread holds a per-call table (the outermost exit drops a fattened one). Not public API.</summary>
+    internal static bool HasCallTable => _call is not null;
 
     /// <summary>A test seam: how many times this thread has asked the memo for a measure. Not public API.</summary>
     [ThreadStatic]

@@ -296,6 +296,47 @@ public class LayoutAnchoredTests
     public void ACrampedSideFlipsAcrossToo(Layout.DockSide side, float ax, float ay, float x)
         => AgainstAnchor(side, ax, ay, flip: true).X.ShouldBe(x);
 
+    private static Layout.Node TallPanel(Layout.DockSide side, bool flip, float ay)
+        => new Layout.Node.Anchored(Layout.Builder.Spacer().WFixed(40f).HFixed(500f), side, Margin: 2f, Anchor: new RectF32(80f, ay, 20f, 20f))
+        {
+            FlipWhenCramped = flip,
+        };
+
+    [Fact]
+    public void ATallPanelAboveItsAnchorIsCappedToTheRoomAbove()
+    {
+        // Room above = 150 - 2 - (0 + 2) = 146; the panel ends 2 above the anchor.
+        var r = Layout.Engine.Arrange(TallPanel(Layout.DockSide.Top, false, 150f), new Rect<float>(0, 0, Area, Area), new UnitContext())
+            .First(a => a.Depth > 0).Bounds;
+        r.Height.ShouldBe(146f);
+        r.Y.ShouldBe(2f);
+    }
+
+    [Fact]
+    public void WhenNeitherSideFitsTheRoomierSideTakesTheCappedPanel()
+    {
+        // Bottom has 200 - 2 - 172 = 26, above has 146: it flips above and is capped there.
+        var r = Layout.Engine.Arrange(TallPanel(Layout.DockSide.Bottom, true, 150f), new Rect<float>(0, 0, Area, Area), new UnitContext())
+            .First(a => a.Depth > 0).Bounds;
+        r.Height.ShouldBe(146f);
+        (r.Y + r.Height).ShouldBeLessThanOrEqualTo(148f);
+    }
+
+    private sealed class IntContext : Layout.IMeasureContext<int>
+    {
+        public Layout.Size<int> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length, 1);
+        public int ToSurface(float designUnits) => (int)MathF.Round(designUnits);
+    }
+
+    [Fact]
+    public void TheCapAlsoHoldsInAnIntContext()
+    {
+        var r = Layout.Engine.Arrange(TallPanel(Layout.DockSide.Top, false, 150f), new Rect<int>(0, 0, 200, 200), new IntContext())
+            .First(a => a.Depth > 0).Bounds;
+        r.Height.ShouldBe(146);
+        r.Y.ShouldBe(2);
+    }
+
     [Fact]
     public void ASideWithNoRoomOnEitherSideStaysAndIsClamped()
     {

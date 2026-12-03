@@ -428,8 +428,33 @@ public static class Engine
         // cover, where the parent is a region the child sits within. The clamp below still uses `inner`
         // either way, which is the combination that keeps a menu under the rightmost button in a bar both
         // below its button and on screen.
+        var placedSide = anchored.Anchor is { } anchorRect
+            ? (anchored.FlipWhenCramped ? Roomier(anchorRect, anchored.Side, size, margin, inner) : anchored.Side)
+            : anchored.Side;
+        // Against an anchor placed above or below it, the child is capped to the room the anchor leaves on that side, so
+        // a tall menu is cut there (its content scrolls or trims) instead of being drawn off the surface or shoved back
+        // over the anchor by the clamp. A child that fits is untouched; with no usable room (under two margins) it keeps its size and the clamp holds it.
+        if (anchored.Anchor is { } capAnchor && placedSide is DockSide.Top or DockSide.Bottom)
+        {
+            var capY = T.CreateTruncating(capAnchor.Y);
+            var capH = T.CreateTruncating(capAnchor.Height);
+            var roomAbove = Max(T.Zero, capY - margin - (inner.Y + margin));
+            var roomBelow = Max(T.Zero, inner.Y + inner.Height - margin - (capY + capH + margin));
+            if (anchored.FlipWhenCramped && size.Height > (placedSide == DockSide.Bottom ? roomBelow : roomAbove)
+                && (placedSide == DockSide.Bottom ? roomAbove > roomBelow : roomBelow > roomAbove))
+            {
+                placedSide = placedSide == DockSide.Bottom ? DockSide.Top : DockSide.Bottom;
+            }
+
+            var sideRoom = placedSide == DockSide.Bottom ? roomBelow : roomAbove;
+            if (sideRoom > two * margin && size.Height > sideRoom)
+            {
+                size = new Size<T>(size.Width, sideRoom);
+            }
+        }
+
         var (x, y) = anchored.Anchor is { } a
-            ? PlaceAgainstAnchor(a, anchored.FlipWhenCramped ? Roomier(a, anchored.Side, size, margin, inner) : anchored.Side,
+            ? PlaceAgainstAnchor(a, placedSide,
                 size, margin, along, across, anchored.CenterAlong)
             : anchored.Side switch
             {
@@ -522,7 +547,9 @@ public static class Engine
         var divider = ToSurfaceOn(ctx, split.DividerThickness, split.Axis);
 
         // FirstExtent is consumer-owned; clamp so the divider + both panes always fit the bounds.
-        var maxFirst = Max(T.Zero, mainAvail - divider);
+        // The second pane keeps its declared minimum while the room allows: the first pane gives way.
+        var secondMin = split.MinSecondExtent > 0f ? ToSurfaceOn(ctx, split.MinSecondExtent, split.Axis) : T.Zero;
+        var maxFirst = Max(T.Zero, mainAvail - divider - secondMin);
         var first = Min(Max(ToSurfaceOn(ctx, split.FirstExtent, split.Axis), T.Zero), maxFirst);
         var second = Max(T.Zero, mainAvail - divider - first);
 

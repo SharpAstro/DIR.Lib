@@ -207,6 +207,10 @@ public sealed class PixelMeasureContext<TSurface>(Renderer<TSurface> renderer, s
     /// afresh each frame over the same inputs has an equal key, so a pure subtree's measure survives the frame.
     /// The fallback resolver and renderer count by reference, so a resolver whose coverage changes in place must be
     /// replaced, not mutated.
+    /// The key holds the renderer and the fallback resolver by STRONG reference, and a cached node's slots hold the key, so a long-lived
+    /// node keeps a replaced renderer and its font data alive until the node itself is collected or its four slots are overwritten.
+    /// A weak identity was not taken: the key must compare equal for the same live renderer without reflection, and a host
+    /// that swaps renderers drops its trees with them.
     /// </summary>
     public object? MeasureKey => _measureKey ??= (renderer, fontPath, scaleX, scaleY, LineHeightFactor, Fallback, EmojiFontPath, BoldFontPath, MonoFontPath, MonoBoldFontPath);
 }

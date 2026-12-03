@@ -55,6 +55,119 @@ public class BusyButtonTests
     private static RGBAColor32? InkOf(List<ArrangedNode<float>> a, string text)
         => a.Select(n => n.Node).OfType<Node.Leaf>().Select(l => l.Content).OfType<Content.Text>().SingleOrDefault(t => t.Value == text)?.Color;
 
+    // The measured width: the engine's own measure of the widest state, at a given base font size, with 8 units a character.
+    private static UiTheme ThemeAt(float fontSize) => Theme with { Metrics = new UiMetrics(fontSize, 6f, 28f, 24f, 28f) { ControlRadius = 8f } };
+
+    private static Node Measured(BusyState state, UiTheme theme, string busyLabel, string doneLabel, string restLabel = "Run", float? width = null,
+        string? disabledReason = null, string stoppingLabel = "Cancelling…")
+        => Builder.BusyButton(restLabel, busyLabel, state, null, null, () => { }, theme, stoppingLabel, doneLabel, null, width, null, null, disabledReason);
+
+    private static float ControlWidth(Node row)
+    {
+        var arranged = Arrange(row);
+        // The control is the last child of the row: the widest right-edge-aligned box whose right edge is the row's.
+        return arranged
+            .Where(n => n.Bounds.X + n.Bounds.Width >= 399.9f && n.Bounds.Height <= 28.1f && n.Bounds.Width < 399f).Max(n => n.Bounds.Width);
+    }
+
+    [Theory]
+    [InlineData(14f)]
+    [InlineData(22f)]
+    public void With_no_width_every_state_is_as_wide_as_the_widest_state_and_holds_its_content(float fontSize)
+    {
+        var theme = ThemeAt(fontSize);
+        // 8 units a character: "Enhancing…" is 10 chars, "Cancelling…" 11, "Enhanced" 8.
+        BusyState[] states = [BusyState.Rest, BusyState.Busy, BusyState.Stopping, BusyState.Done(), BusyState.Failed("no")];
+        var widths = states.Select(s => ControlWidth(Measured(s, theme, "Enhancing…", "Enhanced"))).ToArray();
+        widths.Distinct().Count().ShouldBe(1, "the right-aligned row never changes width between states");
+        // Widest: spinner + gap + "Cancelling…" + both paddings, never below the 140 floor.
+        var pad = theme.Controls.Standard.PaddingX + theme.Controls.Standard.EdgeWidth;
+        var wanted = Math.Max(140f, 14f + 8f + 11 * 8f + 2 * pad);
+        widths[0].ShouldBe(wanted, 0.01f);
+
+        // A long label raises it past the floor: nothing is clipped.
+        var longWidth = ControlWidth(Measured(BusyState.Rest, theme, "Enhancing the whole image…", "Enhanced"));
+        longWidth.ShouldBe(Math.Max(140f, 14f + 8f + 26 * 8f + 2 * pad), 0.01f);
+        longWidth.ShouldBeGreaterThan(140f);
+    }
+
+    [Fact]
+    public void A_long_rest_or_done_label_raises_the_width_of_every_state()
+    {
+        var pad = Theme.Controls.Standard.PaddingX + Theme.Controls.Standard.EdgeWidth;
+        BusyState[] states = [BusyState.Rest, BusyState.Busy, BusyState.Stopping, BusyState.Done(), BusyState.Failed("no")];
+
+        var longRest = "Enhance the whole stacked image now";
+        var restWidths = states.Select(s => ControlWidth(Measured(s, Theme, "Go…", "Ok", restLabel: longRest))).ToArray();
+        restWidths.Distinct().Count().ShouldBe(1, string.Join(",", restWidths));
+        restWidths[0].ShouldBe(longRest.Length * 8f + 2 * pad, 0.01f);
+
+        var longDone = "Enhanced and saved to the library";
+        var doneWidths = states.Select(s => ControlWidth(Measured(s, Theme, "Go…", longDone))).ToArray();
+        doneWidths.Distinct().Count().ShouldBe(1, string.Join(",", doneWidths));
+        doneWidths[0].ShouldBeGreaterThanOrEqualTo(longDone.Length * 8f + 2 * pad);
+    }
+
+    [Fact]
+    public void Every_text_a_state_paints_is_a_word_it_draws_so_a_hidden_label_is_never_painted()
+    {
+        // The width sizer carries the other states' words in WidthSample on empty runs: no surface paints them.
+        foreach (var (state, drawn) in new (BusyState, string[])[]
+        {
+            (BusyState.Rest, ["Run"]),
+            (BusyState.Busy, ["Enhancing…"]),
+            (BusyState.Stopping, ["Cancelling…"]),
+            (BusyState.Done(), ["Enhanced"]),
+            (BusyState.Failed("no stars"), ["Run", "no stars"]),
+        })
+        {
+            var painted = Arrange(Measured(state, Theme, "Enhancing…", "Enhanced"))
+                .Select(n => n.Node).OfType<Node.Leaf>().Select(l => l.Content).OfType<Content.Text>()
+                .Where(t => t.Value.Length > 0).Select(t => t.Value).ToArray();
+            painted.OrderBy(x => x).ToArray().ShouldBe(drawn.OrderBy(x => x).ToArray(), $"state {state.Phase}");
+        }
+    }
+
+    [Fact]
+    public void The_11_113_overload_with_a_float_width_is_still_in_the_assembly()
+    {
+        typeof(Builder).GetMethods().Any(m => m.Name == "BusyButton"
+            && m.GetParameters().Length == 13
+            && m.GetParameters()[10].ParameterType == typeof(float)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void An_explicit_width_wins_at_every_state()
+    {
+        // The parts themselves (the rest button and the busy part), not their containers, which measure a fixed extent plus padding.
+        Arrange(Measured(BusyState.Rest, Theme, "Enhancing the whole image…", "Enhanced", width: 200f))
+            .Single(n => n.Node.Hit is HitResult.ButtonHit { Action: "Run" }).Bounds.Width.ShouldBe(200f, 0.01f);
+        Arrange(Measured(BusyState.Busy, Theme, "Enhancing the whole image…", "Enhanced", width: 200f))
+            .Single(n => n.Node.Hit is HitResult.ChromeHit).Bounds.Width.ShouldBe(200f, 0.01f);
+        Arrange(Measured(BusyState.Stopping, Theme, "Enhancing the whole image…", "Enhanced", width: 200f))
+            .Single(n => n.Node.Hit is HitResult.ChromeHit).Bounds.Width.ShouldBe(200f, 0.01f);
+        Arrange(Measured(BusyState.Failed("no stars"), Theme, "Enhancing the whole image…", "Enhanced", width: 200f))
+            .Single(n => n.Node.Hit is HitResult.ButtonHit { Action: "Run" }).Bounds.Width.ShouldBe(200f, 0.01f);
+        // Done has no hit: its part is the one edged in Success.
+        Arrange(Measured(BusyState.Done(), Theme, "Enhancing the whole image…", "Enhanced the whole image and saved it", width: 200f))
+            .Single(n => n.Node.BorderStyle is { } b && b.Color == Theme.Palette.Success).Bounds.Width.ShouldBe(200f, 0.01f);
+    }
+
+    [Fact]
+    public void A_disabled_rest_takes_no_press_and_says_why()
+    {
+        foreach (var state in new[] { BusyState.Rest, BusyState.Failed("no stars") })
+        {
+            var button = Arrange(Measured(state, Theme, "Working…", "Done", disabledReason: "Nothing to run on"))
+                .Single(n => n.Node.Hit is HitResult.ButtonHit { Action: "Run" });
+            button.Node.OnClick.ShouldBeNull();
+            button.Node.DisabledReason.ShouldBe("Nothing to run on");
+        }
+        // A busy button takes no press and ignores the reason.
+        Arrange(Measured(BusyState.Busy, Theme, "Working…", "Done", disabledReason: "x"))
+            .Any(n => n.Node.DisabledReason is not null).ShouldBeFalse();
+    }
+
     [Fact]
     public void The_busy_part_keeps_the_rest_buttons_exact_rect()
     {

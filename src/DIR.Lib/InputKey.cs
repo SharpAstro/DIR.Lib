@@ -48,6 +48,11 @@ public enum InputKey
     BracketLeft,
     BracketRight,
     Grave,
+    /// <summary>
+    /// The Menu / Application key (VK_APPS on Windows, SDL Scancode.Application), which opens the context menu
+    /// at the focus. Shift+F10 is the other context-menu key. Appended last: enum values are stable.
+    /// </summary>
+    Menu,
 }
 
 /// <summary>

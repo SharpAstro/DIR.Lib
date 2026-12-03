@@ -371,6 +371,13 @@ public abstract partial record Node
         => this is Wrap wr ? wr with { FirstLineReserve = reserve } : this;
 
     /// <summary>
+    /// On a <see cref="Split"/>, the least the second pane keeps (design units); the first pane gives way. A no-op on
+    /// any other node. See <see cref="Split.MinSecondExtent"/>.
+    /// </summary>
+    public Node WithMinSecondExtent(float minExtent)
+        => this is Split sp ? sp with { MinSecondExtent = minExtent } : this;
+
+    /// <summary>
     /// On a <see cref="Wrap"/>, a measured node drawn flush at the main end of the first line while later
     /// lines use the full extent; a no-op on any other node. See <see cref="Wrap.FirstLineTrailing"/>.
     /// </summary>

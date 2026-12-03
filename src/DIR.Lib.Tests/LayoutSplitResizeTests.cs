@@ -120,6 +120,63 @@ public class LayoutSplitResizeTests
     }
 
     [Fact]
+    public void TheFirstPaneGivesWayToTheSecondsMinimum()
+    {
+        // 100 wide, 6 divider, first asks for 90: room is 94, minus a 40 minimum leaves 54.
+        var split = Layout.Builder.Split(Pane(), Pane(), firstExtent: 90f, dividerThickness: 6f).WithMinSecondExtent(40f);
+        var arranged = Layout.Engine.Arrange(split, new Rect<float>(0, 0, 100, 40), new ScaledCtx(1f));
+
+        var spl = (Layout.Node.Split)split;
+        arranged.Single(a => ReferenceEquals(a.Node, spl.Second)).Bounds.Width.ShouldBe(40f);
+        arranged.Single(a => ReferenceEquals(a.Node, spl.First)).Bounds.Width.ShouldBe(54f);
+    }
+
+    [Fact]
+    public void AMinimumLargerThanTheRoomLeavesTheFirstPaneNothingNotNegative()
+    {
+        var split = Layout.Builder.Split(Pane(), Pane(), firstExtent: 30f, dividerThickness: 6f).WithMinSecondExtent(500f);
+        var arranged = Layout.Engine.Arrange(split, new Rect<float>(0, 0, 100, 40), new ScaledCtx(1f));
+
+        var spl = (Layout.Node.Split)split;
+        arranged.Single(a => ReferenceEquals(a.Node, spl.First)).Bounds.Width.ShouldBe(0f);
+        arranged.Single(a => ReferenceEquals(a.Node, spl.Second)).Bounds.Width.ShouldBe(94f);
+    }
+
+    [Fact]
+    public void ADragPastTheLimitStopsAtTheSecondsMinimum()
+    {
+        var steps = new List<Layout.SplitResize>();
+        var split = Layout.Builder.Split(Pane(), Pane(), steps.Add, firstExtent: 30f, dividerThickness: 6f)
+            .WithMinSecondExtent(40f);
+        var arranged = Layout.Engine.Arrange(split, new Rect<float>(0, 0, 100, 40), new ScaledCtx(1f));
+
+        var capture = Pressable(arranged).Node.OnPress!(Press(32f, 20f))!;
+        capture.Move(Move(500f, 20f));
+
+        steps[^1].FirstExtent.ShouldBe(54f);
+    }
+
+    [Fact]
+    public void AnIntContextArrangesTheMinimumAsAFloatContextDoes()
+    {
+        var split = Layout.Builder.Split(Pane(), Pane(), firstExtent: 90f, dividerThickness: 6f).WithMinSecondExtent(40f);
+        var spl = (Layout.Node.Split)split;
+
+        var f = Layout.Engine.Arrange(split, new Rect<float>(0, 0, 100, 40), new ScaledCtx(1f));
+        var i = Layout.Engine.Arrange(split, new Rect<int>(0, 0, 100, 40), new UnitIntCtx());
+
+        i.Single(a => ReferenceEquals(a.Node, spl.Second)).Bounds.Width
+            .ShouldBe((int)f.Single(a => ReferenceEquals(a.Node, spl.Second)).Bounds.Width);
+        i.Single(a => ReferenceEquals(a.Node, spl.First)).Bounds.Width.ShouldBe(54);
+    }
+
+    private sealed class UnitIntCtx : Layout.IMeasureContext<int>
+    {
+        public Layout.Size<int> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length, 1);
+        public int ToSurface(float designUnits) => (int)designUnits;
+    }
+
+    [Fact]
     public void AResizableDividerStatesTheResizeCursorAndAChromeHitWhenGivenNoHit()
     {
         var split = Layout.Builder.Split(Pane(), Pane(), _ => { }, firstExtent: 30f, dividerThickness: 6f);

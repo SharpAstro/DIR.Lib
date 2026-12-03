@@ -2,7 +2,7 @@ using System;
 
 namespace DIR.Lib.Layout;
 
-/// <summary>Where a <see cref="Builder.BusyButton"/>'s task is.</summary>
+/// <summary>Where a <see cref="Builder.BusyButton(string, string, BusyState, string?, Action?, Action, UiTheme, string, string, string?, float?, HitResult?, HitResult?, string?)"/>'s task is.</summary>
 public enum BusyPhase
 {
     /// <summary>Nothing running: the button rests and a press starts the task.</summary>
@@ -18,7 +18,7 @@ public enum BusyPhase
 }
 
 /// <summary>
-/// The state a <see cref="Builder.BusyButton"/> is drawn in. The caller owns the task and passes the state it is in on each
+/// The state a <see cref="Builder.BusyButton(string, string, BusyState, string?, Action?, Action, UiTheme, string, string, string?, float?, HitResult?, HitResult?, string?)"/> is drawn in. The caller owns the task and passes the state it is in on each
 /// build; nothing here is a timer, so holding <see cref="Done"/> for three seconds is the caller's (see
 /// <see cref="HoldsDone"/>, which takes the clock as an argument).
 /// </summary>
@@ -74,6 +74,15 @@ public static partial class Builder
     private const float BusyEstimateScale = 12f / 14f;
     private const float BusyStopHover = 0.28f;
 
+    /// <summary>The 11.113 signature, kept for binary compatibility: a fixed <paramref name="width"/>. Use the overload with a nullable width.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static Node BusyButton(string label, string busyLabel, BusyState state, string? estimate, Action? onStop,
+        Action onStart, UiTheme theme, string stoppingLabel, string doneLabel, string? stopTooltip,
+        float width, HitResult? hit, HitResult? stopHit)
+        => BusyButton(label, busyLabel, state, estimate, onStop, onStart, theme, stoppingLabel, doneLabel, stopTooltip,
+            (float?)width, hit, stopHit, null);
+
+
     /// <summary>
     /// A button for a long-running task, from the theme's roles alone. At rest it is a Standard button that calls
     /// <paramref name="onStart"/>. Busy, the busy part keeps the rest button's place and exact size (<paramref name="width"/> design
@@ -94,10 +103,11 @@ public static partial class Builder
     /// their own hits never share a Stop.</para>
     /// <para>The spinner moves with <see cref="WindowUiSettings.MotionMilliseconds"/>; the host keeps frames coming while
     /// <see cref="WindowUiSettings.IsMoving"/> is up.</para>
+    /// <para>With <paramref name="width"/> null the button is as wide as the engine's measure of its widest state (the rest label; the spinner and the busy label; the spinner and the stopping label; the tick and the done label, each with the Standard padding), never less than 140 design units, and every state takes that one width. An explicit <paramref name="width"/> wins. <paramref name="disabledReason"/> applies at Rest and Failed only: the button is flat, dimmed, takes no press and shows the reason as its tooltip, as <see cref="Button"/>'s does; it is ignored at Busy, Stopping and Done.</para>
     /// </remarks>
     public static Node BusyButton(string label, string busyLabel, BusyState state, string? estimate, Action? onStop,
         Action onStart, UiTheme theme, string stoppingLabel = "Stopping…", string doneLabel = "Done", string? stopTooltip = null,
-        float width = BusyDefaultWidth, HitResult? hit = null, HitResult? stopHit = null)
+        float? width = null, HitResult? hit = null, HitResult? stopHit = null, string? disabledReason = null)
     {
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(busyLabel);
@@ -112,6 +122,23 @@ public static partial class Builder
         var radius = standard.Radius;
         var edgeColour = standard.Edge ?? palette.SeparatorStrong;
 
+        // No width given: every state is laid over one sizer that holds the widest state's content, so the engine measures it.
+        // The sizer text is empty and carries the measure in WidthSample, so no host paints it; its marks are empty boxes: it takes room and paints and hits nothing.
+        Node Sized(Node visual)
+        {
+            if (width is not null) return visual;
+            Node Part(Node lead, string text) => HStack(lead, Text("", fontSize, null, TextAlign.Near, TextAlign.Center, widthSample: text))
+                .WithGap(BusyGap).Pad(standard.PaddingX + standard.EdgeWidth, 0f).HFixed(height);
+            var spin = Spacer().WFixed(BusySpinnerSize).HFixed(BusySpinnerSize);
+            var tick = Spacer().WFixed(fontSize).HFixed(fontSize);
+            var sizer = Overlay(Spacer().WFixed(BusyDefaultWidth).HFixed(height),
+                Overlay(Part(Spacer().WFixed(0f), label).WithGap(0f),
+                    Overlay(Part(spin, busyLabel), Overlay(Part(spin, stoppingLabel), Part(tick, doneLabel)))));
+            return Overlay(sizer, visual.WStar());
+        }
+
+        Node RestButton() => ButtonCore(label, ButtonKind.Standard, onStart, theme, null, false, disabledReason, null, hit, width, width is null);
+
         Node Beside(string? text, RGBAColor32 ink) => text is null
             ? Spacer().WStar()
             : Text(text, fontSize * BusyEstimateScale, ink, TextAlign.Far, TextAlign.Center).WStar().HFixed(height);
@@ -121,26 +148,29 @@ public static partial class Builder
         switch (state.Phase)
         {
             case BusyPhase.Rest:
-                return Row(Spacer().WStar(), ButtonCore(label, ButtonKind.Standard, onStart, theme, null, false, null, null, hit, width));
+                return Row(Spacer().WStar(), Sized(RestButton()));
 
             case BusyPhase.Failed:
-                return Row(Beside(state.Text, palette.Error), ButtonCore(label, ButtonKind.Standard, onStart, theme, null, false, null, null, hit, width));
+                return Row(Beside(state.Text, palette.Error), Sized(RestButton()));
 
             case BusyPhase.Done:
             {
                 var part = HStack(Icon(IconKind.Check, fontSize, palette.Success), Text(doneLabel, fontSize, palette.Success, TextAlign.Near, TextAlign.Center))
-                    .WithGap(BusyGap).CrossCenter().Pad(standard.PaddingX, 0f).WFixed(width).HFixed(height).Radius(radius);
+                    .WithGap(BusyGap).CrossCenter().Pad(standard.PaddingX, 0f).HFixed(height).Radius(radius);
+                if (width is { } doneWidth) part = part.WFixed(doneWidth);
                 if (standard.RestFill is { } fill) part = part.Bg(fill);
                 part = part.Border(palette.Success, standard.EdgeWidth, radius);
-                return Row(Beside(state.Text, palette.BodyText), part);
+                return Row(Beside(state.Text, palette.BodyText), Sized(part));
             }
         }
 
         var stopping = state.Phase == BusyPhase.Stopping;
         var busyPart = HStack(Spinner(theme, BusySpinnerSize, stopping), Text(stopping ? stoppingLabel : busyLabel, fontSize, palette.DimText, TextAlign.Near, TextAlign.Center))
-            .WithGap(BusyGap).CrossCenter().Pad(standard.PaddingX, 0f).WFixed(width).HFixed(height)
+            .WithGap(BusyGap).CrossCenter().Pad(standard.PaddingX, 0f).HFixed(height)
             // A press on the busy part is swallowed and starts nothing.
             .Clickable(new HitResult.ChromeHit(), null, CursorKind.Default);
+        if (width is { } busyWidth) busyPart = busyPart.WFixed(busyWidth);
+        busyPart = Sized(busyPart);
 
         var parts = new System.Collections.Generic.List<Node>(3);
         if (onStop is not null && !stopping)
@@ -168,7 +198,7 @@ public static partial class Builder
     }
 
     /// <summary>
-    /// The busy mark on its own, the one <see cref="BusyButton"/> draws: the accent arc turning on a
+    /// The busy mark on its own, the one <see cref="Builder.BusyButton(string, string, BusyState, string?, Action?, Action, UiTheme, string, string, string?, float?, HitResult?, HitResult?, string?)"/> draws: the accent arc turning on a
     /// <see cref="UiPalette.SeparatorStrong"/> ring, <paramref name="size"/> design units square. For a task's progress shown
     /// outside its button, such as the step that is running in a list of a task's steps. <paramref name="stopping"/> draws the
     /// arc in <see cref="UiPalette.DimText"/>, as a stopping busy button does.
