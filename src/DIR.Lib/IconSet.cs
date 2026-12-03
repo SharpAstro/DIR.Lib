@@ -10,7 +10,7 @@ namespace DIR.Lib;
 /// and kept as a <see cref="VectorIcon"/>.
 /// </summary>
 /// <remarks>
-/// All twelve are drawn on one 16-unit grid with one stroke weight (1.5) and round caps, in black; the colour a
+/// All nineteen (the twelve of the first set and the seven frame and toolbar marks) are drawn on one 16-unit grid with one stroke weight (1.5) and round caps, in black; the colour a
 /// person sees is the ink the caller gives, applied to the coverage mask, never the outline's own.
 /// </remarks>
 public static class IconSet
@@ -68,13 +68,20 @@ public static class IconSet
         Layout.IconKind.CompareOverlay => "compare-overlay",
         Layout.IconKind.CompareSlider => "compare-slider",
         Layout.IconKind.CompareChanges => "compare-changes",
+        Layout.IconKind.Desktop => "desktop",
+        Layout.IconKind.Laptop => "laptop",
+        Layout.IconKind.Tablet => "tablet",
+        Layout.IconKind.Phone => "phone",
+        Layout.IconKind.Terminal => "terminal",
+        Layout.IconKind.Rotate => "rotate",
+        Layout.IconKind.Pointer => "pointer",
         _ => null,
     };
 }
 
 /// <summary>
 /// The one-character cell glyph of the icon kinds added with the SVG icon set (Info, Warning, Error, Success, Close,
-/// Pin, PinFilled, OpenInPage and the Compare kinds): what a cell host, such as Console.Lib's <c>CellLayout.IconGlyph</c>,
+/// Pin, PinFilled, OpenInPage, the Compare kinds and the Desktop, Laptop, Tablet, Phone, Terminal, Rotate and Pointer marks): what a cell host, such as Console.Lib's <c>CellLayout.IconGlyph</c>,
 /// should draw for them. The older kinds are listed too, but Console.Lib's own mapping for those (Grid, Minus,
 /// ThemeLight, ThemeDark) differs and stays authoritative.
 /// </summary>
@@ -113,6 +120,13 @@ public static class IconGlyphs
         Layout.IconKind.CompareSlider => '↔',
         Layout.IconKind.CompareChanges => '⇄',
         Layout.IconKind.Spinner => '◌',
+        Layout.IconKind.Desktop => '▭',
+        Layout.IconKind.Laptop => '▬',
+        Layout.IconKind.Tablet => '▯',
+        Layout.IconKind.Phone => '▮',
+        Layout.IconKind.Terminal => '»',
+        Layout.IconKind.Rotate => '↻',
+        Layout.IconKind.Pointer => '⌖',
         _ => '?',
     };
 }

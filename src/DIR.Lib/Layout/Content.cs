@@ -610,4 +610,25 @@ public enum IconKind
     /// painted. Appended last so the values of the earlier members do not move.
     /// </summary>
     Spinner,
+
+    /// <summary>A desktop monitor on a stand: the Desktop frame size (#300, pilot's Designs page frame toolbar). Embedded SVG outline.</summary>
+    Desktop,
+
+    /// <summary>A laptop, a screen over a wider base: the Laptop frame size (#300, pilot's Designs page frame toolbar). Embedded SVG outline.</summary>
+    Laptop,
+
+    /// <summary>A tablet, a tall frame with a round home mark: the Tablet frame size (#300, pilot's Designs page frame toolbar). Embedded SVG outline.</summary>
+    Tablet,
+
+    /// <summary>A phone, a narrow tall frame with a home bar: the Phone frame size (#300, pilot's Designs page frame toolbar). Embedded SVG outline.</summary>
+    Phone,
+
+    /// <summary>A prompt box, a frame holding a &gt; and a cursor: the Terminal frame size (#300, pilot's Designs page frame toolbar). Embedded SVG outline.</summary>
+    Terminal,
+
+    /// <summary>Swap a frame's sides: a frame with a turning arrow, unlike a refresh mark (#307, pilot's Designs page frame toolbar). Embedded SVG outline.</summary>
+    Rotate,
+
+    /// <summary>A crosshair pointer: "Point at this" (#307, pilot's Designs page toolbar). Embedded SVG outline.</summary>
+    Pointer,
 }

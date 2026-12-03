@@ -25,6 +25,14 @@ public class IconSetTests
         Layout.IconKind.CompareChanges,
     ];
 
+    private static readonly Layout.IconKind[] DeviceKinds =
+    [
+        Layout.IconKind.Desktop, Layout.IconKind.Laptop, Layout.IconKind.Tablet, Layout.IconKind.Phone,
+        Layout.IconKind.Terminal, Layout.IconKind.Rotate, Layout.IconKind.Pointer,
+    ];
+
+    private static Layout.IconKind[] AllSvg => [.. SvgKinds, .. DeviceKinds];
+
     private static readonly bool UpdateBaselines = Environment.GetEnvironmentVariable("DIR_LIB_UPDATE_BASELINES") == "1";
     private static readonly string BaselineDir = Path.Combine(AppContext.BaseDirectory, "Baselines");
     private static readonly string SourceBaselineDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Baselines");
@@ -53,7 +61,7 @@ public class IconSetTests
     [Fact]
     public void EveryNewKindLoadsItsEmbeddedSvgWithNoIssues()
     {
-        foreach (var kind in SvgKinds)
+        foreach (var kind in AllSvg)
         {
             IconSet.IsVectorBacked(kind).ShouldBeTrue(kind.ToString());
             var icon = IconSet.Get(kind).ShouldNotBeNull(kind.ToString());
@@ -73,7 +81,7 @@ public class IconSetTests
     public void EveryNewKindPaintsCoverageInExactlyTheGivenInk(int size)
     {
         var red = new RGBAColor32(0xff, 0x00, 0x00, 0xff);
-        foreach (var kind in SvgKinds)
+        foreach (var kind in AllSvg)
         {
             var renderer = new RgbaImageRenderer(40, 40);
             Fill(renderer.Surface, new RGBAColor32(0, 0, 0, 255));
@@ -126,14 +134,42 @@ public class IconSetTests
         }
 
         SvgKinds.Select(IconGlyphs.For).Distinct().Count().ShouldBeGreaterThan(8);
+        DeviceKinds.Select(IconGlyphs.For).Distinct().Count().ShouldBe(DeviceKinds.Length);
     }
 
     [Fact]
-    public void BaselineSheetOfAllTwelveAt12_18And32OnDarkAndLight()
+    public void BaselineSheetOfAllTwelveAt12_18And32OnDarkAndLight() => Sheet(SvgKinds, "iconset_sheet.png");
+
+    [Fact]
+    public void BaselineSheetOfTheDeviceMarksAt12_18And32OnDarkAndLight() => Sheet(DeviceKinds, "iconset_devices_sheet.png");
+
+    [Fact]
+    public void TheFourDeviceMarksDifferPairwiseInCoverage()
+    {
+        var devices = DeviceKinds.Take(4).ToArray();
+        var coverage = devices.Select(k =>
+        {
+            var renderer = new RgbaImageRenderer(32, 32);
+            Paint(new IconWidget(renderer), k, 0, 0, 32, new RGBAColor32(255, 255, 255, 255));
+            var p = renderer.Surface.Pixels;
+            return Enumerable.Range(0, 32 * 32).Select(i => p[i * 4 + 3] > 0).ToArray();
+        }).ToArray();
+
+        for (var a = 0; a < coverage.Length; a++)
+        {
+            for (var b = a + 1; b < coverage.Length; b++)
+            {
+                coverage[a].Zip(coverage[b]).Count(t => t.First != t.Second)
+                    .ShouldBeGreaterThan(20, $"{devices[a]} vs {devices[b]}");
+            }
+        }
+    }
+
+    private static void Sheet(Layout.IconKind[] kinds, string baseline)
     {
         const int cell = 44;
         int[] sizes = [12, 18, 32];
-        var width = SvgKinds.Length * cell;
+        var width = kinds.Length * cell;
         var height = sizes.Length * cell * 2;
         var renderer = new RgbaImageRenderer((uint)width, (uint)height);
         var widget = new IconWidget(renderer);
@@ -159,15 +195,15 @@ public class IconSetTests
 
             for (var r = 0; r < sizes.Length; r++)
             {
-                for (var c = 0; c < SvgKinds.Length; c++)
+                for (var c = 0; c < kinds.Length; c++)
                 {
                     var s = sizes[r];
-                    Paint(widget, SvgKinds[c], c * cell + (cell - s) / 2, t * band + r * cell + (cell - s) / 2, s, themes[t].Ink);
+                    Paint(widget, kinds[c], c * cell + (cell - s) / 2, t * band + r * cell + (cell - s) / 2, s, themes[t].Ink);
                 }
             }
         }
 
-        CompareBaseline(renderer.Surface, "iconset_sheet.png");
+        CompareBaseline(renderer.Surface, baseline);
     }
 
     private static void CompareBaseline(RgbaImage img, string name)
