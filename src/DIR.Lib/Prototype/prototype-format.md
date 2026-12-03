@@ -268,9 +268,9 @@ A picture from a file. The common `width`, `height`, `tooltip` and `action` appl
 | `source` | string | the file, relative to the document's folder, required |
 | `fit` | `contain`, `cover`, `stretch` | how the picture sits in its box; `contain` when omitted |
 
-```json
-{ "kind": "image", "source": "art/cat-asleep.svg", "width": 96, "fit": "contain", "tooltip": "Asleep", "action": "goto:awake" }
-```
+Example (a node, not a whole document):
+
+    { "kind": "image", "source": "art/cat-asleep.svg", "width": 96, "fit": "contain", "tooltip": "Asleep", "action": "goto:awake" }
 
 - **Source rules.** The path is relative to the folder the document lives in (the design's `draft/` or `versions/vN/`),
   with `/` or `\` between segments. Load refuses, at the node's `source` path, an absolute path, a drive, a URL or any
