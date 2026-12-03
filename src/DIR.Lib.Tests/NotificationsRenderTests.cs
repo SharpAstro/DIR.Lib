@@ -153,6 +153,32 @@ public class NotificationsRenderTests
         Success = new(230, 60, 60, 255),
     };
 
+    /// <summary>
+    /// Pilot's dark red night palette as a multi-hue one (so toasts are tinted): Card and Raised black, BodyText 200,0,0
+    /// (3.46:1 even on plain black), every severity a pure red. The ink must move for AA; the tint alone cannot do it.
+    /// </summary>
+    internal static readonly UiPalette Night = new()
+    {
+        ContentBg = new(0, 0, 0, 255),
+        PanelBg = new(0, 0, 0, 255),
+        RaisedBg = new(0, 0, 0, 255),
+        HeaderBg = new(24, 0, 0, 255),
+        Separator = new(90, 0, 0, 255),
+        BodyText = new(200, 0, 0, 255),
+        DimText = new(150, 0, 0, 255),
+        Accent = new(255, 0, 0, 255),
+        Selection = new(90, 0, 0, 255),
+        HeaderText = new(220, 0, 0, 255),
+        SelectionText = new(255, 60, 60, 255),
+        Info = new(255, 0, 0, 255),
+        Warn = new(255, 0, 0, 255),
+        Error = new(255, 0, 0, 255),
+        Success = new(255, 0, 0, 255),
+    };
+
+    /// <summary>The night palette's colours with tinting on, whatever <see cref="UiPalette.IsOneHue"/> says of it.</summary>
+    internal static NotificationsColors NightColors() => NotificationsColors.From(Night) with { OneHue = false };
+
     private const float LookH = 720f;
     private static readonly NotificationsStyle LookStyle = new() { MaxToasts = 5 };
 
@@ -170,10 +196,10 @@ public class NotificationsRenderTests
         return feed;
     }
 
-    private static RgbaImage DrawLook(UiPalette palette, float width, NotificationFeed? feed = null)
+    private static RgbaImage DrawLook(UiPalette palette, float width, NotificationFeed? feed = null, NotificationsColors? colors = null)
     {
         var tree = NotificationsLayout.Build(Layout.Builder.Box(0, 0).Stretch().Bg(palette.ContentBg), feed ?? LookFeed(),
-            new NotificationsState(), NotificationsColors.From(palette), LookStyle);
+            new NotificationsState(), colors ?? NotificationsColors.From(palette), LookStyle);
         return Draw(tree, width, LookH, palette.ContentBg);
     }
 
@@ -182,6 +208,8 @@ public class NotificationsRenderTests
     [Fact] public void ToastLookLightWide() => CompareBaseline(DrawLook(Light, W), "notifications_toast_look_light.png");
     [Fact] public void ToastLookLightNarrow() => CompareBaseline(DrawLook(Light, NarrowW), "notifications_toast_look_light_narrow.png");
     [Fact] public void ToastLookOneHueWide() => CompareBaseline(DrawLook(OneHue, W), "notifications_toast_look_onehue.png");
+    [Fact] public void ToastLookNightWide() => CompareBaseline(DrawLook(Night, W, colors: NightColors()), "notifications_toast_look_night.png");
+    [Fact] public void ToastLookNightNarrow() => CompareBaseline(DrawLook(Night, NarrowW, colors: NightColors()), "notifications_toast_look_night_narrow.png");
     [Fact] public void ToastLookOneHueNarrow() => CompareBaseline(DrawLook(OneHue, NarrowW), "notifications_toast_look_onehue_narrow.png");
 
     private static readonly NotificationsStyle TopRight = new() { Corner = ToastCorner.TopRight };

@@ -108,8 +108,37 @@ namespace DIR.Lib.Notifications
         /// <summary>The shadow to paint: none (null) when <see cref="OneHue"/> or when the shadow is fully transparent.</summary>
         public Layout.ShadowStyle? ToastShadow => OneHue || Shadow.Color.Alpha == 0 ? null : Shadow;
 
-        /// <summary>Tinted fill of a severity's toast: the severity mixed 15% into <see cref="Raised"/>; plain <see cref="Raised"/> when one-hue.</summary>
-        public RGBAColor32 TintedFill(NotificationSeverity s) => OneHue ? Raised : RGBAColor32.Mix(Raised, Of(s), 0.15f);
+        /// <summary>How much of the severity colour is mixed into <see cref="Raised"/> for a toast's fill, 0 to 1. Default 0.15.
+        /// <see cref="TintedFill"/> backs it off (never raises it) where that lets the toast ink keep 4.5:1.</summary>
+        public float TintAmount { get; init; } = 0.15f;
+
+        /// <summary>
+        /// The ink a host wants on a tinted toast or a row, drawn as stated and never derived (so the host owns its
+        /// contrast). Null (the default) derives it per fill from <see cref="Text"/>; see <see cref="TextOn"/>.
+        /// </summary>
+        public RGBAColor32? ToastInk { get; init; }
+
+        /// <summary>
+        /// Tinted fill of a severity's toast: the severity mixed <see cref="TintAmount"/> (15% by default) into
+        /// <see cref="Raised"/>, backed off toward <see cref="Raised"/> in tenths of the amount when that lets the ink
+        /// (<see cref="ToastInk"/>, else <see cref="Text"/>) keep 4.5:1 unchanged; plain <see cref="Raised"/> when one-hue.
+        /// When the ink misses even on <see cref="Raised"/> itself, the full tint stays and <see cref="TextOn"/> moves the ink.
+        /// </summary>
+        public RGBAColor32 TintedFill(NotificationSeverity s)
+        {
+            if (OneHue) return Raised;
+            var sev = Of(s);
+            var full = RGBAColor32.Mix(Raised, sev, TintAmount);
+            var ink = ToastInk ?? Text;
+            if (RGBAColor32.ContrastRatio(ink, full) >= 4.5f) return full;
+            for (var i = 1; i <= 10; i++)
+            {
+                var backed = RGBAColor32.Mix(Raised, sev, TintAmount * (1f - i / 10f));
+                if (RGBAColor32.ContrastRatio(ink, backed) >= 4.5f) return backed;
+            }
+
+            return full;
+        }
 
         /// <summary>
         /// Tinted edge of a severity's toast: the severity colour itself (a full mix into <see cref="Raised"/>), because the
@@ -140,7 +169,7 @@ namespace DIR.Lib.Notifications
 
         /// <summary>
         /// The dim ink to draw on <paramref name="fill"/>: <see cref="Dim"/> itself when it reaches 4.5:1 there, else
-        /// <see cref="Dim"/> moved toward <see cref="Text"/> in steps of a tenth until it does.
+        /// <see cref="Dim"/> moved toward <see cref="Text"/> in steps of a tenth until it does; when even <see cref="Text"/> misses, <see cref="TextOn"/>.
         /// </summary>
         public RGBAColor32 DimOn(RGBAColor32 fill)
         {
@@ -151,7 +180,35 @@ namespace DIR.Lib.Notifications
                 if (RGBAColor32.ContrastRatio(ink, fill) >= 4.5f) return ink;
             }
 
-            return Text;
+            return TextOn(fill);
+        }
+
+        /// <summary>
+        /// The ink for the toast title and plain buttons on <paramref name="fill"/>: <see cref="ToastInk"/> when the host
+        /// states one, else <see cref="Text"/> when it reaches 4.5:1 there, else <see cref="Text"/> moved toward whichever of
+        /// black or white contrasts more, in tenths, to the first that does (so a red ink stays as red as AA allows).
+        /// </summary>
+        public RGBAColor32 TextOn(RGBAColor32 fill) => ToastInk ?? InkReaching(Text, fill, 4.5f);
+
+        /// <summary>The same as <see cref="TextOn"/> for the message, from <see cref="Body"/>.</summary>
+        public RGBAColor32 BodyOn(RGBAColor32 fill) => ToastInk ?? InkReaching(Body, fill, 4.5f);
+
+        /// <summary>The Close cross's colour on <paramref name="fill"/>: 3:1 is enough for an icon.</summary>
+        public RGBAColor32 CrossOn(RGBAColor32 fill) => ToastInk ?? InkReaching(Text, fill, 3f);
+
+        private static RGBAColor32 InkReaching(RGBAColor32 ink, RGBAColor32 fill, float min)
+        {
+            if (RGBAColor32.ContrastRatio(ink, fill) >= min) return ink;
+            var black = new RGBAColor32(0, 0, 0, 255);
+            var white = new RGBAColor32(255, 255, 255, 255);
+            var target = RGBAColor32.ContrastRatio(black, fill) >= RGBAColor32.ContrastRatio(white, fill) ? black : white;
+            for (var i = 1; i <= 10; i++)
+            {
+                var moved = RGBAColor32.Mix(ink, target, i / 10f);
+                if (RGBAColor32.ContrastRatio(moved, fill) >= min) return moved;
+            }
+
+            return target;
         }
 
         /// <summary>Ink for text or an icon drawn on a filled severity button of <paramref name="s"/>.</summary>
@@ -398,7 +455,7 @@ namespace DIR.Lib.Notifications
             var parts = new List<Node> { n.Row?.Invoke() ?? DefaultBody(n, c, s, showTime: false, c.TintedFill(n.Severity)) };
             if (!fading)
             {
-                parts.Add(Buttons(n, feed, c, s));
+                parts.Add(Buttons(n, feed, c, s, c.TintedFill(n.Severity)));
             }
             else
             {
@@ -429,7 +486,7 @@ namespace DIR.Lib.Notifications
             }
 
             // The Close cross is its own region painted over the card, so a click on it dismisses and does not reach the card's.
-            var close = Builder.HStack(Builder.Icon(IconKind.Close, 12f, c.Text))
+            var close = Builder.HStack(Builder.Icon(IconKind.Close, 12f, c.CrossOn(c.TintedFill(n.Severity))))
                 .Pad((CloseBoxSize - 12f) / 2f)
                 .CrossCenter()
                 .Clickable(new NotificationHit(NotificationPart.Close, n.Id), _ => feed.Dismiss(n.Id), CursorKind.Pointer)
@@ -444,7 +501,7 @@ namespace DIR.Lib.Notifications
             return Builder.Overlay(card.Clickable(new NotificationHit(NotificationPart.Toast, n.Id)).AsSurface(), closeLayer).WStar();
         }
 
-        private static Node Buttons(Notification n, NotificationFeed feed, NotificationsColors c, NotificationsStyle s)
+        private static Node Buttons(Notification n, NotificationFeed feed, NotificationsColors c, NotificationsStyle s, RGBAColor32 fill)
         {
             // Order: [Action, filled] [the host's own buttons] [Dismiss]. Dismiss is filled in the severity colour only when
             // it stands alone (no action and no host button); beside any other button it is plain.
@@ -466,7 +523,7 @@ namespace DIR.Lib.Notifications
 
             var dismissHit = new NotificationHit(NotificationPart.Dismiss, n.Id);
             buttons.Add(hasOther
-                ? PlainButton("Dismiss", c, s, dismissHit, () => feed.Dismiss(n.Id))
+                ? PlainButton("Dismiss", c, s, dismissHit, () => feed.Dismiss(n.Id), fill)
                 : PrimaryButton("Dismiss", n.Severity, c, s, dismissHit, () => feed.Dismiss(n.Id)));
 
             // Right-aligned on one row while they fit; past that they wrap onto a second row rather than run past the card. A single
@@ -497,14 +554,31 @@ namespace DIR.Lib.Notifications
                 .WAuto();
         }
 
-        /// <summary>A button with no fill, in <see cref="NotificationsColors.Text"/>: a button beside another on a staying card (Dismiss beside any other button, and the host's secondary buttons).</summary>
+        /// <summary>A button with no fill, in <see cref="NotificationsColors.Text"/>: a button beside another on a staying card (Dismiss beside any other button, and the host's secondary buttons).
+        /// Its ink is <see cref="NotificationsColors.Text"/> as given; on a tinted toast use the overload that takes the fill.</summary>
         public static Node PlainButton(string label, NotificationsColors colors, NotificationsStyle style,
             HitResult hit, Action run)
         {
             ArgumentNullException.ThrowIfNull(colors);
+            return PlainButtonOf(label, style, hit, run, colors.Text);
+        }
+
+        /// <summary>
+        /// A plain button drawn on <paramref name="fill"/> (a tinted toast's, a row's): its ink is <see cref="NotificationsColors.TextOn"/>
+        /// of that fill, so it reaches 4.5:1 where the card is actually drawn. A host's own plain buttons pass the fill too.
+        /// </summary>
+        public static Node PlainButton(string label, NotificationsColors colors, NotificationsStyle style,
+            HitResult hit, Action run, RGBAColor32 fill)
+        {
+            ArgumentNullException.ThrowIfNull(colors);
+            return PlainButtonOf(label, style, hit, run, colors.TextOn(fill));
+        }
+
+        private static Node PlainButtonOf(string label, NotificationsStyle style, HitResult hit, Action run, RGBAColor32 ink)
+        {
             ArgumentNullException.ThrowIfNull(style);
             ArgumentNullException.ThrowIfNull(run);
-            return Builder.HStack(Builder.Text(label, style.FontSize, colors.Text, TextAlign.Center).WAuto())
+            return Builder.HStack(Builder.Text(label, style.FontSize, ink, TextAlign.Center).WAuto())
                 .Pad(style.Padding, ButtonPadY)
                 .Clickable(hit, _ => run(), CursorKind.Pointer)
                 .WAuto();
@@ -585,10 +659,10 @@ namespace DIR.Lib.Notifications
 
         private static Node Row(Notification n, NotificationFeed feed, NotificationsColors c, NotificationsStyle s, bool actions)
         {
-            var parts = new List<Node> { n.Row?.Invoke() ?? DefaultBody(n, c, s, showTime: true) };
+            var parts = new List<Node> { n.Row?.Invoke() ?? DefaultBody(n, c, s, showTime: true, c.Card) };
             if (actions && n.Kind == NotificationKind.Staying)
             {
-                parts.Add(Buttons(n, feed, c, s));
+                parts.Add(Buttons(n, feed, c, s, c.Card));
             }
 
             return Builder.VStack([.. parts]).WithGap(s.Gap).Pad(s.Padding)
@@ -602,18 +676,18 @@ namespace DIR.Lib.Notifications
             var head = new List<Node>
             {
                 // The title keeps one line with an ellipsis; the whole of it is the hover.
-                Builder.Text(n.Title, s.FontSize, c.Text).WStar().WithTooltip(n.Title),
+                Builder.Text(n.Title, s.FontSize, fill is { } tf ? c.TextOn(tf) : c.Text).WStar().WithTooltip(n.Title),
             };
             if (showTime)
             {
-                head.Add(Builder.Text(n.Posted.ToString("HH:mm", CultureInfo.InvariantCulture), s.FontSize, c.Dim,
+                head.Add(Builder.Text(n.Posted.ToString("HH:mm", CultureInfo.InvariantCulture), s.FontSize, fill is { } df ? c.DimOn(df) : c.Dim,
                     TextAlign.Far).WAuto());
             }
 
             var parts = new List<Node> { Builder.HStack([.. head]).WithGap(s.Gap).CrossCenter().WStar() };
             if (n.Text.Length > 0)
             {
-                parts.Add(WrappedWords.Build(n.Text, s.FontSize, c.Body, s.MaxTextLines));
+                parts.Add(WrappedWords.Build(n.Text, s.FontSize, fill is { } bf ? c.BodyOn(bf) : c.Body, s.MaxTextLines));
             }
 
             if (!string.IsNullOrEmpty(n.Source))
