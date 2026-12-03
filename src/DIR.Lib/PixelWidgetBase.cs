@@ -731,9 +731,29 @@ namespace DIR.Lib
         /// </summary>
         protected void RegisterClickable(in ClickableRegion region)
         {
-            _tracker.Register(region);
-            Renderer.NoteRegion(region);
+            var r = region;
+            if (HitClip is { } hc)
+            {
+                // A region is trimmed to the caller's clip, and one wholly outside it is not registered, so
+                // what is clipped from the drawing cannot answer a press either.
+                var l = Math.Max(r.X, hc.X);
+                var t = Math.Max(r.Y, hc.Y);
+                var rr = Math.Min(r.X + r.Width, hc.X + hc.Width);
+                var b = Math.Min(r.Y + r.Height, hc.Y + hc.Height);
+                if (!(rr > l) || !(b > t)) return;
+                r = r with { X = l, Y = t, Width = rr - l, Height = b - t };
+            }
+            _tracker.Register(r);
+            Renderer.NoteRegion(r);
         }
+
+        /// <summary>
+        /// While set, every region registered is intersected with this rect (surface pixels) and dropped when
+        /// wholly outside it. A host sets it around a paint that it has also clipped with
+        /// <see cref="Renderer{TSurface}.PushClip"/>, so drawing and hit areas follow one rect. Null (the default)
+        /// leaves registration as it was.
+        /// </summary>
+        protected RectF32? HitClip { get; set; }
 
         /// <summary>Registers a region that only states a cursor -- a card, a bar -- with no action.</summary>
         protected void RegisterCursor(float x, float y, float w, float h, CursorKind cursor)
