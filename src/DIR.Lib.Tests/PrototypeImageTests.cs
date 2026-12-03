@@ -584,4 +584,55 @@ public sealed class PrototypeImageTests : IDisposable
             Assert.Fail($"Baseline mismatch for '{name}': {diffCount} pixels differ, max diff={maxDiff}. Actual saved to '{actualPath}'.");
         }
     }
+    // ---- limits on what a picture costs ----
+
+    /// <summary>A drawing that records the size it was asked to rasterise at.</summary>
+    private sealed class RecordingPicture : PictureSource
+    {
+        public readonly List<(int W, int H)> Asked = [];
+        public override float Width => 10f;
+        public override float Height => 10f;
+        public override RgbaImage Pixels(int width, int height)
+        {
+            Asked.Add((width, height));
+            return new RgbaImage(width, height);
+        }
+    }
+
+    [Fact]
+    public void AHugeDeclaredPictureIsRasterisedNoLargerThanTheSurface()
+    {
+        // 100000 x 50000 declared, on a 200 x 120 surface: the drawing is asked for at most the surface's longer side,
+        // with its proportions, and the blit walks only what the surface shows.
+        var picture = new RecordingPicture();
+        var renderer = new DeclarationStubRenderer(200, 120);
+        var widget = new DeclarationWidget(renderer);
+        var node = new Node.Leaf(new Content.Image(picture, ImageFit.Stretch)).WFixed(100000f).HFixed(50000f);
+        widget.Render(Builder.VStack(node), new RectF32(0, 0, 200, 120));
+        var (w, h) = picture.Asked.ShouldHaveSingleItem();
+        w.ShouldBe(200);
+        h.ShouldBe(100);
+    }
+
+    [Theory]
+    [InlineData(100, 50, 200, 100, 50)]
+    [InlineData(100000, 50000, 200, 200, 100)]
+    [InlineData(10, 4000, 400, 1, 400)]
+    public void TheRasterSizeKeepsTheProportionsUnderTheCap(int w, int h, long cap, int wantW, int wantH)
+        => PixelWidgetBase<RgbaImage>.RasterSize(w, h, cap).ShouldBe((wantW, wantH));
+
+    [Fact]
+    public void ThePlayCountIsReadFromTheAcTLChunkWithoutASecondDecode()
+    {
+        var frames = new[] { PrototypeImageFixtures.Solid(4, 4, 255, 0, 0), PrototypeImageFixtures.Solid(4, 4, 0, 255, 0) };
+        PrototypeAssets.PlayCount(PrototypeImageFixtures.Apng(4, 4, frames, 3)).ShouldBe(3u);
+        PrototypeAssets.PlayCount(PrototypeImageFixtures.Apng(4, 4, frames, 0)).ShouldBe(0u);
+        PrototypeAssets.PlayCount(PrototypeImageFixtures.StillPng()).ShouldBe(0u, "no acTL before IDAT: for ever");
+        PrototypeAssets.PlayCount(PrototypeImageFixtures.Apng(4, 4, frames, 3).AsSpan(0, 20)).ShouldBe(0u, "a cut file");
+
+        File.WriteAllBytes(Path.Combine(_scratch, "twice.png"), PrototypeImageFixtures.Apng(4, 4, frames, 3));
+        var animated = new PrototypeAssets(_scratch).Get("twice.png").Picture.ShouldBeOfType<AnimatedPicture>();
+        animated.PlayCount.ShouldBe(3u);
+        animated.FrameCount.ShouldBe(2);
+    }
 }

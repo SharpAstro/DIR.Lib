@@ -22,8 +22,9 @@ Every screen must be reachable from `entry` by a `goto` action.
 
 A target is an object with `name` (required, unique), `width` and `height` (design units, greater than zero; give
 both or neither) and `scale` (optional, greater than zero, default 1). A name alone is a target with no size, for the
-host to give a built-in one: `Check` reports it, `Render` refuses it, and a player set to it draws at the document's size. A document with no `targets` has one, named `design`,
-at the document's `width` and `height` and scale 1.
+host to give a built-in one: `Check` reports it, `Render` refuses it, and a player set to it draws at the
+document's size. A document with no `targets` has one, named `design`, at the document's `width` and `height`
+and scale 1.
 
 `target` is a reserved, read-only state: the player sets it before building each frame, to `compact` when the design
 width it draws at is under 600 design units and to `regular` otherwise. A `when` of `target=compact` or

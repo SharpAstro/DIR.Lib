@@ -221,18 +221,61 @@ public sealed class PrototypePlayerTests
         // The far button is laid out past the rect's right edge: no press reaches it.
         player.GetRegisteredRegions().Where(r => r.Result is HitResult.ButtonHit { Action: "set:outside=true" })
             .ShouldBeEmpty("a control wholly outside the rect registers no region");
-        router.Handle(new InputEvent.MouseDown(900f, 50f, MouseButton.Left, InputModifier.None, 1));
-        router.Handle(new InputEvent.MouseUp(900f, 50f, MouseButton.Left));
-        player.Render(bounds);
-        player.State.GetBool("outside").ShouldBeFalse();
-
         var near = player.GetRegisteredRegions().Single(r => r.Result is HitResult.ButtonHit { Action: "set:inside=true" });
         near.X.ShouldBeGreaterThanOrEqualTo(320f);
         var cx = near.X + near.Width / 2f;
         var cy = near.Y + near.Height / 2f;
+
+        // Where the far button is laid out: the row has no gap, so it starts right after the near button and the
+        // 600-wide box, on the near button's line. The press is aimed inside it, so without the clip it would land
+        // on the far button's own region (not the box's), and only the clip keeps it from firing.
+        var farX = near.X + near.Width + 600f;
+        farX.ShouldBeGreaterThanOrEqualTo(680f, "the far button lies wholly outside the fitted rect");
+        router.Handle(new InputEvent.MouseDown(farX + 2f, cy, MouseButton.Left, InputModifier.None, 1));
+        router.Handle(new InputEvent.MouseUp(farX + 2f, cy, MouseButton.Left));
+        player.Render(bounds);
+        player.State.GetBool("outside").ShouldBeFalse();
+
         router.Handle(new InputEvent.MouseDown(cx, cy, MouseButton.Left, InputModifier.None, 1));
         router.Handle(new InputEvent.MouseUp(cx, cy, MouseButton.Left));
         player.Render(bounds);
         player.State.GetBool("inside").ShouldBeTrue();
+    }
+
+    private const string StraddleJson = """
+        { "width": 360, "height": 640, "entry": "a", "screens": [ { "id": "a", "root": {
+          "kind": "hstack", "gap": 0, "background": "PanelBg", "children": [
+            { "kind": "box", "width": 340, "height": 40, "color": "Accent" },
+            { "kind": "button", "text": "Edge of the screen", "action": "set:edge=true" } ] } } ] }
+        """;
+
+    [Fact]
+    public void RenderTrimsARegionThatStraddlesTheFittedRect()
+    {
+        var bounds = new RectF32(320, 30, 360, 640);
+        var renderer = new DeclarationStubRenderer(1000, 700);
+        var loaded = Prototype.Load(StraddleJson);
+        loaded.Problems.ShouldBeEmpty();
+        var player = new PrototypePlayer<RgbaImage>(renderer, loaded.Document!, PrototypeKit.Theme, "stub.ttf");
+        var router = new InputRouter(player.Ui, new BackgroundTaskTracker(), () => { }) { Widgets = () => [player] };
+        player.Render(bounds);
+
+        // The button starts inside the rect (at 320 + 340) and runs past its right edge (680): its region is cut there.
+        var edge = player.GetRegisteredRegions().Single(r => r.Result is HitResult.ButtonHit { Action: "set:edge=true" });
+        edge.X.ShouldBe(660f, 0.5f);
+        (edge.X + edge.Width).ShouldBe(680f, 0.5f, "the region ends at the rect's right edge");
+        var cy = edge.Y + edge.Height / 2f;
+
+        // A press on the part laid out past the edge does not reach it.
+        router.Handle(new InputEvent.MouseDown(690f, cy, MouseButton.Left, InputModifier.None, 1));
+        router.Handle(new InputEvent.MouseUp(690f, cy, MouseButton.Left));
+        player.Render(bounds);
+        player.State.GetBool("edge").ShouldBeFalse();
+
+        // A press on the part inside the rect does.
+        router.Handle(new InputEvent.MouseDown(670f, cy, MouseButton.Left, InputModifier.None, 1));
+        router.Handle(new InputEvent.MouseUp(670f, cy, MouseButton.Left));
+        player.Render(bounds);
+        player.State.GetBool("edge").ShouldBeTrue();
     }
 }
