@@ -50,7 +50,7 @@ internal static class PrototypeImageFixtures
     }
 
     /// <summary>An APNG of full-canvas frames: the first frame's IDAT is the default image, the rest are fdAT.</summary>
-    public static byte[] Apng(int w, int h, IReadOnlyList<byte[]> frames)
+    public static byte[] Apng(int w, int h, IReadOnlyList<byte[]> frames, uint plays = 0)
     {
         var first = PngWriter.Encode(frames[0], w, h);
         var output = new MemoryStream();
@@ -58,7 +58,7 @@ internal static class PrototypeImageFixtures
         output.Write(first.AsSpan(8, 12 + 13)); // IHDR
         var actl = new byte[8];
         BinaryPrimitives.WriteUInt32BigEndian(actl, (uint)frames.Count);
-        BinaryPrimitives.WriteUInt32BigEndian(actl.AsSpan(4), 0);
+        BinaryPrimitives.WriteUInt32BigEndian(actl.AsSpan(4), plays);
         Chunk(output, "acTL", actl);
         var seq = 0u;
         for (var f = 0; f < frames.Count; f++)

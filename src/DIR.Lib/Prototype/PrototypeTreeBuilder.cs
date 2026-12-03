@@ -219,6 +219,15 @@ public sealed class PrototypeTreeBuilder
     /// </summary>
     public PrototypeAssets? Assets { get; set; }
 
+    /// <summary>The host's motion clock in milliseconds, as the player copies it from <see cref="WindowUiSettings.MotionMilliseconds"/> each frame.</summary>
+    public long MotionMilliseconds { get; set; }
+
+    /// <summary>The motion clock when the screen on show was entered: an animated image starts at its frame 0 then.</summary>
+    public long EntryMilliseconds { get; set; }
+
+    /// <summary>True when the last build drew an animated image that still has a frame to come; the player then raises <see cref="WindowUiSettings.IsMoving"/>.</summary>
+    public bool AnimationPending { get; set; }
+
     /// <summary>The side of the placeholder drawn for a picture that could not be had, in design units, when the node gives no size.</summary>
     public const float PlaceholderSize = 48f;
 
@@ -235,6 +244,12 @@ public sealed class PrototypeTreeBuilder
             var h = FixedOf(p, "height");
             return B.Box(w > 0f ? w : PlaceholderSize, h > 0f ? h : PlaceholderSize, Palette.HeaderBg)
                 .Border(Palette.Separator, _theme.Metrics.ControlEdgeWidth, 0f);
+        }
+        if (source is AnimatedPicture animated)
+        {
+            // The frame follows the host's clock since the screen was entered; more to come keeps frames coming.
+            source = animated.FrameAt(MotionMilliseconds - EntryMilliseconds, out var more);
+            if (more) AnimationPending = true;
         }
         var fit = Str(p, "fit", "contain") switch { "cover" => ImageFit.Cover, "stretch" => ImageFit.Stretch, _ => ImageFit.Contain };
         var node = new Node.Leaf(new Content.Image(source, fit));
