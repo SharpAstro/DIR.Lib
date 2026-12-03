@@ -97,6 +97,8 @@ public static partial class Prototype
     /// As the sized overload, but at each of the document's <see cref="PrototypeDocument.Targets"/>: the surface is
     /// the target's width and height times its scale, drawn by a player at that target (so the read-only <c>target</c>
     /// state follows its width), and every finding names the target in <see cref="PrototypeFinding.Target"/>.
+    /// A target with no size (<see cref="PrototypeTarget.HasSize"/> false) is never drawn: it gives one finding
+    /// saying the host resolves it.
     /// </summary>
     public static ImmutableArray<PrototypeFinding> Check(PrototypeDocument document, UiTheme? theme = null,
         WireframeOptions? options = null, string? fontPath = null)
@@ -109,6 +111,13 @@ public static partial class Prototype
         var result = ImmutableArray.CreateBuilder<PrototypeFinding>();
         foreach (var target in document.Targets)
         {
+            if (!target.HasSize)
+            {
+                result.Add(new PrototypeFinding("", "default", 0, 0,
+                    new WireframeFinding(WireframeRules.None, $"@{target.Name} has no size: the host resolves it", default))
+                { Target = target.Name });
+                continue;
+            }
             var (w, h) = SurfaceOf(target);
             foreach (var screen in document.Screens)
             {
@@ -134,6 +143,8 @@ public static partial class Prototype
     /// <summary>
     /// Draws every screen in its entry state at each of the document's targets, at the target's width and height times
     /// its scale, and returns one image per target and screen, targets in document order, screens in screen order.
+    /// Throws <see cref="ArgumentException"/> naming a target with no size (<see cref="PrototypeTarget.HasSize"/>
+    /// false) rather than drawing a 0x0 surface: the host resolves it first.
     /// </summary>
     public static ImmutableArray<(string Target, string Screen, RgbaImage Image)> Render(PrototypeDocument document,
         UiTheme? theme = null, string? fontPath = null)
@@ -146,6 +157,8 @@ public static partial class Prototype
         var images = ImmutableArray.CreateBuilder<(string, string, RgbaImage)>();
         foreach (var target in document.Targets)
         {
+            if (!target.HasSize)
+                throw new ArgumentException($"@{target.Name} has no size: the host resolves it", nameof(document));
             var (w, h) = SurfaceOf(target);
             foreach (var screen in document.Screens)
             {

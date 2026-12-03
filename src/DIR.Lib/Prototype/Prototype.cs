@@ -203,8 +203,9 @@ public static partial class Prototype
                     }
                 }
                 if (!hasName) { Add(tp + ".name", "missing: the target's name"); ok = false; }
-                if (!hasW) { Add(tp + ".width", "missing: the target's design width"); ok = false; }
-                if (!hasH) { Add(tp + ".height", "missing: the target's design height"); ok = false; }
+                // A name alone is a target with no size, for the host to resolve; only one of the two is a problem.
+                if (!hasW && hasH) { Add(tp + ".width", "missing: the target's design width (give both width and height, or neither)"); ok = false; }
+                if (!hasH && hasW) { Add(tp + ".height", "missing: the target's design height (give both width and height, or neither)"); ok = false; }
                 if (ok) targets.Add(new PrototypeTarget { Name = name, Width = (float)w, Height = (float)h, Scale = (float)scale });
             }
             if (i == 0) Add(path, "targets, when given, needs at least one target");

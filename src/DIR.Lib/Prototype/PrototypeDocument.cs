@@ -92,6 +92,12 @@ public sealed record PrototypeTarget
 
     /// <summary>The device scale (pixels per design unit); 1 when the document gave none.</summary>
     public float Scale { get; init; } = 1f;
+
+    /// <summary>
+    /// True when the target has a design width and height. A target the document gave by name alone has Width and
+    /// Height 0: it is the host's to resolve, e.g. by <c>target with { Width = ..., Height = ... }</c>.
+    /// </summary>
+    public bool HasSize => Width > 0 && Height > 0;
 }
 
 /// <summary>A loaded prototype: a design size, an entry screen and the screens.</summary>

@@ -57,7 +57,8 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
 
     /// <summary>
     /// The target to draw at; null draws at the document's own width and height. Setting it makes the design size
-    /// the target's width and height, so the read-only <c>target</c> state follows it.
+    /// the target's width and height, so the read-only <c>target</c> state follows it. A target with no size
+    /// (<see cref="PrototypeTarget.HasSize"/> false) draws at the document's own width and height.
     /// </summary>
     public PrototypeTarget? Target
     {
@@ -71,7 +72,7 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
 
     /// <summary>The design size in use: the <see cref="Target"/>'s, else the document's.</summary>
     public (float Width, float Height) DesignSize
-        => _target is { } t ? (t.Width, t.Height) : (Document.Width, Document.Height);
+        => _target is { HasSize: true } t ? (t.Width, t.Height) : (Document.Width, Document.Height);
 
     /// <summary>The theme the screens are built with.</summary>
     public UiTheme Theme { get; }
