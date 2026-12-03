@@ -254,10 +254,10 @@ public class RgbaImageContentTransformTests
         filled.FillRectangle(rect, Red);
         drawn.Surface.Pixels.ShouldBe(filled.Surface.Pixels);
 
-        // A clip over part of the device rect leaves the rest untouched, and the walk is bounded by it.
+        // A clip over part of the picture leaves the rest untouched, and the walk is bounded by it.
         var clipped = new RgbaImageRenderer(n, n) { ContentTransform = ContentTransform.CenteredRotation(rotation, n, n) };
-        var (cx0, cy0, cx1, cy1) = clipped.Surface.MapRect(1, 0, 5, 4);
-        clipped.Surface.SetClip(cx0, cy0, (cx0 + cx1) / 2 + 1, cy1);
+        // SetClip takes content coordinates and maps them itself: clip the left half of the content rect.
+        clipped.Surface.SetClip(1, 0, 3, 4);
         clipped.DrawImage(picture, rect);
         var covered = 0;
         for (var i = 3; i < clipped.Surface.Pixels.Length; i += 4) if (clipped.Surface.Pixels[i] != 0) covered++;
