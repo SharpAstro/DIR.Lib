@@ -10,7 +10,7 @@ namespace DIR.Lib;
 /// and kept as a <see cref="VectorIcon"/>.
 /// </summary>
 /// <remarks>
-/// All nineteen (the twelve of the first set and the seven frame and toolbar marks) are drawn on one 16-unit grid with one stroke weight (1.5) and round caps, in black; the colour a
+/// All twenty-seven (the twelve of the first set, the seven frame and toolbar marks and the eight row-action marks) are drawn on one 16-unit grid with one stroke weight (1.5) and round caps, in black; the colour a
 /// person sees is the ink the caller gives, applied to the coverage mask, never the outline's own.
 /// </remarks>
 public static class IconSet
@@ -75,13 +75,21 @@ public static class IconSet
         Layout.IconKind.Terminal => "terminal",
         Layout.IconKind.Rotate => "rotate",
         Layout.IconKind.Pointer => "pointer",
+        Layout.IconKind.Copy => "copy",
+        Layout.IconKind.Help => "help",
+        Layout.IconKind.Refresh => "refresh",
+        Layout.IconKind.Link => "link",
+        Layout.IconKind.OpenInWindow => "open-in-window",
+        Layout.IconKind.Log => "log",
+        Layout.IconKind.Canvas => "canvas",
+        Layout.IconKind.Night => "night",
         _ => null,
     };
 }
 
 /// <summary>
 /// The one-character cell glyph of the icon kinds added with the SVG icon set (Info, Warning, Error, Success, Close,
-/// Pin, PinFilled, OpenInPage, the Compare kinds and the Desktop, Laptop, Tablet, Phone, Terminal, Rotate and Pointer marks): what a cell host, such as Console.Lib's <c>CellLayout.IconGlyph</c>,
+/// Pin, PinFilled, OpenInPage, the Compare kinds and the Desktop, Laptop, Tablet, Phone, Terminal, Rotate and Pointer marks and the Copy, Help, Refresh, Link, OpenInWindow, Log, Canvas and Night marks): what a cell host, such as Console.Lib's <c>CellLayout.IconGlyph</c>,
 /// should draw for them. The older kinds are listed too, but Console.Lib's own mapping for those (Grid, Minus,
 /// ThemeLight, ThemeDark) differs and stays authoritative.
 /// </summary>
@@ -127,6 +135,14 @@ public static class IconGlyphs
         Layout.IconKind.Terminal => '»',
         Layout.IconKind.Rotate => '↻',
         Layout.IconKind.Pointer => '⌖',
+        Layout.IconKind.Copy => '⎘',
+        Layout.IconKind.Help => '⍰',
+        Layout.IconKind.Refresh => '⟳',
+        Layout.IconKind.Link => '⚭',
+        Layout.IconKind.OpenInWindow => '⧉',
+        Layout.IconKind.Log => '☰',
+        Layout.IconKind.Canvas => '▦',
+        Layout.IconKind.Night => '★',
         _ => '?',
     };
 }

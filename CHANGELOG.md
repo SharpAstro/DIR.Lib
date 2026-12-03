@@ -9,6 +9,18 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+
+## 11.115
+
+Additive. Fifteen new `Layout.IconKind` members are appended after `Spinner` (no existing value moves), each an embedded 16-unit SVG drawn by the existing `IconSet` path, with a cell glyph in `IconGlyphs.For`:
+
+- Desktop, Laptop, Tablet, Phone and Terminal (frame sizes, #300), Rotate and Pointer (#307).
+- Copy, Help, Refresh, Link (pilot's Connect), OpenInWindow, Log, Canvas and Night (row actions, #151). `Close` already exists and is reused.
+
+Refresh is kept apart from Rotate, OpenInWindow from OpenInPage, and Night (a moon with a star) from ThemeDark; `IconSetTests` pins each pair. New baselines: `iconset_devices_sheet.png` and `iconset_actions_sheet.png`.
+
+Consumer follow-up: Console.Lib's cell glyph mapping and its `EveryIconKindHasAGlyph` must name every new kind; pilot adopts the marks.
+
 ## 11.114
 
 **BusyButton sizes itself and can rest disabled (#352).** Additive; the 11.113 signature stays in the assembly as an overload that forwards.
