@@ -214,13 +214,13 @@ public sealed class NotificationsColorsTests
 
     private static readonly DateTimeOffset At0 = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
-    /// <summary>A staying toast (action, plain Dismiss, message, source) and a fading one (Close cross), both Error.</summary>
-    private static NotificationFeed TwoToasts()
+    /// <summary>A staying toast (action, plain Dismiss, message, source) and a fading one (Close cross), both of the given severity (Error by default).</summary>
+    private static NotificationFeed TwoToasts(NotificationSeverity severity = NotificationSeverity.Error)
     {
         var feed = new NotificationFeed { MaxToasts = 5 };
-        feed.Post(new Notification { Title = "Camera lost", Text = "Reconnect to resume.", Source = "camera", Severity = NotificationSeverity.Error,
+        feed.Post(new Notification { Title = "Camera lost", Text = "Reconnect to resume.", Source = "camera", Severity = severity,
             Kind = NotificationKind.Staying, ActionLabel = "Reconnect", Action = () => { } }, At0);
-        feed.Post(new Notification { Title = "Focus failed", Text = "Star too faint.", Source = "focuser", Severity = NotificationSeverity.Error,
+        feed.Post(new Notification { Title = "Focus failed", Text = "Star too faint.", Source = "focuser", Severity = severity,
             Kind = NotificationKind.Fading }, At0);
         feed.Advance(At0);
         return feed;
@@ -228,9 +228,9 @@ public sealed class NotificationsColorsTests
 
     /// <summary>Each text and icon leaf drawn inside a toast card, with the fill actually under it: the nearest node painted
     /// before it that has a Background and holds its rect (the card, or a filled button on it).</summary>
-    private static List<(DIR.Lib.Layout.Content Content, RGBAColor32 Under)> InkOnToasts(NotificationsColors c)
+    private static List<(DIR.Lib.Layout.Content Content, RGBAColor32 Under)> InkOnToasts(NotificationsColors c, NotificationSeverity severity = NotificationSeverity.Error)
     {
-        var tree = NotificationsLayout.Build(DIR.Lib.Layout.Builder.Spacer().Stretch(), TwoToasts(), new NotificationsState(), c,
+        var tree = NotificationsLayout.Build(DIR.Lib.Layout.Builder.Spacer().Stretch(), TwoToasts(severity), new NotificationsState(), c,
             new NotificationsStyle { MaxToasts = 5 });
         var all = DIR.Lib.Layout.Engine.Arrange(tree, new Rect<float>(0, 0, 1000, 700), new FloatCtx()).ToList();
         static bool Holds(Rect<float> o, Rect<float> i)
@@ -258,13 +258,21 @@ public sealed class NotificationsColorsTests
 
     private static string TextOf(DIR.Lib.Layout.Content content) => content is DIR.Lib.Layout.Content.Text t ? t.Value : "";
 
+    public static TheoryData<string, NotificationSeverity> PaletteBySeverity()
+    {
+        var data = new TheoryData<string, NotificationSeverity>();
+        foreach (var p in new[] { "night", "dark", "light", "onehue" })
+            foreach (var s in AllSeverities)
+                data.Add(p, s);
+        return data;
+    }
+
     [Theory]
-    [InlineData("night")]
-    [InlineData("dark")]
-    public void TheInkDrawnOnEachToastReachesAAAgainstTheCardsFill(string palette)
+    [MemberData(nameof(PaletteBySeverity))]
+    public void TheInkDrawnOnEachToastReachesAAAgainstTheCardsFill(string palette, NotificationSeverity severity)
     {
         var c = ColorsOf(palette);
-        var found = InkOnToasts(c);
+        var found = InkOnToasts(c, severity);
         var texts = found.Select(f => TextOf(f.Content)).ToList();
         foreach (var expected in new[] { "Camera lost", "camera", "Reconnect", "Dismiss", "Focus failed", "focuser" })
             texts.ShouldContain(expected, $"{palette}: {expected} is drawn on a card");
@@ -297,6 +305,7 @@ public sealed class NotificationsColorsTests
         TextInk(v => v == "Focus failed").ShouldBe(ink, "fading title");
         TextInk(v => v.Contains("resume", StringComparison.Ordinal)).ShouldBe(ink, "message");
         TextInk(v => v == "Dismiss").ShouldBe(ink, "plain button");
+        TextInk(v => v == "camera").ShouldNotBe(ink, "the source keeps its dim ink (R1.6)");
         found.Select(f => f.Content).OfType<DIR.Lib.Layout.Content.Icon>().Single(i => i.Kind == DIR.Lib.Layout.IconKind.Close).Color
             .ShouldBe(ink, "Close cross");
     }
