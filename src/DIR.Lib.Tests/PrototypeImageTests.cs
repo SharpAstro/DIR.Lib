@@ -584,6 +584,7 @@ public sealed class PrototypeImageTests : IDisposable
             Assert.Fail($"Baseline mismatch for '{name}': {diffCount} pixels differ, max diff={maxDiff}. Actual saved to '{actualPath}'.");
         }
     }
+
     // ---- limits on what a picture costs ----
 
     /// <summary>A drawing that records the size it was asked to rasterise at.</summary>

@@ -278,7 +278,7 @@ Example (a node, not a whole document):
   scheme, a `..` that leaves the folder, and an extension other than `.svg` or `.png` (either case). Nothing is
   fetched from anywhere but that folder; the host gives it, and a host that gives none draws a placeholder and
   `Prototype.CheckImages` says so.
-- **Formats.** `.svg` is read by `SharpAstro.Svg` and rasterised at the size it is drawn (`<animate>` is not
+- **Formats.** `.svg` is read by `SharpAstro.Svg` and rasterised at the size it is drawn, up to four times the surface's longer side (a larger placement is rasterised at that cap and scaled up; `<animate>` is not
   supported). `.png` is decoded by `SharpAstro.Png`; `Render` and `Check` draw an animated PNG's
   frame 0 (clock 0, so renders stay deterministic); the player plays it on the host's motion clock
   (`WindowUiSettings.MotionMilliseconds`): each frame's own delay, the file's loop count (0 for ever), a hold on the

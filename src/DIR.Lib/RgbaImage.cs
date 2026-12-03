@@ -143,6 +143,30 @@ public sealed class RgbaImage
     }
 
     /// <summary>
+    /// The inverse of <see cref="MapRect"/>: the half-open content rect that lands on a half-open device rect. Lets a
+    /// primitive that walks content pixels bound its walk by the clip, which is a device rect.
+    /// </summary>
+    public (int X0, int Y0, int X1, int Y1) UnmapRect(int x0, int y0, int x1, int y1)
+    {
+        if (!_mapped)
+        {
+            return (x0, y0, x1, y1);
+        }
+
+        var (ax, ay) = UnmapCorner(x0, y0);
+        var (bx, by) = UnmapCorner(x1, y1);
+        return (Math.Min(ax, bx), Math.Min(ay, by), Math.Max(ax, bx), Math.Max(ay, by));
+    }
+
+    private (int X, int Y) UnmapCorner(int dx, int dy) => _rot switch
+    {
+        1 => (dy - _ty, _tx - dx),
+        2 => (_tx - dx, _ty - dy),
+        3 => (_ty - dy, dx - _tx),
+        _ => (dx - _tx, dy - _ty),
+    };
+
+    /// <summary>
     /// Maps one content PIXEL to the device pixel it becomes. Distinct from <see cref="MapRect"/> by
     /// exactly the off-by-one that makes rotation look right: a pixel is the box [x, x+1), so under a
     /// 180° turn pixel x becomes device pixel Tx−x−1, not Tx−x. Mapping the box and taking its lower
