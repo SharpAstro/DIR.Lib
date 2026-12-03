@@ -142,15 +142,19 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
         var (cx0, cy0, cx1, cy1) = Surface.ClipBounds;
         var mapped = Surface.IsContentMapped;
         var src = image.Pixels;
-        for (var y = 0; y < dh; y++)
+        // Only the rows and columns inside the clip are walked, so a destination far larger than the surface costs
+        // what it covers. A content-mapped surface maps every pixel itself, so it walks the whole destination.
+        var yStart = mapped ? 0 : Math.Clamp(cy0 - y0, 0, dh);
+        var yEnd = mapped ? dh : Math.Clamp(cy1 - y0, 0, dh);
+        var xStart = mapped ? 0 : Math.Clamp(cx0 - x0, 0, dw);
+        var xEnd = mapped ? dw : Math.Clamp(cx1 - x0, 0, dw);
+        for (var y = yStart; y < yEnd; y++)
         {
             var dy = y0 + y;
-            if (!mapped && (dy < cy0 || dy >= cy1)) continue;
             var sy = (int)((long)y * image.Height / dh);
-            for (var x = 0; x < dw; x++)
+            for (var x = xStart; x < xEnd; x++)
             {
                 var dx = x0 + x;
-                if (!mapped && (dx < cx0 || dx >= cx1)) continue;
                 var i = (sy * image.Width + (int)((long)x * image.Width / dw)) * 4;
                 var a = src[i + 3];
                 if (a == 0) continue;

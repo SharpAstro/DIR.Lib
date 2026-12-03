@@ -752,6 +752,11 @@ namespace DIR.Lib
         /// wholly outside it. A host sets it around a paint that it has also clipped with
         /// <see cref="Renderer{TSurface}.PushClip"/>, so drawing and hit areas follow one rect. Null (the default)
         /// leaves registration as it was.
+        /// <para>
+        /// Only click regions (what goes through <see cref="RegisterClickable(in ClickableRegion)"/>) are trimmed. A
+        /// drag capture that a press inside the rect began follows the pointer past it until release, and a scrolled
+        /// list keeps its scroll offset and kept extents whatever part of it the rect cuts; neither is clipped here.
+        /// </para>
         /// </summary>
         protected RectF32? HitClip { get; set; }
 
@@ -1967,10 +1972,19 @@ namespace DIR.Lib
                             // so it is drawn inside a clip of the rect; the other fits stay inside and need none.
                             var placed = Layout.ImagePlacement.Place(picture.Fit, picture.Source.Width, picture.Source.Height,
                                 new RectF32(bounds.X, bounds.Y, bounds.Width, bounds.Height));
+                            // The placed rect stays in float until it is known to fit an int: a leaf declared
+                            // 100000 wide must neither wrap round nor be rasterised at that size.
+                            if (!(placed.Width >= 0.5f) || !(placed.Height >= 0.5f)) break;
+                            if (!(MathF.Abs(placed.X) + placed.Width < MaxImageExtent)
+                                || !(MathF.Abs(placed.Y) + placed.Height < MaxImageExtent)) break;
                             var pw = (int)MathF.Round(placed.Width);
                             var ph = (int)MathF.Round(placed.Height);
                             if (pw <= 0 || ph <= 0) break;
-                            var pixels = picture.Source.Pixels(pw, ph);
+                            // A drawing is rasterised at most at the surface's longer side (uniformly scaled down past
+                            // it) and the renderer scales those pixels to the placed rect, so the cost of a vector
+                            // picture follows the surface, not what the document declares. A bitmap ignores the size.
+                            var (rw, rh) = RasterSize(pw, ph, Math.Max(1L, Math.Max((long)Renderer.Width, Renderer.Height)));
+                            var pixels = picture.Source.Pixels(rw, rh);
                             var dx = (int)MathF.Round(placed.X);
                             var dy = (int)MathF.Round(placed.Y);
                             var clipped = picture.Fit == Layout.ImageFit.Cover;
@@ -2147,6 +2161,21 @@ namespace DIR.Lib
                 RegisterClickable(bar.X, bar.Y, bar.Width, bar.Height, new HitResult.ChromeHit(),
                     cursor: CursorKind.Default, onPress: scroll.BeginScrollBarPress);
             }
+        }
+
+        /// <summary>The farthest from the origin, in surface pixels, a placed image may reach and still be drawn.</summary>
+        private const float MaxImageExtent = 1 << 24;
+
+        /// <summary>
+        /// The size to rasterise a picture placed <paramref name="width"/> x <paramref name="height"/> pixels at: the
+        /// placed size, scaled down uniformly (at least 1 a side) when either side is over <paramref name="cap"/>.
+        /// </summary>
+        internal static (int Width, int Height) RasterSize(int width, int height, long cap)
+        {
+            var longer = Math.Max(width, height);
+            if (longer <= cap) return (width, height);
+            var k = (double)cap / longer;
+            return (Math.Max(1, (int)(width * k)), Math.Max(1, (int)(height * k)));
         }
 
         /// <summary>Whether an arranged rect shows at all inside a scrolled node's viewport.</summary>

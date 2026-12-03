@@ -151,13 +151,36 @@ public sealed class PrototypeAssets
             }
             if (frames.Count == 0) return new PrototypePicture { Error = $"'{source}' holds no frame" };
             if (frames.Count == 1) return new PrototypePicture { Picture = new BitmapPicture(frames[0]) };
-            var plays = PngReader.Decode(bytes).Animation?.PlayCount ?? 0u;
-            return new PrototypePicture { Picture = new AnimatedPicture(frames, delays, plays) };
+            return new PrototypePicture { Picture = new AnimatedPicture(frames, delays, PlayCount(bytes)) };
         }
         catch (Exception e) when (e is InvalidDataException or ArgumentException or NotSupportedException or InvalidOperationException)
         {
             return new PrototypePicture { Error = $"'{source}' could not be decoded as a PNG: {e.Message}" };
         }
+    }
+
+    /// <summary>
+    /// The loop count an animated PNG's <c>acTL</c> chunk states (0 for ever), read by walking the chunk headers up to
+    /// the first <c>IDAT</c>, where the specification puts <c>acTL</c>. The frames are already decoded by then, so the
+    /// file is inflated once; a file with no readable <c>acTL</c> plays for ever, as a decoder that ignored it would.
+    /// </summary>
+    internal static uint PlayCount(ReadOnlySpan<byte> png)
+    {
+        var at = 8; // past the signature
+        while (at + 8 <= png.Length)
+        {
+            var length = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png[at..]);
+            var type = png.Slice(at + 4, 4);
+            if (type.SequenceEqual("IDAT"u8)) return 0u;
+            if (type.SequenceEqual("acTL"u8))
+                return length >= 8 && at + 16 <= png.Length
+                    ? System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png[(at + 12)..])
+                    : 0u;
+            var next = at + 12L + length; // length, type, data, CRC
+            if (next > png.Length) return 0u;
+            at = (int)next;
+        }
+        return 0u;
     }
 
     private static PrototypePicture? Sized(string source, float width, float height)

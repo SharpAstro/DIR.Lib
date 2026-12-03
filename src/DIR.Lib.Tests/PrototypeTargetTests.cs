@@ -192,6 +192,7 @@ public sealed class PrototypeTargetTests
                 "$.screens[0].root.children[0].action",
                 "$.screens[0].root.children[1].action",
                 "$.screens[0].root.children[2].bind"]);
+
     [Fact]
     public void ANameAloneLoadsAsAnUnsizedTarget()
     {
