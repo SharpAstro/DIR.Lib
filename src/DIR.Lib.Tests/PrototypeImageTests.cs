@@ -94,7 +94,7 @@ public sealed class PrototypeImageTests : IDisposable
 
     [Theory]
     [InlineData("/etc/cat.png", "absolute")]
-    [InlineData("\\\\server\\share\\cat.png", "absolute")]
+    [InlineData("\\\\\\\\server\\\\share\\\\cat.png", "absolute")]
     [InlineData("C:\\\\art\\\\cat.png", "drive")]
     [InlineData("../cat.png", "leaves")]
     [InlineData("art/../../cat.png", "leaves")]
@@ -216,8 +216,8 @@ public sealed class PrototypeImageTests : IDisposable
         var inner = Path.Combine(_scratch, "inner");
         Directory.CreateDirectory(inner);
         File.WriteAllBytes(Path.Combine(_scratch, "outside.png"), PrototypeImageFixtures.StillPng());
-        new PrototypeAssets(inner).Get("../outside.png").Error.ShouldContain("leaves the document's folder");
-        new PrototypeAssets(inner).Get("a/../../outside.png").Error.ShouldContain("leaves the document's folder");
+        new PrototypeAssets(inner).Get("../outside.png").Error!.ShouldContain("leaves the document's folder");
+        new PrototypeAssets(inner).Get("a/../../outside.png").Error!.ShouldContain("leaves the document's folder");
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public sealed class PrototypeImageTests : IDisposable
         ImagePlacement.Place(ImageFit.Cover, 48, 24, box).ShouldBe(new RectF32(-30, 20, 160, 80));
         ImagePlacement.Place(ImageFit.Stretch, 48, 24, box).ShouldBe(box);
         // A tall picture in a wide box: contain pillarboxes, cover letterboxes off the top and bottom.
-        ImagePlacement.Place(ImageFit.Contain, 10, 20, new RectF32(0, 0, 100, 40)).ShouldBe(new RectF32(30, 0, 20, 40));
+        ImagePlacement.Place(ImageFit.Contain, 10, 20, new RectF32(0, 0, 100, 40)).ShouldBe(new RectF32(40, 0, 20, 40));
         ImagePlacement.Place(ImageFit.Cover, 10, 20, new RectF32(0, 0, 100, 40)).ShouldBe(new RectF32(0, -80, 100, 200));
         ImagePlacement.Place(ImageFit.Contain, 0, 20, box).Width.ShouldBe(0f);
     }
@@ -359,7 +359,7 @@ public sealed class PrototypeImageTests : IDisposable
         var player = new PrototypePlayer<RgbaImage>(new RgbaImageRenderer(200, 120), doc, PrototypeKit.Theme, FontPath) { Assets = Fixtures };
         var router = new InputRouter(player.Ui, new BackgroundTaskTracker(), () => { }) { Widgets = () => [player] };
         player.Render(new RectF32(0, 0, 200, 120));
-        var region = player.GetRegisteredRegions().Single(r => r.Result is HitResult.ButtonHit { Action: "goto:b" });
+        var region = player.GetRegisteredRegions().Single(r => r.Result is HitResult.ButtonHit { Action: "pic" });
         var x = region.X + region.Width / 2f;
         var y = region.Y + region.Height / 2f;
         router.Handle(new InputEvent.MouseDown(x, y, MouseButton.Left, InputModifier.None, 1));
