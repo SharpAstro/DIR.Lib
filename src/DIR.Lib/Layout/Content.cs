@@ -655,4 +655,10 @@ public enum IconKind
 
     /// <summary>A moon with a star: the night view (#151, pilot's row actions). Kept apart from <see cref="ThemeDark"/>, whose plain crescent says "dark theme", not "night". Embedded SVG outline.</summary>
     Night,
+
+    /// <summary>Something moving: a solid play triangle. Pilot's In play filter (DIR.Lib #299). Embedded SVG outline.</summary>
+    InPlay,
+
+    /// <summary>All of it: a stack of three layers. Pilot's Everything filter (DIR.Lib #299). Embedded SVG outline.</summary>
+    Everything,
 }

@@ -37,7 +37,9 @@ public class IconSetTests
         Layout.IconKind.OpenInWindow, Layout.IconKind.Log, Layout.IconKind.Canvas, Layout.IconKind.Night,
     ];
 
-    private static Layout.IconKind[] AllSvg => [.. SvgKinds, .. DeviceKinds, .. ActionKinds];
+    private static readonly Layout.IconKind[] FilterKinds = [Layout.IconKind.InPlay, Layout.IconKind.Everything];
+
+    private static Layout.IconKind[] AllSvg => [.. SvgKinds, .. DeviceKinds, .. ActionKinds, .. FilterKinds];
 
     private static readonly bool UpdateBaselines = Environment.GetEnvironmentVariable("DIR_LIB_UPDATE_BASELINES") == "1";
     private static readonly string BaselineDir = Path.Combine(AppContext.BaseDirectory, "Baselines");
@@ -153,6 +155,9 @@ public class IconSetTests
 
     [Fact]
     public void BaselineSheetOfTheActionMarksAt12_18And32OnDarkAndLight() => Sheet(ActionKinds, "iconset_actions_sheet.png");
+
+    [Fact]
+    public void BaselineSheetOfTheFilterMarksAt12_18And32OnDarkAndLight() => Sheet(FilterKinds, "iconset_filters_sheet.png");
 
     [Fact]
     public void LookAlikePairsDifferInCoverage()

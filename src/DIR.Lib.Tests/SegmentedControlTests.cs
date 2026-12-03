@@ -506,4 +506,138 @@ public class SegmentedControlTests
             Assert.Fail($"Baseline mismatch for '{name}': max diff={maxDiff}. Actual saved to '{actualPath}'.");
         }
     }
+
+    // ---- cell form (#299) ----
+
+    /// <summary>Modelled on Console.Lib's CellMeasureContext.PixelAuthored: 8x16 cells, padding floors, a border is a cell.</summary>
+    private sealed class CellCtx : IMeasureContext<int>
+    {
+        public Size<int> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length, 1);
+        public int ToSurface(float designUnits) => (int)MathF.Round(designUnits / 8f);
+        public int ToSurfaceX(float designUnits) => (int)MathF.Round(designUnits / 8f);
+        public int ToSurfaceY(float designUnits) => (int)MathF.Round(designUnits / 16f);
+
+        public int MapExtent(in ExtentRequest request)
+        {
+            if (request.Kind == ExtentKind.Padding)
+            {
+                return request.Axis == Axis.Vertical
+                    ? (int)MathF.Floor(request.Value / 16f)
+                    : Math.Min(1, (int)MathF.Floor(request.Value / 8f));
+            }
+
+            if (request.Kind == ExtentKind.Border) return request.Value > 0f ? 1 : 0;
+            return request.Axis == Axis.Horizontal ? ToSurfaceX(request.Value) : ToSurfaceY(request.Value);
+        }
+
+        public bool IsCellGrid => true;
+    }
+
+    private static List<ArrangedNode<int>> ArrangeCells(Node root, int width)
+        => [.. Engine.Arrange(root, new Rect<int>(0, 0, width, 3), new CellCtx())];
+
+    public static IEnumerable<object[]> Overloads()
+    {
+        yield return new object[] { "enabled" };
+        yield return new object[] { "locked" };
+        yield return new object[] { "display" };
+    }
+
+    private static Node BuildFor(string kind) => kind switch
+    {
+        "locked" => Builder.Segmented<Mode>(Options(), Mode.Single, _ => { }, Dark, new ListCursor(), "mode", "Not now"),
+        "display" => Build(Dark, Mode.Single, null),
+        _ => Build(Dark, Mode.Single, _ => { }),
+    };
+
+    private static int WordCount(List<ArrangedNode<int>> a) => a.Count(n => n.Node is Node.Leaf { Content: Content.Text });
+
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void Every_overload_carries_a_cell_form_wide_and_narrow(string kind)
+    {
+        var tree = BuildFor(kind);
+        tree.CellForm.ShouldNotBeNull();
+        tree.CellForm!.NarrowForm.ShouldNotBeNull();
+    }
+
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void On_cells_the_segments_are_one_row_with_no_container_fill_and_words_inside_their_segments(string kind)
+    {
+        var tree = BuildFor(kind);
+        var form = tree.CellForm!;
+        form.Background.ShouldBeNull();
+        form.BorderStyle.ShouldBeNull();
+        form.CornerRadius.ShouldBe(0f);
+
+        var a = ArrangeCells(tree, 80);
+        var texts = a.Where(n => n.Node is Node.Leaf { Content: Content.Text }).ToList();
+        texts.Count.ShouldBe(4);
+        var segs = a.Where(n => n.Node.Background is not null).ToList();
+        segs.Count.ShouldBe(4);
+        foreach (var seg in segs) seg.Bounds.Height.ShouldBe(1);
+        for (var i = 0; i < 4; i++)
+        {
+            var t = texts[i];
+            var s = segs[i];
+            (t.Bounds.X >= s.Bounds.X && t.Bounds.X + t.Bounds.Width <= s.Bounds.X + s.Bounds.Width
+                && t.Bounds.Y >= s.Bounds.Y && t.Bounds.Y + t.Bounds.Height <= s.Bounds.Y + s.Bounds.Height).ShouldBeTrue($"word {i} inside segment {i}");
+        }
+    }
+
+    [Theory]
+    [InlineData("enabled")]
+    [InlineData("locked")]
+    public void On_cells_each_segment_registers_its_own_distinct_non_empty_hit_rect(string kind)
+    {
+        var hits = ArrangeCells(BuildFor(kind), 80).Where(n => n.Node.Hit is HitResult.ListItemHit).ToList();
+        hits.Count.ShouldBe(4);
+        foreach (var h in hits) (h.Bounds.Width > 0 && h.Bounds.Height > 0).ShouldBeTrue();
+        hits.Select(h => h.Bounds.X).Distinct().Count().ShouldBe(4);
+        for (var i = 1; i < hits.Count; i++) hits[i].Bounds.X.ShouldBeGreaterThanOrEqualTo(hits[i - 1].Bounds.X + hits[i - 1].Bounds.Width);
+    }
+
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void On_cells_the_words_drop_together_when_there_is_too_little_room(string kind)
+    {
+        var tree = BuildFor(kind);
+        var full = Engine.Measure(tree, new Size<int>(1000, 3), new CellCtx()).Width;
+        WordCount(ArrangeCells(tree, full)).ShouldBe(4);
+        var tight = ArrangeCells(tree, full - 1);
+        WordCount(tight).ShouldBe(0);
+        tight.Count(n => n.Node is Node.Leaf { Content: Content.Icon }).ShouldBe(4);
+    }
+
+    private static Node After() => new Node.Leaf(new Content.Text("after"));
+
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void On_cells_inside_an_HStack_the_control_is_one_row_and_measure_matches_arrange(string kind)
+    {
+        var tree = BuildFor(kind);
+        var row = Builder.HStack(tree, After());
+        var measured = Engine.Measure(row, new Size<int>(80, 5), new CellCtx());
+        measured.Height.ShouldBe(1);
+        var a = ArrangeCells(row, 80);
+        var control = a.First(n => n.Node.IsArrangedFormOf(tree)).Bounds;
+        control.Height.ShouldBe(1);
+        control.Width.ShouldBe(Engine.Measure(tree, new Size<int>(80, 5), new CellCtx()).Width);
+        a.First(n => n.Node is Node.Leaf { Content: Content.Text { Value: "after" } }).Bounds.X.ShouldBe(control.Width);
+    }
+
+    [Theory]
+    [MemberData(nameof(Overloads))]
+    public void On_cells_inside_a_VStack_the_next_sibling_sits_at_row_one_and_measure_matches_arrange(string kind)
+    {
+        var tree = BuildFor(kind);
+        var col = Builder.VStack(tree, After());
+        Engine.Measure(col, new Size<int>(80, 6), new CellCtx()).Height.ShouldBe(2);
+        var a = ArrangeCells(col, 80);
+        a.First(n => n.Node.IsArrangedFormOf(tree)).Bounds.Height.ShouldBe(1);
+        var after = a.First(n => n.Node is Node.Leaf { Content: Content.Text { Value: "after" } });
+        after.Bounds.Y.ShouldBe(1);
+        (after.Bounds.Y + after.Bounds.Height).ShouldBe(2);
+    }
 }

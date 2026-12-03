@@ -49,6 +49,11 @@ internal static class MeasurePurity
             return false;
         }
 
+        if (node.CellForm is { } cellForm && !IsPure(cellForm))
+        {
+            return false;
+        }
+
         switch (node)
         {
             case Node.Leaf { Content: Content.TextEditor or Content.TextInput }:
