@@ -71,6 +71,12 @@ public static partial class Prototype
     /// <summary>As the sized overload, drawing with <paramref name="faces"/> (body, bold, mono), so a bold run and a mono run are drawn in their own faces.</summary>
     public static ImmutableArray<PrototypeFinding> Check(PrototypeDocument document,
         IEnumerable<(uint Width, uint Height)> sizes, PrototypeFaces faces, UiTheme? theme = null, WireframeOptions? options = null)
+        => Check(document, sizes, faces, theme, options, assets: null);
+
+    /// <summary>As the faces overload, with the <c>image</c> nodes reading their pictures from <paramref name="assets"/> (null draws placeholders).</summary>
+    public static ImmutableArray<PrototypeFinding> Check(PrototypeDocument document,
+        IEnumerable<(uint Width, uint Height)> sizes, PrototypeFaces faces, UiTheme? theme, WireframeOptions? options,
+        PrototypeAssets? assets)
     {
         var result = ImmutableArray.CreateBuilder<PrototypeFinding>();
         foreach (var (w, h) in sizes)
@@ -80,7 +86,7 @@ public static partial class Prototype
                 foreach (var (label, name, value) in Variants(screen))
                 {
                     var renderer = new WireframeRenderer(w, h);
-                    var player = new PrototypePlayer<RgbaImage>(renderer, document, theme ?? DefaultTheme, faces);
+                    var player = new PrototypePlayer<RgbaImage>(renderer, document, theme ?? DefaultTheme, faces) { Assets = assets };
                     player.Goto(screen.Id);
                     if (name is not null) player.State.Set(name, value);
                     renderer.Begin();
@@ -107,6 +113,11 @@ public static partial class Prototype
     /// <summary>As the target overload, drawing with <paramref name="faces"/>.</summary>
     public static ImmutableArray<PrototypeFinding> Check(PrototypeDocument document, PrototypeFaces faces,
         UiTheme? theme = null, WireframeOptions? options = null)
+        => Check(document, faces, theme, options, assets: null);
+
+    /// <summary>As the target faces overload, with the <c>image</c> nodes reading their pictures from <paramref name="assets"/> (null draws placeholders).</summary>
+    public static ImmutableArray<PrototypeFinding> Check(PrototypeDocument document, PrototypeFaces faces,
+        UiTheme? theme, WireframeOptions? options, PrototypeAssets? assets)
     {
         var result = ImmutableArray.CreateBuilder<PrototypeFinding>();
         foreach (var target in document.Targets)
@@ -127,6 +138,7 @@ public static partial class Prototype
                     var player = new PrototypePlayer<RgbaImage>(renderer, document, theme ?? DefaultTheme, faces)
                     {
                         Target = target,
+                        Assets = assets,
                     };
                     player.Goto(screen.Id);
                     if (name is not null) player.State.Set(name, value);
@@ -153,6 +165,14 @@ public static partial class Prototype
     /// <summary>As the target overload, drawing with <paramref name="faces"/>.</summary>
     public static ImmutableArray<(string Target, string Screen, RgbaImage Image)> Render(PrototypeDocument document,
         PrototypeFaces faces, UiTheme? theme = null)
+        => Render(document, faces, theme, assets: null);
+
+    /// <summary>
+    /// As the target faces overload, with the <c>image</c> nodes reading their pictures from <paramref name="assets"/>
+    /// (null draws placeholders). An animated PNG draws its first frame, so a render is deterministic.
+    /// </summary>
+    public static ImmutableArray<(string Target, string Screen, RgbaImage Image)> Render(PrototypeDocument document,
+        PrototypeFaces faces, UiTheme? theme, PrototypeAssets? assets)
     {
         var images = ImmutableArray.CreateBuilder<(string, string, RgbaImage)>();
         foreach (var target in document.Targets)
@@ -167,6 +187,7 @@ public static partial class Prototype
                 var player = new PrototypePlayer<RgbaImage>(renderer, document, theme ?? DefaultTheme, faces)
                 {
                     Target = target,
+                    Assets = assets,
                 };
                 player.Goto(screen.Id);
                 player.Render(new RectF32(0, 0, w, h));
@@ -174,6 +195,31 @@ public static partial class Prototype
             }
         }
         return images.ToImmutable();
+    }
+
+    /// <summary>
+    /// Every <c>image</c> node whose picture cannot be had, as a problem at the node's <c>source</c> JSON path: a source
+    /// that is missing, is a folder, leaves the folder, cannot be decoded, is over 2 MB or is over 2048 px on a side, each
+    /// with its own message. With no <paramref name="assets"/> (the host gave no folder) every image node is a problem
+    /// saying so, not a crash. Empty when every picture loads. The same file named twice is read once.
+    /// </summary>
+    public static ImmutableArray<PrototypeProblem> CheckImages(PrototypeDocument document, PrototypeAssets? assets)
+    {
+        var problems = ImmutableArray.CreateBuilder<PrototypeProblem>();
+        void Walk(PrototypeNode n)
+        {
+            if (n.Kind == "image" && n.Properties.TryGetValue("source", out var source))
+            {
+                var path = n.Path + ".source";
+                if (assets is null)
+                    problems.Add(new PrototypeProblem { Path = path, Message = "no folder was given, so the image cannot be read: pass the document's folder" });
+                else if (assets.Get(source.Text).Error is { } error)
+                    problems.Add(new PrototypeProblem { Path = path, Message = error });
+            }
+            foreach (var c in n.Children) Walk(c);
+        }
+        foreach (var screen in document.Screens) Walk(screen.Root);
+        return problems.ToImmutable();
     }
 
     private static (uint Width, uint Height) SurfaceOf(PrototypeTarget t)
@@ -192,13 +238,21 @@ public static partial class Prototype
     /// <summary>As the sized overload, drawing with <paramref name="faces"/>.</summary>
     public static ImmutableArray<(string Screen, RgbaImage Image)> Render(PrototypeDocument document,
         (uint Width, uint Height) size, PrototypeFaces faces, UiTheme? theme = null)
+        => Render(document, size, faces, theme, assets: null);
+
+    /// <summary>
+    /// As the sized faces overload, with the <c>image</c> nodes reading their pictures from <paramref name="assets"/>
+    /// (null draws placeholders). An animated PNG draws its first frame, so a render is deterministic.
+    /// </summary>
+    public static ImmutableArray<(string Screen, RgbaImage Image)> Render(PrototypeDocument document,
+        (uint Width, uint Height) size, PrototypeFaces faces, UiTheme? theme, PrototypeAssets? assets)
     {
         var images = ImmutableArray.CreateBuilder<(string, RgbaImage)>();
         foreach (var screen in document.Screens)
         {
             var renderer = new RgbaImageRenderer(size.Width, size.Height);
             renderer.Surface.Clear(new RGBAColor32(0, 0, 0, 255));
-            var player = new PrototypePlayer<RgbaImage>(renderer, document, theme ?? DefaultTheme, faces);
+            var player = new PrototypePlayer<RgbaImage>(renderer, document, theme ?? DefaultTheme, faces) { Assets = assets };
             player.Goto(screen.Id);
             player.Render(new RectF32(0, 0, size.Width, size.Height));
             images.Add((screen.Id, renderer.Surface));

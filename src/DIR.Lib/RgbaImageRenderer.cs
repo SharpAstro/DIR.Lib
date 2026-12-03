@@ -127,6 +127,38 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
 
     protected override void ClearClip() => Surface.ResetClip();
 
+    /// <summary>
+    /// Draws <paramref name="image"/> stretched (nearest sample) over <paramref name="dest"/>, alpha-blended and
+    /// clipped. Through <see cref="RgbaImage.BlendPixelAt"/>, so the clip and a content transform both apply.
+    /// </summary>
+    public override void DrawImage(RgbaImage image, in RectInt dest)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var x0 = dest.UpperLeft.X;
+        var y0 = dest.UpperLeft.Y;
+        var dw = dest.LowerRight.X - x0;
+        var dh = dest.LowerRight.Y - y0;
+        if (dw <= 0 || dh <= 0 || image.Width <= 0 || image.Height <= 0) return;
+        var (cx0, cy0, cx1, cy1) = Surface.ClipBounds;
+        var mapped = Surface.IsContentMapped;
+        var src = image.Pixels;
+        for (var y = 0; y < dh; y++)
+        {
+            var dy = y0 + y;
+            if (!mapped && (dy < cy0 || dy >= cy1)) continue;
+            var sy = (int)((long)y * image.Height / dh);
+            for (var x = 0; x < dw; x++)
+            {
+                var dx = x0 + x;
+                if (!mapped && (dx < cx0 || dx >= cx1)) continue;
+                var i = (sy * image.Width + (int)((long)x * image.Width / dw)) * 4;
+                var a = src[i + 3];
+                if (a == 0) continue;
+                Surface.BlendPixelAt(dx, dy, new RGBAColor32(src[i], src[i + 1], src[i + 2], a));
+            }
+        }
+    }
+
     public override void FillRectangle(in RectInt rect, RGBAColor32 fillColor)
         => Surface.FillRect(rect.UpperLeft.X, rect.UpperLeft.Y, rect.LowerRight.X, rect.LowerRight.Y, fillColor);
 

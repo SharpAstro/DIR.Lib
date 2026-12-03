@@ -131,6 +131,9 @@ namespace DIR.Lib
 
             /// <summary>A multi-line editor: a field's paint plus its scroll. Last, so no existing value moves.</summary>
             TextEditor,
+
+            /// <summary>A picture: its fit and its source's identity. Last, so no existing value moves.</summary>
+            Image,
         }
 
         /// <summary>Whether a pointer is inside an arranged rect: top and left inclusive, bottom and
@@ -204,6 +207,11 @@ namespace DIR.Lib
 
                 Layout.Content.Box b => new PaintSignature(bounds, background, cornerRadius,
                     ContentShape.Box, null, null, b.Width, b.Color, (int)b.Height, 0, 0),
+
+                // The source is a reference, compared by identity through its hash code: a new source is a new picture.
+                Layout.Content.Image im => new PaintSignature(bounds, background, cornerRadius,
+                    ContentShape.Image, null, null, (int)im.Fit, default,
+                    System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(im.Source), 0, 0),
 
                 Layout.Content.Icon i => new PaintSignature(bounds, background, cornerRadius,
                     ContentShape.Icon, null, null, i.Size, i.Color, (int)i.Kind, 0, 0),

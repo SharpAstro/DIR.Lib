@@ -49,6 +49,16 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
         _screen = Find(document.Entry) ?? document.Screens[0];
     }
 
+    /// <summary>
+    /// The folder the <c>image</c> nodes read their pictures from (<see cref="PrototypeAssets"/>); null draws every
+    /// image as a placeholder. Set it before the first <see cref="Render"/>: the pictures it reads are kept by path.
+    /// </summary>
+    public PrototypeAssets? Assets
+    {
+        get => _builder.Assets;
+        set => _builder.Assets = value;
+    }
+
     /// <summary>The faces the prototype draws with.</summary>
     public PrototypeFaces Faces { get; }
 

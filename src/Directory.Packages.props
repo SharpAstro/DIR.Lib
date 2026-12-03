@@ -45,6 +45,9 @@
          a consumer pinning the codecs at 3.41 does not resolve Svg and Vector a minor apart. 3.42 likewise:
          the Codecs release that adds JpegDecoder.DecodeGrayTo; Svg did not change. -->
     <PackageVersion Include="SharpAstro.Svg" Version="3.42.*" />
+    <!-- The PNG and animated PNG decoder behind a prototype's image element. Declared directly because
+         SharpAstro.Fonts 2.0 only floors it at 3.23, which has no PngReader.EnumerateFrames. Moves with Svg. -->
+    <PackageVersion Include="SharpAstro.Png" Version="3.42.*" />
     <!-- The pure-managed shaping engine, consumed by the DIR.Lib.Shaping satellite (the
          ITextShaper adapter). Same Fonts.Lib CI cadence as SharpAstro.Fonts — one
          -p:Version covers the whole repo, so the two always ship the same number. -->

@@ -192,6 +192,7 @@ public sealed class PrototypeTreeBuilder
                 Enum.TryParse<IconKind>(Str(p, "icon", ""), out var kind);
                 return B.Icon(kind, p.TryGetValue("iconSize", out var sz) ? (float)sz.Number : null, Col(p, "color") ?? Palette.BodyText);
             }
+            case "image": return BuildImage(n);
             case "box":
                 return B.Box(FixedOf(p, "width"), FixedOf(p, "height"), Col(p, "color"));
             case "fill": return B.Fill(Num(p, "minWidth", 0f), Num(p, "minHeight", 0f), Str(p, "key", null!));
@@ -209,6 +210,41 @@ public sealed class PrototypeTreeBuilder
                     Num(p, "fontSize", 14f), Palette.BodyText).WStar().H(Sizing.Fixed(Math.Max(1f, _theme.Metrics.ItemHeight * 0.6f)));
             default: return B.Spacer();
         }
+    }
+
+    /// <summary>
+    /// The folder <c>image</c> sources are read from, and the pictures read from it. Null: no node can read a file,
+    /// so every image draws as the placeholder (and <see cref="Prototype.CheckImages"/> says so). A
+    /// <see cref="PrototypePlayer{TSurface}"/> forwards its own.
+    /// </summary>
+    public PrototypeAssets? Assets { get; set; }
+
+    /// <summary>The side of the placeholder drawn for a picture that could not be had, in design units, when the node gives no size.</summary>
+    public const float PlaceholderSize = 48f;
+
+    // An image: the picture drawn by fit, sized by the node's width and height. One of them alone follows the picture's
+    // aspect ratio, neither takes the picture's own size (ApplyCommon then applies whatever the node did give). A picture
+    // that failed, or no folder, is a neutral box in palette colours, never a throw.
+    private Node BuildImage(PrototypeNode n)
+    {
+        var p = n.Properties;
+        var picture = Assets?.Get(Str(p, "source", ""));
+        if (picture?.Picture is not { } source)
+        {
+            var w = FixedOf(p, "width");
+            var h = FixedOf(p, "height");
+            return B.Box(w > 0f ? w : PlaceholderSize, h > 0f ? h : PlaceholderSize, Palette.HeaderBg)
+                .Border(Palette.Separator, _theme.Metrics.ControlEdgeWidth, 0f);
+        }
+        var fit = Str(p, "fit", "contain") switch { "cover" => ImageFit.Cover, "stretch" => ImageFit.Stretch, _ => ImageFit.Contain };
+        var node = new Node.Leaf(new Content.Image(source, fit));
+        var fw = p.TryGetValue("width", out var wv) && wv.Kind == PrototypeValueKind.Number ? (float?)wv.Number : null;
+        var fh = p.TryGetValue("height", out var hv) && hv.Kind == PrototypeValueKind.Number ? (float?)hv.Number : null;
+        var ratio = source.Height / source.Width;
+        if (fw is null && fh is null) return node.W(Sizing.Fixed(source.Width)).H(Sizing.Fixed(source.Height));
+        if (fw is { } onlyW && fh is null) return node.H(Sizing.Fixed(onlyW * ratio));
+        if (fh is { } onlyH && fw is null) return node.W(Sizing.Fixed(onlyH / ratio));
+        return node;
     }
 
     private Node BuildText(PrototypeNode n)

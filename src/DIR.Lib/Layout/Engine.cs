@@ -1734,6 +1734,7 @@ public static class Engine
             // an icon has no glyph metrics to ask about, and on a cell surface a per-axis conversion is what
             // turns one design square into the cell it actually occupies.
             Content.Icon icon => new Size<T>(ctx.ToSurfaceX(icon.Size), ctx.ToSurfaceY(icon.Size)),
+            Content.Image image => new Size<T>(ctx.ToSurfaceX(image.Source.Width), ctx.ToSurfaceY(image.Source.Height)),
             Content.TextInput field => MeasureTextInput(field, ctx),
             // Zero-width intrinsic: a slider has no content to size itself from, unlike Box/Icon, which is
             // exactly why Builder.Slider sets Star width rather than leaving the node-level Auto default.
