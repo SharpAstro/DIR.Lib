@@ -1,0 +1,77 @@
+{
+  "width": 360,
+  "height": 320,
+  "entry": "main",
+  "screens": [
+    {
+      "id": "main",
+      "title": "Leaves",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "vstack",
+            "gap": 8,
+            "padding": 12,
+            "width": "star",
+            "children": [
+              {
+                "kind": "hstack",
+                "gap": 8,
+                "align": "center",
+                "children": [
+                  { "kind": "icon", "icon": "Pin", "iconSize": 20, "color": "Accent" },
+                  { "kind": "text", "text": "Pinned", "tooltip": "Pinned to the top" },
+                  { "kind": "spacer", "width": "star:1" },
+                  { "kind": "box", "color": "Accent", "width": 24, "height": 24, "borderRadius": 4 },
+                  { "kind": "button", "text": "More", "style": "link", "action": "goto:other" }
+                ]
+              },
+              { "kind": "fill", "minWidth": 200, "minHeight": 60, "width": "star" },
+              { "kind": "markdown", "source": "**Bold** and a *list*" },
+              {
+                "kind": "hstack",
+                "gap": 8,
+                "children": [
+                  { "kind": "button", "text": "Toggle", "action": "toggle:flag", "tooltip": "Flip the flag" },
+                  { "kind": "button", "text": "Edit", "action": "set:mode=edit" },
+                  { "kind": "button", "text": "Save", "id": "save", "action": "call:saved" }
+                ]
+              },
+              { "kind": "text", "text": "Compact layout", "when": "target=compact" },
+              { "kind": "text", "text": "Regular layout", "when": "target=regular" },
+              {
+                "kind": "vstack",
+                "selectedWhen": "target=compact",
+                "action": "call:pick",
+                "doubleAction": "call:open",
+                "children": [ { "kind": "text", "text": "A row" } ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "other",
+      "title": "Other",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "hstack",
+            "gap": 8,
+            "align": "center",
+            "padding": 12,
+            "children": [
+              { "kind": "icon", "icon": "CaretLeft" },
+              { "kind": "button", "text": "Back", "style": "link", "action": "goto:main" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

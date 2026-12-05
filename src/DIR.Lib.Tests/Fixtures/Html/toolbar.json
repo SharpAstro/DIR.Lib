@@ -26,7 +26,7 @@
               { "kind": "text", "text": "Tools", "color": "Accent", "weight": "bold" },
               { "kind": "button", "text": "Open", "background": "PanelBg", "hoverBackground": "Selection" },
               { "kind": "button", "text": "Save", "background": "PanelBg", "hoverBackground": "Selection" },
-              { "kind": "vstack", "width": "star:1" },
+              { "kind": "spacer", "width": "star:1" },
               { "kind": "button", "text": "Help", "background": "PanelBg", "hoverBackground": "Selection" }
             ]
           }
