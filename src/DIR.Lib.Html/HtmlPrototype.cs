@@ -1968,6 +1968,12 @@ namespace DIR.Lib.Html
                     }
                 }
 
+                if (tr.Style.TryGetValue("width", out var uw) && !uw.Inherited && uw.Universal)
+                {
+                    // CSS ignores a row's width, so a reset's width lands nowhere: drop it rather than emit it on the tableRow.
+                    tr.Style.Remove("width");
+                }
+
                 var rn = new TNode("tableRow", tr.Pos);
                 var cells = 0;
                 var reported = false;
@@ -2032,7 +2038,12 @@ namespace DIR.Lib.Html
                 var sized = false;
                 foreach (var name in new[] { "width", "height" })
                 {
-                    if (td.Style.TryGetValue(name, out var sv) && !sv.Inherited && !sv.Universal)
+                    if (td.Style.TryGetValue(name, out var sv) && !sv.Inherited && sv.Universal)
+                    {
+                        // A reset's size means nothing to a cell (it is as wide as its column): drop it so it lands nowhere.
+                        td.Style.Remove(name);
+                    }
+                    else if (td.Style.TryGetValue(name, out sv) && !sv.Inherited)
                     {
                         sized = true;
                         Problem(sv.Pos, name, name == "width"

@@ -204,7 +204,9 @@ sized by the same columns.
   it declares, except that the text properties (`color`, `font-*`, `text-align`) a `tbody` declares pass to its cells as
   CSS inherits them. The header row's colours, font and padding are the theme's. A rule whose selector is `*` alone (a
   reset such as `* { padding: 0 }`) is not reported on them, nor on a `th`, nor are its layout names, a cell's width and
-  height, or its `:hover` declarations, and `box-sizing` never is; a rule that names the element, a class, an id, scopes
+  height, a body `tr`'s width, or its `:hover` declarations, and `box-sizing` never is. A universal width or height on a
+  `td` and a universal width on a body `tr` are dropped, not emitted (a universal height on a `tr`, and any size on the
+  table itself, stay); a rule that names the element, a class, an id, scopes
   the `*` (`.x *`) or sets the style attribute still is.
 - A table, a row group and a row lay out their own children, so `display`, the flex properties and `grid-template-columns`
   on them are problems, and so are `width` and `padding` on a `tr` (CSS ignores both). A `height` on a `tr` is that row's
