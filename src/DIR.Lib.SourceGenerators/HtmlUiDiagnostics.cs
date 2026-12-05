@@ -28,7 +28,7 @@ internal static class HtmlUiDiagnostics
 
     /// <summary>Two HTML files that would be generated under one hint name.</summary>
     public static readonly DiagnosticDescriptor DuplicateHintName = Error(
-        "DIRHTML005", "Two HTML files generate one source file name", "{0}");
+        "DIRHTML005", "Two HTML files generate one type", "{0}");
 
     /// <summary>Every descriptor, in id order.</summary>
     public static readonly DiagnosticDescriptor[] All =

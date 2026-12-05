@@ -140,7 +140,7 @@ emits no source:
 | `DIRHTML002` | Two names generate one member, including the fixed members and the class itself. |
 | `DIRHTML003` | A name is bound as both a checkbox and a text input. |
 | `DIRHTML004` | A file name, `Namespace` or `ClassName` metadata, or an id is no C# identifier once turned into a member name. |
-| `DIRHTML005` | Two HTML files would generate one source file name. |
+| `DIRHTML005` | Two HTML files would generate one type (the same namespace and class name). Files of one name in different folders do not clash when `Namespace` or `ClassName` metadata gives them different types. |
 
 ## Where it differs from a browser
 
