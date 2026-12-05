@@ -2220,7 +2220,8 @@ namespace DIR.Lib.Html
                     }
                 }
 
-                var borderBox = false;
+                // A browser's own stylesheet makes form controls border-box, so a set width on one is its drawn width.
+                var borderBox = el.Name == "button" || el.Name == "select" || el.Name == "progress" || el.Name == "input" || el.Name == "textarea";
                 if (s.TryGetValue("box-sizing", out var bsz))
                 {
                     var bszv = bsz.Text.Trim().ToLowerInvariant();
@@ -2228,7 +2229,11 @@ namespace DIR.Lib.Html
                     {
                         borderBox = true;
                     }
-                    else if (bszv != "content-box")
+                    else if (bszv == "content-box")
+                    {
+                        borderBox = false;
+                    }
+                    else
                     {
                         Problem(bsz.ValuePos, "box-sizing", "box-sizing '" + bsz.Text.Trim() + "' is not content-box or border-box");
                     }

@@ -1164,10 +1164,27 @@ public sealed class HtmlTranslatorTests
         var html = "<html><head><style>* { box-sizing: border-box; }</style></head><body style=\"width:360px;height:640px\">"
             + "<section data-screen=\"a\" id=\"a\"><div data-dock><div data-side=\"left\" style=\"width:90px\"><p>l</p></div><div>"
             + "<select name=\"s\"><option>one</option><option>two</option></select>"
+            + "<button>b</button><a href=\"#\">l</a><i>i</i><input type=\"text\"><input type=\"range\"><input type=\"checkbox\"><progress value=\"1\" max=\"2\"></progress>"
             + "<label for=\"s\">pick</label><img src=\"x.png\" width=\"10\" height=\"10\"><canvas width=\"10\" height=\"10\"></canvas>"
             + "</div></div></section></body></html>";
         var t = HtmlPrototype.Translate(html);
 
         t.Problems.Where(p => p.Subject == "box-sizing").ShouldBeEmpty(string.Join("; ", t.Problems));
+    }
+
+    private static JsonElement Control(string element)
+        => Child(Root(Translate(Body + element + "</body>")), 0);
+
+    [Fact]
+    public void FormControls_AreBorderBox_AsBrowsersDrawThem()
+    {
+        Control("<button style=\"width:100px;padding:4px 8px\">go</button>").GetProperty("width").GetDouble().ShouldBe(100);
+        Control("<input type=\"text\" style=\"width:200px;border:1px solid #888888\">").GetProperty("width").GetDouble().ShouldBe(200);
+    }
+
+    [Fact]
+    public void FormControls_ExplicitContentBoxStillFolds()
+    {
+        Control("<button style=\"width:100px;padding:4px 8px;box-sizing:content-box\">go</button>").GetProperty("width").GetDouble().ShouldBe(116);
     }
 }
