@@ -180,8 +180,7 @@
           Pack="true"
           PackagePath="analyzers\dotnet\cs"
           Visible="false" />
-    <None Include="..\DIR.Lib.SourceGeneratorsin\$(Configuration)
-etstandard2.0\DIR.Lib.Html.dll"
+    <None Include="..\DIR.Lib.SourceGenerators\bin\$(Configuration)\netstandard2.0\DIR.Lib.Html.dll"
           Pack="true"
           PackagePath="analyzers\dotnet\cs"
           Visible="false" />
