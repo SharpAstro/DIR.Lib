@@ -28,7 +28,7 @@ public sealed class HtmlFixtureTests
         Metrics = Prototype.DefaultTheme.Metrics,
     };
 
-    public static TheoryData<string> Fixtures => ["form", "screens", "toolbar", "leaves", "layout"];
+    public static TheoryData<string> Fixtures => ["form", "screens", "toolbar", "leaves", "layout", "controls"];
 
     public static TheoryData<string, string> FixtureAndPalette => new()
     {
@@ -37,6 +37,7 @@ public sealed class HtmlFixtureTests
         { "toolbar", "dark" }, { "toolbar", "light" },
         { "leaves", "dark" }, { "leaves", "light" },
         { "layout", "dark" }, { "layout", "light" },
+        { "controls", "dark" }, { "controls", "light" },
     };
 
     private static string Read(string name) => File.ReadAllText(Path.Combine(FixtureDir, name));

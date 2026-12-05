@@ -18,7 +18,7 @@ internal static class HtmlUiEmitter
             calls.Add(c.Name);
         }
 
-        // One entry per bound name; a name bound as both kinds is an error that never reaches here.
+        // One entry per bound name; a name bound by kinds of different types is an error that never reaches here.
         var binds = new List<HtmlBindName>();
         var seen = new HashSet<string>();
         foreach (var b in t.Binds)
@@ -151,12 +151,15 @@ internal static class HtmlUiEmitter
         foreach (var b in binds)
         {
             var prop = HtmlUiGenerator.Pascal(b.Name);
-            var isFlag = b.Kind == HtmlBindKind.Checkbox;
+            var isFlag = HtmlUiGenerator.IsFlag(b.Kind);
+            var isNumber = b.Kind == HtmlBindKind.Number;
+            var cs = isFlag ? "bool" : isNumber ? "double" : "string";
+            var getter = isFlag ? "GetBool" : isNumber ? "GetNumber" : "Get";
             Line();
-            Line("/// <summary>The " + (isFlag ? "flag" : "text") + " of the " + (isFlag ? "checkbox" : "text input") + " named <c>" + XmlText(b.Name) + "</c>.</summary>");
-            Line("public " + (isFlag ? "bool" : "string") + " " + prop);
+            Line("/// <summary>The " + HtmlUiGenerator.ValueWord(b.Kind) + " of the " + HtmlUiGenerator.ControlWord(b.Kind) + " named <c>" + XmlText(b.Name) + "</c>.</summary>");
+            Line("public " + cs + " " + prop);
             Line("{");
-            Line("    get => State." + (isFlag ? "GetBool" : "Get") + "(" + Literal(b.Name) + ");");
+            Line("    get => State." + getter + "(" + Literal(b.Name) + ");");
             Line("    set => State.Set(" + Literal(b.Name) + ", value);");
             Line("}");
             Line();

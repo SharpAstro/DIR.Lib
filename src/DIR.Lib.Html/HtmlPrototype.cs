@@ -22,9 +22,15 @@ namespace DIR.Lib.Html
         Checkbox,
         /// <summary>A text input: a string.</summary>
         Text,
+        /// <summary>A <c>role="switch"</c> checkbox: a flag.</summary>
+        Switch,
+        /// <summary>A select or a radio group: the chosen option, a string.</summary>
+        Choice,
+        /// <summary>A range input: a number.</summary>
+        Number,
     }
 
-    /// <summary>A state name bound by an input (<c>name</c> attribute), its control kind and where the name is first written for that kind.</summary>
+    /// <summary>A state name bound by a control (<c>name</c> attribute), its control kind and where the name is first written for that kind.</summary>
     public readonly record struct HtmlBindName(string Name, HtmlBindKind Kind, HtmlSourcePosition Position);
 
     /// <summary>The result of <see cref="HtmlPrototype.Translate"/>: the prototype JSON, or the problems that stopped it,
@@ -55,7 +61,7 @@ namespace DIR.Lib.Html
         /// <summary>Each distinct call name, at its first use, in document order.</summary>
         public IReadOnlyList<HtmlCallName> Calls { get; }
 
-        /// <summary>Each state name bound by an input, one entry per name and kind; a name bound by both kinds appears twice.</summary>
+        /// <summary>Each state name bound by a control, one entry per name and kind; a name bound by two kinds appears twice.</summary>
         public IReadOnlyList<HtmlBindName> Binds { get; }
 
         /// <summary>Where the JSON at <paramref name="jsonPath"/> (as the loader reports it, for example
@@ -99,7 +105,7 @@ namespace DIR.Lib.Html
         internal static readonly Dictionary<string, string[]> Elements = new Dictionary<string, string[]>
         {
             ["body"] = new string[0],
-            ["div"] = new string[0],
+            ["div"] = new[] { "role", "data-style" },
             ["section"] = new[] { "data-screen" },
             ["header"] = new string[0],
             ["footer"] = new string[0],
@@ -114,7 +120,10 @@ namespace DIR.Lib.Html
             ["button"] = new[] { "onclick" },
             ["a"] = new[] { "href" },
             ["img"] = new[] { "src", "width", "height", "alt" },
-            ["input"] = new[] { "type", "name", "placeholder" },
+            ["input"] = new[] { "type", "name", "placeholder", "role", "min", "max", "value" },
+            ["select"] = new[] { "name" },
+            ["option"] = new[] { "value" },
+            ["progress"] = new[] { "value", "max" },
             ["canvas"] = new[] { "width", "height" },
             ["i"] = new[] { "data-icon" },
             ["pre"] = new[] { "data-markdown" },
@@ -148,6 +157,12 @@ namespace DIR.Lib.Html
             ["button"] = new[] { "text", "style" },
             ["image"] = new[] { "source" },
             ["checkbox"] = new[] { "label" },
+            ["switch"] = new[] { "label" },
+            ["dropdown"] = new[] { "options", "label" },
+            ["slider"] = new[] { "min", "max", "color" },
+            ["progress"] = new[] { "value", "label", "color", "track" },
+            ["buttonGroup"] = new[] { "options" },
+            ["segmented"] = new[] { "options" },
             ["textInput"] = new[] { "placeholder", "fontSize" },
             ["spacer"] = new string[0],
             ["box"] = new[] { "color" },
@@ -224,7 +239,7 @@ namespace DIR.Lib.Html
             private readonly HtmlDocument _doc;
             private readonly List<HtmlProblem> _problems = new List<HtmlProblem>();
             private readonly HashSet<string> _seen = new HashSet<string>();
-            private readonly Dictionary<string, HtmlElement> _checkboxLabels = new Dictionary<string, HtmlElement>();
+            private readonly Dictionary<string, HtmlElement> _labels = new Dictionary<string, HtmlElement>();
             private readonly HashSet<HtmlElement> _consumed = new HashSet<HtmlElement>();
             private readonly HashSet<HtmlElement> _positionOk = new HashSet<HtmlElement>();
             private HtmlElement? _body;
@@ -247,11 +262,11 @@ namespace DIR.Lib.Html
                 foreach (var label in _doc.Root.Descendants().Where(e => e.Name == "label"))
                 {
                     var target = label.Attr("for")?.Value;
-                    if (target != null && _doc.Root.Descendants().Any(e => e.Name == "input" && e.Id == target && InputType(e) == "checkbox"))
+                    if (target != null && _doc.Root.Descendants().Any(e => e.Id == target && TakesLabel(e)))
                     {
-                        if (!_checkboxLabels.ContainsKey(target))
+                        if (!_labels.ContainsKey(target))
                         {
-                            _checkboxLabels[target] = label;
+                            _labels[target] = label;
                         }
 
                         _consumed.Add(label);
@@ -288,6 +303,12 @@ namespace DIR.Lib.Html
 
                 return new HtmlTranslation(json, _problems, sources, _screenNames, _callNames, _bindNames);
             }
+
+            /// <summary>The controls a <c>label for</c> can name: a checkbox or radio input, a select and a progress. A range
+            /// has no label in the format, so a label pointed at one stays an ordinary text element.</summary>
+            private static bool TakesLabel(HtmlElement e)
+                => e.Name == "select" || e.Name == "progress"
+                    || (e.Name == "input" && (InputType(e) == "checkbox" || InputType(e) == "radio"));
 
             private HtmlElement? FindBody()
             {
@@ -538,7 +559,11 @@ namespace DIR.Lib.Html
                             }
                             else if (p.Name == "bind")
                             {
-                                var kind = n.Kind == "checkbox" ? HtmlBindKind.Checkbox : HtmlBindKind.Text;
+                                var kind = n.Kind == "checkbox" ? HtmlBindKind.Checkbox
+                                    : n.Kind == "switch" ? HtmlBindKind.Switch
+                                    : n.Kind == "slider" ? HtmlBindKind.Number
+                                    : n.Kind == "dropdown" || n.Kind == "buttonGroup" || n.Kind == "segmented" ? HtmlBindKind.Choice
+                                    : HtmlBindKind.Text;
                                 if (bindSeen.Add(kind + "|" + raw))
                                 {
                                     _bindNames.Add(new HtmlBindName(raw, kind, Pos(p.Pos)));
@@ -637,6 +662,10 @@ namespace DIR.Lib.Html
                         return Image(el, parentAxis);
                     case "input":
                         return Input(el, parentAxis);
+                    case "select":
+                        return Select(el, parentAxis);
+                    case "progress":
+                        return Progress(el, parentAxis);
                     case "canvas":
                         return Canvas(el, parentAxis);
                     case "i":
@@ -654,7 +683,14 @@ namespace DIR.Lib.Html
 
             private TNode? Container(HtmlElement el, string? parentAxis, bool screenRoot)
             {
-                CheckAttrs(el, screenRoot && el.Name == "section" ? new[] { "data-screen" } : el.Name == "dialog" ? new[] { "open", "data-dismiss" } : new string[0], screenRoot);
+                var group = IsRadioGroup(el);
+                CheckAttrs(el, screenRoot && el.Name == "section" ? new[] { "data-screen" } : el.Name == "dialog" ? new[] { "open", "data-dismiss" }
+                    : group ? new[] { "role", "data-style" } : new string[0], screenRoot);
+                if (group)
+                {
+                    return RadioGroup(el, parentAxis);
+                }
+
                 var form = FormOf(el);
                 if (form != null)
                 {
@@ -712,6 +748,13 @@ namespace DIR.Lib.Html
                 CheckAttrs(el, el.Name == "label" ? new[] { "for" } : new string[0]);
                 if (el.Name == "label")
                 {
+                    var wrappedRadio = el.Children.OfType<HtmlElement>().FirstOrDefault(c => c.Name == "input" && InputType(c) == "radio");
+                    if (wrappedRadio != null)
+                    {
+                        Problem(wrappedRadio.Pos, "input", RadioOutside);
+                        return null;
+                    }
+
                     var wrapped = el.Children.OfType<HtmlElement>().FirstOrDefault(c => c.Name == "input" && InputType(c) == "checkbox");
                     if (wrapped != null)
                     {
@@ -724,7 +767,7 @@ namespace DIR.Lib.Html
                             }
                             else if (child != wrapped)
                             {
-                                Problem(((HtmlElement)child).Pos, ((HtmlElement)child).Name, "only text and the checkbox may sit in a label around a checkbox");
+                                Problem(((HtmlElement)child).Pos, ((HtmlElement)child).Name, "only text and the control may sit in a label around a checkbox or a switch");
                             }
                         }
 
@@ -985,32 +1028,32 @@ namespace DIR.Lib.Html
                 }
             }
 
+            private const string RadioOutside = "a radio is supported only inside a container with role=\"radiogroup\"";
+
             private TNode? Input(HtmlElement el, string? parentAxis)
             {
                 var type = InputType(el);
                 if (type == "checkbox")
                 {
-                    string? label = null;
-                    var pos = el.Pos;
-                    if (el.Id != null && _checkboxLabels.TryGetValue(el.Id, out var l))
-                    {
-                        var off = l.Children.OfType<HtmlElement>().FirstOrDefault();
-                        if (off != null)
-                        {
-                            Problem(off.Pos, off.Name, "<" + off.Name + "> inside <label> is not supported (inline formatting beyond runs of text)");
-                        }
-
-                        label = Collapse(string.Concat(l.Children.OfType<HtmlText>().Select(t => t.Text)));
-                        pos = FirstTextPos(l);
-                    }
-
+                    var (label, pos) = LabelFor(el);
                     return Checkbox(el, parentAxis, label, pos);
+                }
+
+                if (type == "range")
+                {
+                    return Range(el, parentAxis);
+                }
+
+                if (type == "radio")
+                {
+                    Problem(el.Pos, "input", RadioOutside);
+                    return null;
                 }
 
                 if (type != "text")
                 {
                     var typeAttr = el.Attr("type")!;
-                    Problem(typeAttr.ValuePos, "input", "<input type='" + typeAttr.Value + "'> is not supported, only checkbox and text");
+                    Problem(typeAttr.ValuePos, "input", "<input type='" + typeAttr.Value + "'> is not supported, only checkbox, radio, range and text");
                     return null;
                 }
 
@@ -1032,13 +1075,40 @@ namespace DIR.Lib.Html
                 return tn;
             }
 
+            /// <summary>The text of the <c>label for</c> that names this control's id, and where it starts; null with none.</summary>
+            private (string? label, Loc pos) LabelFor(HtmlElement el)
+            {
+                if (el.Id != null && _labels.TryGetValue(el.Id, out var l))
+                {
+                    var off = l.Children.OfType<HtmlElement>().FirstOrDefault();
+                    if (off != null)
+                    {
+                        Problem(off.Pos, off.Name, "<" + off.Name + "> inside <label> is not supported (inline formatting beyond runs of text)");
+                    }
+
+                    return (Collapse(string.Concat(l.Children.OfType<HtmlText>().Select(t => t.Text))), FirstTextPos(l));
+                }
+
+                return (null, el.Pos);
+            }
+
             private TNode? Checkbox(HtmlElement el, string? parentAxis, string? label, Loc labelPos)
             {
-                CheckAttrs(el, new[] { "type", "name" });
-                var tn = new TNode("checkbox", el.Pos);
+                var role = el.Attr("role");
+                var isSwitch = role != null && role.Value.Trim() == "switch";
+                if (role != null && !isSwitch)
+                {
+                    Problem(role.ValuePos, "role", "role '" + role.Value + "' is not supported on a checkbox, only role=\"switch\"");
+                }
+
+                CheckAttrs(el, new[] { "type", "name", "role" });
+                var tn = new TNode(isSwitch ? "switch" : "checkbox", el.Pos);
                 if (label == null)
                 {
-                    Problem(el.Pos, "input", "a checkbox needs a label: wrap it in a <label>, or point a <label for> at its id");
+                    if (!isSwitch)
+                    {
+                        Problem(el.Pos, "input", "a checkbox needs a label: wrap it in a <label>, or point a <label for> at its id");
+                    }
                 }
                 else
                 {
@@ -1054,6 +1124,402 @@ namespace DIR.Lib.Html
                 Finish(tn, el, parentAxis, false, TextMode.None, true);
                 return tn;
             }
+
+            private TNode? Range(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, new[] { "type", "name", "min", "max" });
+                var tn = new TNode("slider", el.Pos);
+                var name = el.Attr("name");
+                if (name != null)
+                {
+                    Bind(tn, name);
+                }
+
+                var bounds = new double[2];
+                var have = new bool[2];
+                var attrs = new HtmlAttribute?[2];
+                for (var i = 0; i < 2; i++)
+                {
+                    var an = i == 0 ? "min" : "max";
+                    var a = el.Attr(an);
+                    attrs[i] = a;
+                    if (a == null)
+                    {
+                        continue;
+                    }
+
+                    var text = a.Value.Trim();
+                    if (text.Length > 0 && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && !double.IsInfinity(v) && !double.IsNaN(v))
+                    {
+                        bounds[i] = v;
+                        have[i] = true;
+                        tn.Set(an, Num(v), a.Pos);
+                    }
+                    else
+                    {
+                        Problem(a.ValuePos, an, "range " + an + " '" + a.Value + "' is not a number");
+                    }
+                }
+
+                // The format's defaults are min 0 and max 1; an explicit bound must still leave a span to drag over.
+                var lo = have[0] ? bounds[0] : 0d;
+                var hi = have[1] ? bounds[1] : 1d;
+                if ((have[0] || have[1]) && lo >= hi)
+                {
+                    var at = (have[1] ? attrs[1] : attrs[0])!;
+                    Problem(at.ValuePos, at.Name, "range max must be greater than min (min " + Num(lo) + ", max " + Num(hi) + ")");
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.Fill, true);
+                return tn;
+            }
+
+            private TNode? Select(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, new[] { "name" });
+                var tn = new TNode("dropdown", el.Pos);
+                var name = el.Attr("name");
+                if (name != null)
+                {
+                    Bind(tn, name);
+                }
+
+                var options = new List<string>();
+                var first = el.Pos;
+                var other = false;
+                foreach (var child in el.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text) && !other)
+                        {
+                            other = true;
+                            Problem(t.Pos, "text", "text beside the options of a <select> is not supported");
+                        }
+
+                        continue;
+                    }
+
+                    var c = (HtmlElement)child;
+                    other = true;
+                    if (c.Name != "option")
+                    {
+                        Problem(c.Pos, c.Name, "<" + c.Name + "> inside <select> is not supported, only <option>");
+                        continue;
+                    }
+
+                    var selected = c.Attr("selected");
+                    if (selected != null)
+                    {
+                        Problem(selected.Pos, "selected", "an option cannot be selected, the format has no initial value");
+                    }
+
+                    foreach (var a in c.Attributes)
+                    {
+                        if (a.Name != "selected" && a.Name != "value" && a.Name != "id" && a.Name != "class" && a.Name != "style")
+                        {
+                            Problem(a.Pos, a.Name, "attribute '" + a.Name + "' is not supported on <option>");
+                        }
+                    }
+
+                    var text = OptionText(c, "option");
+                    if (text == null)
+                    {
+                        continue;
+                    }
+
+                    var value = c.Attr("value");
+                    if (value != null && value.Value != text)
+                    {
+                        Problem(value.ValuePos, "value", "an option's value '" + value.Value + "' must equal its text '" + text + "', the format has one string for both");
+                    }
+
+                    if (options.Count == 0)
+                    {
+                        first = FirstTextPos(c);
+                    }
+
+                    options.Add(text);
+                }
+
+                if (!other)
+                {
+                    Problem(el.Pos, "select", "a <select> needs at least one <option>");
+                }
+                else if (options.Count > 0)
+                {
+                    tn.Set("options", StrList(options), first);
+                }
+
+                var (label, lpos) = LabelFor(el);
+                if (label != null)
+                {
+                    tn.Set("label", Str(label), lpos);
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.None, true);
+                return tn;
+            }
+
+            /// <summary>The collapsed text of an option; a problem and null when it holds elements or no text.</summary>
+            private string? OptionText(HtmlElement el, string what)
+            {
+                var off = el.Children.OfType<HtmlElement>().FirstOrDefault();
+                if (off != null)
+                {
+                    Problem(off.Pos, off.Name, "<" + off.Name + "> inside <" + el.Name + "> is not supported, it holds the " + what + " text only");
+                    return null;
+                }
+
+                var text = Collapse(string.Concat(el.Children.OfType<HtmlText>().Select(t => t.Text)));
+                if (text.Length == 0)
+                {
+                    Problem(el.Pos, el.Name, "<" + el.Name + "> has no text; its text is the " + what + "'s name");
+                    return null;
+                }
+
+                return text;
+            }
+
+            private TNode? Progress(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, new[] { "value", "max" });
+                var tn = new TNode("progress", el.Pos);
+                NoContent(el);
+                var maxAttr = el.Attr("max");
+                var max = 1d;
+                var maxOk = true;
+                if (maxAttr != null
+                    && (!double.TryParse(maxAttr.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out max) || double.IsInfinity(max) || double.IsNaN(max) || max <= 0))
+                {
+                    Problem(maxAttr.ValuePos, "max", "progress max '" + maxAttr.Value + "' is not a number greater than zero");
+                    maxOk = false;
+                }
+
+                var valueAttr = el.Attr("value");
+                if (valueAttr == null)
+                {
+                    Problem(el.Pos, "progress", "a <progress> needs a value (an indeterminate bar is not supported)");
+                }
+                else if (!double.TryParse(valueAttr.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || double.IsInfinity(value) || double.IsNaN(value))
+                {
+                    Problem(valueAttr.ValuePos, "value", "progress value '" + valueAttr.Value + "' is not a number");
+                }
+                else if (maxOk)
+                {
+                    if (value < 0 || value > max)
+                    {
+                        Problem(valueAttr.ValuePos, "value", "progress value '" + valueAttr.Value + "' is not between 0 and its max " + Num(max));
+                    }
+                    else
+                    {
+                        tn.Set("value", Num(value / max), valueAttr.Pos);
+                    }
+                }
+
+                var (label, lpos) = LabelFor(el);
+                if (label != null)
+                {
+                    tn.Set("label", Str(label), lpos);
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.Fill, true);
+                // A progress has no common background: background and background-color are its track.
+                var bg = tn.Props.FirstOrDefault(p => p.Name == "background");
+                if (bg != null)
+                {
+                    tn.Props.Remove(bg);
+                    tn.Set("track", bg.Raw, bg.Pos);
+                }
+
+                return tn;
+            }
+
+            private static bool IsRadioGroup(HtmlElement el)
+            {
+                var role = el.Attr("role");
+                return role != null && role.Value.Trim() == "radiogroup" && IsContainerName(el.Name) && el.Name != "body" && el.Name != "section";
+            }
+
+            /// <summary>A container with role="radiogroup" holding radio inputs, each labelled: a buttonGroup, or a segmented with data-style="segmented".</summary>
+            private TNode? RadioGroup(HtmlElement el, string? parentAxis)
+            {
+                var style = el.Attr("data-style");
+                var segmented = false;
+                if (style != null)
+                {
+                    if (style.Value.Trim() == "segmented")
+                    {
+                        segmented = true;
+                    }
+                    else
+                    {
+                        Problem(style.ValuePos, "data-style", "data-style '" + style.Value + "' is not segmented, the only other look of a radiogroup");
+                    }
+                }
+
+                var tn = new TNode(segmented ? "segmented" : "buttonGroup", el.Pos);
+                var dockAttr = el.Attr("data-dock");
+                if (dockAttr != null)
+                {
+                    Problem(dockAttr.Pos, "data-dock", "a radiogroup cannot also be a dock");
+                }
+
+                Layout(tn, el, true, special: true);
+                var options = new List<string>();
+                var first = el.Pos;
+                string? bindName = null;
+                var other = false;
+                foreach (var child in el.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text) && !other)
+                        {
+                            other = true;
+                            Problem(t.Pos, "text", "a radiogroup holds only radio inputs and their labels, found text");
+                        }
+
+                        continue;
+                    }
+
+                    var c = (HtmlElement)child;
+                    if (IsFurniture(c.Name))
+                    {
+                        continue;
+                    }
+
+                    other = true;
+                    if (_consumed.Contains(c))
+                    {
+                        continue;
+                    }
+
+                    HtmlElement radio;
+                    string text;
+                    Loc textPos;
+                    if (c.Name == "input" && InputType(c) == "radio")
+                    {
+                        radio = c;
+                        var (l, lpos) = LabelFor(c);
+                        if (l == null)
+                        {
+                            Problem(c.Pos, "input", "a radio needs a label: wrap it in a <label>, or point a <label for> at its id");
+                            CheckRadio(c, null, ref bindName, tn);
+                            continue;
+                        }
+
+                        text = l;
+                        textPos = lpos;
+                    }
+                    else if (c.Name == "label" && c.Children.OfType<HtmlElement>().Any(x => x.Name == "input" && InputType(x) == "radio"))
+                    {
+                        CheckAttrs(c, new string[0]);
+                        var radios = c.Children.OfType<HtmlElement>().Where(x => x.Name == "input" && InputType(x) == "radio").ToList();
+                        radio = radios[0];
+                        if (radios.Count > 1)
+                        {
+                            Problem(radios[1].Pos, "input", "a label wraps one radio");
+                        }
+
+                        var sb = new StringBuilder();
+                        foreach (var lc in c.Children)
+                        {
+                            if (lc is HtmlText lt)
+                            {
+                                sb.Append(lt.Text);
+                            }
+                            else if (!radios.Contains((HtmlElement)lc))
+                            {
+                                Problem(((HtmlElement)lc).Pos, ((HtmlElement)lc).Name, "only text and the radio may sit in a label around a radio");
+                            }
+                        }
+
+                        text = Collapse(sb.ToString());
+                        textPos = FirstTextPos(c);
+                        if (text.Length == 0)
+                        {
+                            Problem(radio.Pos, "input", "a radio needs a label: the label around it holds no text");
+                            CheckRadio(radio, null, ref bindName, tn);
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        Problem(c.Pos, c.Name, "<" + c.Name + "> is not supported in a radiogroup, which holds only radio inputs and their labels");
+                        continue;
+                    }
+
+                    if (CheckRadio(radio, text, ref bindName, tn))
+                    {
+                        if (options.Count == 0)
+                        {
+                            first = textPos;
+                        }
+
+                        options.Add(text);
+                    }
+                }
+
+                if (!other)
+                {
+                    Problem(el.Pos, el.Name, "a radiogroup needs at least one radio input");
+                }
+                else if (options.Count > 0)
+                {
+                    tn.Set("options", StrList(options), first);
+                }
+
+                Finish(tn, el, parentAxis, true, TextMode.None, true);
+                return tn;
+            }
+
+            /// <summary>Checks one radio of a group: its attributes, the shared name, no checked, value equal to its label (null: none to compare).</summary>
+            private bool CheckRadio(HtmlElement radio, string? text, ref string? bindName, TNode group)
+            {
+                var ok = true;
+                foreach (var a in radio.Attributes)
+                {
+                    if (a.Name == "checked")
+                    {
+                        Problem(a.Pos, "checked", "a radio cannot be checked, the format has no initial value");
+                        ok = false;
+                    }
+                    else if (a.Name != "type" && a.Name != "name" && a.Name != "value" && a.Name != "id" && a.Name != "class" && a.Name != "style")
+                    {
+                        Problem(a.Pos, a.Name, "attribute '" + a.Name + "' is not supported on a radio in a group, put it on the radiogroup");
+                        ok = false;
+                    }
+                }
+
+                var name = radio.Attr("name");
+                if (name == null)
+                {
+                    Problem(radio.Pos, "input", "a radio in a group needs the group's name, which is the bind");
+                    ok = false;
+                }
+                else if (bindName == null)
+                {
+                    bindName = name.Value;
+                    Bind(group, name);
+                }
+                else if (name.Value != bindName)
+                {
+                    Problem(name.ValuePos, "name", "name '" + name.Value + "' differs from the group's name '" + bindName + "', a radiogroup binds one name");
+                    ok = false;
+                }
+
+                var value = radio.Attr("value");
+                if (text != null && value != null && value.Value != text)
+                {
+                    Problem(value.ValuePos, "value", "a radio's value '" + value.Value + "' must equal its label '" + text + "', the format has one string for both");
+                    ok = false;
+                }
+
+                return ok && text != null;
+            }
+
+            private static string StrList(List<string> items) => "[" + string.Join(",", items.Select(Str)) + "]";
 
             private void Bind(TNode tn, HtmlAttribute name)
             {
@@ -1085,7 +1551,7 @@ namespace DIR.Lib.Html
 
             // ---------- the shared parts of a node ----------
 
-            private enum TextMode { Emit, Inherit, Themed, None, Input, Icon }
+            private enum TextMode { Emit, Inherit, Themed, None, Input, Icon, Fill }
 
             private void SetText(TNode tn, HtmlElement el)
             {
@@ -1137,7 +1603,7 @@ namespace DIR.Lib.Html
                     {
                         if (special)
                         {
-                            Problem(d.ValuePos, "display", "display:" + v + " is not supported on a dock, overlay or modal, which lay out their children themselves");
+                            Problem(d.ValuePos, "display", "display:" + v + " is not supported on a dock, overlay, modal or radiogroup, which lay out their children themselves");
                         }
                         else if (!container)
                         {
@@ -1981,6 +2447,27 @@ namespace DIR.Lib.Html
                 {
                     if (!el.Style.TryGetValue(name, out var sv))
                     {
+                        continue;
+                    }
+
+                    if (mode == TextMode.Fill)
+                    {
+                        // A slider or progress takes color as its fill; the font properties mean nothing to it.
+                        if (!sv.Inherited)
+                        {
+                            if (name == "color")
+                            {
+                                if (Col(sv, out var fc))
+                                {
+                                    tn.Set("color", Str(fc), sv.Pos);
+                                }
+                            }
+                            else
+                            {
+                                Problem(sv.Pos, name, "property '" + name + "' has no effect on <" + el.Name + ">");
+                            }
+                        }
+
                         continue;
                     }
 

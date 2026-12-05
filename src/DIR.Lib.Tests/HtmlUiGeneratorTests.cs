@@ -43,6 +43,30 @@ public interface IHtmlProbe
     string UserName { get; set; }
 }
 
+/// <summary>The harness of the control binds (#374): a select, a range, a radio group and a switch as typed properties.</summary>
+public interface IControlsProbe
+{
+    PrototypeState State { get; }
+
+    PrototypePlayer<RgbaImage> Play(Renderer<RgbaImage> renderer, UiTheme theme);
+
+    string Flavor { get; set; }
+
+    double Level { get; set; }
+
+    string Size { get; set; }
+
+    bool Airplane { get; set; }
+
+    int FlavorChanges { get; }
+
+    int LevelChanges { get; }
+
+    int SizeChanges { get; }
+
+    int AirplaneChanges { get; }
+}
+
 /// <summary>
 /// The #370 source generator, driven with <see cref="CSharpGeneratorDriver"/> over fixture HTML: the generated class
 /// compiles against DIR.Lib, a press routed through <see cref="InputRouter"/> reaches its events and properties,
@@ -227,9 +251,13 @@ public sealed class HtmlUiGeneratorTests
     {
         private readonly RectF32 _bounds = new(0, 0, 360, 260);
 
-        public Rig(IHtmlProbe probe)
+        public Rig(IHtmlProbe probe) : this(probe.Play(new DeclarationStubRenderer(360, 260), PrototypeKit.Theme))
         {
-            Player = probe.Play(new DeclarationStubRenderer(360, 260), PrototypeKit.Theme);
+        }
+
+        public Rig(PrototypePlayer<RgbaImage> player)
+        {
+            Player = player;
             Router = new InputRouter(Player.Ui, new BackgroundTaskTracker(), () => { }) { Widgets = () => [Player] };
             Paint();
         }
@@ -437,6 +465,7 @@ public sealed class HtmlUiGeneratorTests
     [InlineData("leaves.html")]
     [InlineData("layout.html")]
     [InlineData("settings.html")]
+    [InlineData("controls.html")]
     public void TheFixturesGenerateWithNoDiagnostic(string html)
     {
         var all = Directory.GetFiles(FixtureDir, "*.css").Select(p => Text("C:/proj/ui/" + Path.GetFileName(p), File.ReadAllText(p)))
@@ -872,5 +901,182 @@ public sealed class HtmlUiGeneratorTests
             .RunGenerators(compilation, TestContext.Current.CancellationToken);
 
         driver.GetRunResult().GeneratedTrees.Single().ToString().ShouldNotBe(before);
+    }
+
+    // ---- typed binds of the controls (#374) ----
+
+    private const string ControlsPage = """
+        <!DOCTYPE html>
+        <html>
+        <head><title>Page</title></head>
+        <body style="width:360px;height:260px">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:8px">
+            <select name="flavor"><option>Vanilla</option><option>Mint</option></select>
+            <input type="range" name="level" min="0" max="10">
+            <div role="radiogroup"><label><input type="radio" name="size"> Small</label><label><input type="radio" name="size"> Large</label></div>
+            <label><input type="checkbox" role="switch" name="airplane"> Airplane</label>
+          </div>
+        </body>
+        </html>
+        """;
+
+    private const string ControlsHarness = """
+        using DIR.Lib;
+        using DIR.Lib.Prototyping;
+
+        namespace Harness;
+
+        public sealed class Probe : DIR.Lib.Tests.IControlsProbe
+        {
+            private readonly Demo.Page _ui = new();
+
+            public Probe()
+            {
+                _ui.FlavorChanged += () => FlavorChanges++;
+                _ui.LevelChanged += () => LevelChanges++;
+                _ui.SizeChanged += () => SizeChanges++;
+                _ui.AirplaneChanged += () => AirplaneChanges++;
+            }
+
+            public PrototypePlayer<RgbaImage> Play(Renderer<RgbaImage> renderer, UiTheme theme) => _ui.Play(renderer, theme, "stub.ttf");
+
+            public PrototypeState State => _ui.State;
+
+            public string Flavor { get => _ui.Flavor; set => _ui.Flavor = value; }
+
+            public double Level { get => _ui.Level; set => _ui.Level = value; }
+
+            public string Size { get => _ui.Size; set => _ui.Size = value; }
+
+            public bool Airplane { get => _ui.Airplane; set => _ui.Airplane = value; }
+
+            public int FlavorChanges { get; private set; }
+
+            public int LevelChanges { get; private set; }
+
+            public int SizeChanges { get; private set; }
+
+            public int AirplaneChanges { get; private set; }
+        }
+        """;
+
+    private static Run GenerateControls()
+        => Generate([Text("C:/proj/ui/page.html", ControlsPage)], sources: ControlsHarness);
+
+    [Fact]
+    public void ASelectARangeAndARadioGroupGenerateStringDoubleAndStringPropertiesThatCompile()
+    {
+        var run = GenerateControls();
+
+        run.Diagnostics.ShouldBeEmpty();
+        var source = run.Source("Demo.Page.g.cs");
+        source.ShouldContain("public string Flavor", Case.Sensitive);
+        source.ShouldContain("public double Level", Case.Sensitive);
+        source.ShouldContain("public string Size", Case.Sensitive);
+        source.ShouldContain("public bool Airplane", Case.Sensitive);
+        source.ShouldContain("State.GetNumber(\"level\")", Case.Sensitive);
+        run.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity >= DiagnosticSeverity.Warning).ShouldBeEmpty();
+        using var image = new MemoryStream();
+        run.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void TheControlPropertiesReadAndWriteTheStateAndRaiseTheirChangedEvents()
+    {
+        var (probe, context) = LoadControlsProbe(GenerateControls());
+        try
+        {
+            probe.Flavor.ShouldBe("");
+            probe.Flavor = "Mint";
+            probe.State.Get("flavor").ShouldBe("Mint");
+            probe.FlavorChanges.ShouldBe(1);
+
+            probe.Level.ShouldBe(0);
+            probe.Level = 4.5;
+            probe.State.GetNumber("level").ShouldBe(4.5);
+            probe.LevelChanges.ShouldBe(1);
+            probe.State.Set("level", 7d);
+            probe.Level.ShouldBe(7);
+            probe.LevelChanges.ShouldBe(2);
+
+            probe.Size = "Large";
+            probe.State.Get("size").ShouldBe("Large");
+            probe.SizeChanges.ShouldBe(1);
+
+            probe.Airplane = true;
+            probe.State.GetBool("airplane").ShouldBeTrue();
+            probe.AirplaneChanges.ShouldBe(1);
+            probe.FlavorChanges.ShouldBe(1);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    [Fact]
+    public void PressesRoutedThroughTheInputRouterChangeTheChoiceAndSwitchProperties()
+    {
+        var (probe, context) = LoadControlsProbe(GenerateControls());
+        try
+        {
+            var rig = new Rig(probe.Play(new DeclarationStubRenderer(360, 260), PrototypeKit.Theme));
+
+            rig.Press(h => h is HitResult.ButtonHit { Action: "dropdown:flavor" });
+            rig.Press(h => h is HitResult.ButtonHit { Action: "option:flavor=Mint" });
+            probe.Flavor.ShouldBe("Mint");
+            probe.FlavorChanges.ShouldBe(1);
+
+            rig.Press(h => h is HitResult.ButtonHit { Action: "Large" });
+            probe.Size.ShouldBe("Large");
+            probe.SizeChanges.ShouldBe(1);
+
+            rig.Press(h => h is HitResult.ButtonHit { Action: "switch:airplane" });
+            probe.Airplane.ShouldBeTrue();
+            probe.AirplaneChanges.ShouldBe(1);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    [Fact]
+    public void ANameBoundAsARangeAndATextInputIsDIRHTML003AtTheSecondName()
+    {
+        var run = GenerateBody("<input type=\"range\" name=\"level\">\n<input type=\"text\" name=\"level\">");
+
+        var d = run.Diagnostics.ShouldHaveSingleItem();
+        d.Id.ShouldBe("DIRHTML003");
+        d.Severity.ShouldBe(DiagnosticSeverity.Error);
+        d.GetMessage().ShouldContain("'level'");
+        d.GetMessage().ShouldContain("range input");
+        d.GetMessage().ShouldContain("text input");
+        d.Location.GetLineSpan().StartLinePosition.Line.ShouldBe(5);
+        run.Generated.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ASwitchAndACheckboxShareAFlagAndATextInputASelectAndARadioGroupShareAString()
+    {
+        GenerateBody("<label><input type=\"checkbox\" name=\"m\"> A</label><label><input type=\"checkbox\" role=\"switch\" name=\"m\"> B</label>")
+            .Diagnostics.ShouldBeEmpty();
+        GenerateBody("<input type=\"text\" name=\"m\"><select name=\"m\"><option>A</option></select>"
+            + "<div role=\"radiogroup\"><label><input type=\"radio\" name=\"m\"> A</label></div>").Diagnostics.ShouldBeEmpty();
+        GenerateBody("<select name=\"m\"><option>A</option></select><label><input type=\"checkbox\" role=\"switch\" name=\"m\"> B</label>")
+            .Diagnostics.ShouldHaveSingleItem().Id.ShouldBe("DIRHTML003");
+    }
+
+    private static (IControlsProbe Probe, AssemblyLoadContext Context) LoadControlsProbe(Run run)
+    {
+        using var image = new MemoryStream();
+        var emitted = run.Output.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
+        emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
+        emitted.Success.ShouldBeTrue();
+        image.Position = 0;
+        var context = new AssemblyLoadContext(null, isCollectible: true);
+        var assembly = context.LoadFromStream(image);
+        var probe = (IControlsProbe)Activator.CreateInstance(assembly.GetType("Harness.Probe", throwOnError: true)!)!;
+        return (probe, context);
     }
 }

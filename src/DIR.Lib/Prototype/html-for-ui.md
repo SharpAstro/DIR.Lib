@@ -18,7 +18,7 @@ to a screen that is not there, a screen id used twice, a screen no link reaches 
 one screen.
 
 `HtmlTranslation` also lists the names generated code is typed from, each with its source position: `Screens` (entry
-first), `Calls` (from `onclick`, or the button `id`) and `Binds` (an input `name`, with its kind, checkbox or text).
+first), `Calls` (from `onclick`, or the button `id`) and `Binds` (a control's `name`, with its kind: checkbox, text, switch, choice for a select or radio group, number for a range).
 
 This page is held to the translator's tables by `HtmlForUiDocTests`.
 
@@ -30,7 +30,7 @@ Every element also takes `id`, `class`, `style` and the global attributes below.
 | Element | Attributes | Becomes |
 |---|---|---|
 | `body` | none | the document: its `width` and `height` in px are required and are the document's size |
-| `div` | none | `vstack`, or `hstack` / `vstack` by `display:flex`, `grid` by `display:grid`, `wrap` by `flex-wrap:wrap`, and a dock, overlay or modal by the rules in Containers; a `div` holding only text is a `text`; an empty `div` (no children, no text) is a `spacer`, and with a `background-color` a `box` of that colour |
+| `div` | `role`, `data-style` | `vstack`, or `hstack` / `vstack` by `display:flex`, `grid` by `display:grid`, `wrap` by `flex-wrap:wrap`, and a dock, overlay or modal by the rules in Containers; a `div` holding only text is a `text`; an empty `div` (no children, no text) is a `spacer`, and with a `background-color` a `box` of that colour; with `role="radiogroup"` a `buttonGroup` or `segmented`, see Controls (`role` and `data-style` are read on that form only) |
 | `section` | `data-screen` | a screen when the body holds sections (`id` required, `data-screen` is the title); else a `vstack` |
 | `header` | none | as `div` |
 | `footer` | none | as `div` |
@@ -38,14 +38,17 @@ Every element also takes `id`, `class`, `style` and the global attributes below.
 | `main` | none | as `div` |
 | `p` | none | `text` |
 | `span` | none | `text` |
-| `label` | `for` | `text`; around a checkbox, or pointed at one by `for`, its words are the checkbox's `label` |
+| `label` | `for` | `text`; around a checkbox, or pointed at one by `for`, its words are the checkbox's `label`; the same for a switch, a radio (its option), a `select` and a `progress` (their `label`), see Controls |
 | `h1` | none | bold `text`, 28 px |
 | `h2` | none | bold `text`, 22 px |
 | `h3` | none | bold `text`, 18 px |
 | `button` | `onclick` | `button`; `call:<onclick>`, else `call:<id>` when it has an `id`, else no action |
 | `a` | `href` | `button` with style `link`; `href="#screen"` is `goto:screen`, and no other `href` is accepted |
 | `img` | `src`, `width`, `height`, `alt` | `image` |
-| `input` | `type`, `name`, `placeholder` | `type="text"` (the default) is a `textInput`, `type="checkbox"` a `checkbox`; `name` is its `bind` and must be a state name |
+| `input` | `type`, `name`, `placeholder`, `role`, `min`, `max`, `value` | `type="text"` (the default) is a `textInput`, `type="checkbox"` a `checkbox` (a `switch` with `role="switch"`), `type="range"` a `slider` (`min`, `max`), `type="radio"` only inside a radiogroup (`value` is read there only); `name` is its `bind` and must be a state name; any other `type` is a problem |
+| `select` | `name` | `dropdown`: its `<option>` texts are `options`; `name` is its `bind` |
+| `option` | `value` | one entry of a `dropdown`'s `options`, and only inside a `select`; `value`, if written, must equal the text |
+| `progress` | `value`, `max` | `progress` with `value` as value over `max` (default 1); no content |
 | `canvas` | `width`, `height` | `fill`, the area an app paints itself; `width` and `height` (px) are its `minWidth` and `minHeight`; no content |
 | `i` | `data-icon` | `icon`; `data-icon` is an `IconKind` name (an unknown name is a problem), `font-size` its `iconSize` and `color` its `color`, declared or inherited; no content |
 | `dialog` | `open`, `data-dismiss` | the card of a modal, and only as the second and last child of a container with one other child; see Containers |
@@ -134,6 +137,34 @@ Each container form lowers to an existing prototype kind. A misuse is a problem 
   A dialog of fixed size is centred in the design area by the prototype's own rule.
 - A dock, overlay or modal lays out its own children, so `display:flex` or `display:grid` on it is a problem.
 
+## Controls
+
+Each control lowers to an existing prototype kind with the loader's own checks restated, so a misuse is a problem at its
+line and column. The format keeps one string per option and no initial value, so an `<option>` or a radio carries no
+`selected` or `checked`, and a written `value` must equal the text it labels.
+
+| Control | Written as | Becomes |
+|---|---|---|
+| dropdown | `<select name>` of `<option>` elements; a `<label for>` pointed at it is its `label` (the caption before a choice) | `dropdown`: `options` are the option texts, `bind` the `name` |
+| slider | `<input type="range" name min max>`; `min` and `max` are numbers, `max` above `min`; `color` is its fill | `slider` with `min`, `max`, `bind` and `color` |
+| progress | `<progress value max>`; `value` from 0 to `max`, `max` above 0 and 1 when absent; a `<label for>` is its `label`; `color` is its fill | `progress`: `value` is `value / max`; `track` below |
+| button group | a container with `role="radiogroup"` holding `<input type="radio" name value>`, each labelled by a wrapping `<label>` or a `<label for>` | `buttonGroup`: `options` are the label texts in order, `bind` the shared `name`; the container's own width, height and box properties go on the node |
+| segmented | the same radiogroup with `data-style="segmented"` | `segmented`, as the button group |
+| switch | `<input type="checkbox" role="switch" name>`; the label is optional, from a wrapping `<label>` or a `<label for>` | `switch` with `label` and `bind` |
+
+- A progress has no common background: `background-color` (and `background`) on it is its `track`, the colour of the
+  unfilled part, and `color` is the fill. This follows a browser, where the background of a `<progress>` is its track.
+  An unset track is the theme's separator colour.
+- A `select` holds `<option>` elements and nothing else, at least one, each with text; `selected` is a problem. A `range`
+  takes no `value`, `step` or label (a `<label for>` at one is an ordinary text element); a `progress` without a `value`
+  (an indeterminate bar) is a problem.
+- A radiogroup holds only radio inputs and their labels, at least one, all with one `name`; two names, a radio with no
+  label, `checked`, other content and a `data-style` other than `segmented` are problems. A radio outside a radiogroup is a
+  problem, and so is `display:flex` or `display:grid` on the group (it lays out its own options).
+- Only `role="switch"` is read on a checkbox, and only `role="radiogroup"` on a container; any other `role` is a problem.
+- The bind kinds, and the C# type each gets at build time: checkbox and switch are a flag (`bool`), text input, select and
+  radio group a string (`string`), range a number (`double`).
+
 ## Selectors
 
 Type, class and id selectors, compounds of them (`button.tool`), the descendant (space) and child (`>`) combinators,
@@ -173,7 +204,7 @@ The generated class holds:
 - `Screens`, a constant per screen id;
 - `State`, the `PrototypeState` the instance owns, and `Play(renderer, theme, faces)` or `Play(renderer, theme, fontPath)`, which return a `PrototypePlayer<TSurface>` over it (several players share the state);
 - a `<Name>Clicked` event per call name (`onclick`, or a button `id`), raised from the player's `Called`;
-- a property per bound name (`bool` for a checkbox, `string` for a text input) and a `<Name>Changed` event.
+- a property per bound name (`bool` for a checkbox or a switch, `double` for a range, `string` for a text input, a select or a radio group) and a `<Name>Changed` event.
 
 ```csharp
 var settings = new Settings();
@@ -188,7 +219,7 @@ emits no source:
 | --- | --- |
 | `DIRHTML001` | The HTML cannot be translated: an element, attribute or CSS property outside the subset, a link to no screen, a screen no link reaches, a duplicate screen id or id, an input bound to the read-only `target`. |
 | `DIRHTML002` | Two names generate one member, including the fixed members and the class itself. |
-| `DIRHTML003` | A name is bound as both a checkbox and a text input. |
+| `DIRHTML003` | A name is bound by controls of different types: a flag (checkbox, switch), a number (range) and a string (text input, select, radio group). A checkbox and a switch share a name, as do a text input, a select and a radio group. |
 | `DIRHTML004` | A file name, `Namespace` or `ClassName` metadata, or an id is no C# identifier once turned into a member name. |
 | `DIRHTML005` | Two HTML files would generate one type (the same namespace and class name). Files of one name in different folders do not clash when `Namespace` or `ClassName` metadata gives them different types. |
 
