@@ -1,0 +1,58 @@
+.app { background-color: var(--ContentBg); }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  background-color: var(--HeaderBg);
+  color: var(--HeaderText);
+}
+
+.grow { flex-grow: 1; }
+
+.status { color: var(--Success); font-size: 12px; }
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background-color: var(--PanelBg);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  color: var(--BodyText);
+}
+
+.field { display: flex; align-items: center; gap: 12px; }
+
+.field > .name, .field > label { color: var(--DimText); }
+
+.name { width: 90px; }
+
+.value { font-family: monospace; }
+
+.actions { display: flex; justify-content: end; gap: 8px; }
+
+.filters { display: flex; gap: 6px; }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background-color: var(--PanelBg);
+  border: 1px solid var(--Separator);
+  border-radius: 8px;
+}
+
+.card:hover { background-color: var(--HeaderBg); }
+
+.dim { color: var(--DimText); font-size: 12px; }

@@ -806,12 +806,42 @@ namespace DIR.Lib.Html
                     var cn = Translate(c, axis);
                     if (cn != null)
                     {
+                        if (StretchesAcross(el, node, axis, c, cn))
+                        {
+                            cn.Set("width", "\"star\"", c.Pos);
+                        }
+
                         node.Children.Add(cn);
                     }
                 }
 
                 Finish(node, el, parentAxis, true, TextMode.Inherit, !screenRoot || el.Name == "body");
                 return node;
+            }
+
+            private static readonly HashSet<string> BlockLevel = new HashSet<string> { "div", "section", "header", "footer", "nav", "main", "p", "h1", "h2", "h3", "pre" };
+
+            /// <summary>CSS stretches a child across a flex column (align-items defaults to stretch) and a block-level child of
+            /// block flow; an inline-level child keeps its own width. A wrap, grid, dock, overlay and modal never need it.</summary>
+            private static bool StretchesAcross(HtmlElement parent, TNode parentNode, string? axis, HtmlElement child, TNode cn)
+            {
+                if (cn.Has("width") || cn.Kind == "dock" || cn.Kind == "overlay" || cn.Kind == "modal")
+                {
+                    return false;
+                }
+
+                if (axis == "column")
+                {
+                    if (parent.Style.TryGetValue("align-items", out var a))
+                    {
+                        var v = a.Text.Trim().ToLowerInvariant();
+                        return v == "stretch";
+                    }
+
+                    return true;
+                }
+
+                return axis == null && parentNode.Kind == "vstack" && BlockLevel.Contains(child.Name);
             }
 
             private TNode? TextElement(HtmlElement el, string? parentAxis)
@@ -1816,6 +1846,16 @@ namespace DIR.Lib.Html
                 if (!wrap && el.Style.TryGetValue("align-items", out var a))
                 {
                     var v = a.Text.Trim().ToLowerInvariant();
+                    if (v == "stretch")
+                    {
+                        if (!column)
+                        {
+                            Problem(a.ValuePos, "align-items", "align-items:stretch is supported on a column only; a row centres its children (use start, center or end)");
+                        }
+
+                        return column ? "column" : "row";
+                    }
+
                     var m = v == "start" || v == "flex-start" ? "start" : v == "center" ? "center" : v == "end" || v == "flex-end" ? "end" : null;
                     if (m == null)
                     {
