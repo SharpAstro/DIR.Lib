@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<title>Disk alert</title>
+</head>
+<body style="width:640px;height:240px">
+<section id="disk-alert" data-screen="Disk alert" style="display:flex;flex-direction:column;padding:24px;gap:14px;background-color:var(--ContentBg)">
+  <span style="font-size:22px;color:var(--HeaderText)">Disk alert</span>
+  <span id="free" style="color:var(--Warn)">C: has 10.1 GB free of 930.4 GB</span>
+  <div style="display:flex;gap:10px;width:100%">
+    <span style="color:var(--BodyText);padding:7px">Alert when free space is below</span>
+    <div id="alert-gb" style="display:flex;width:80px;padding:6px;border:1px solid var(--SeparatorStrong);border-radius:4px;background-color:var(--PanelBg)">
+      <span style="text-align:right;flex-grow:1">14</span>
+    </div>
+    <span style="color:var(--DimText);padding:7px">GB</span>
+    <div style="flex-grow:1"></div>
+    <div id="save" data-action="set:saved=yes" style="display:flex;width:72px;padding:6px;border:1px solid var(--Accent);border-radius:4px;background-color:var(--Accent)">
+      <span style="text-align:center;flex-grow:1;color:var(--SelectionText)">Save</span>
+    </div>
+  </div>
+  <span id="hint" style="color:var(--DimText)">The node rings a card when free space falls below this.</span>
+  <span data-when="saved=yes" style="color:var(--Success)">Saved. The node alerts below 14 GB free.</span>
+</section>
+</body>
+</html>

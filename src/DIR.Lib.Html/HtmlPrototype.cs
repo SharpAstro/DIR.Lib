@@ -99,6 +99,21 @@ namespace DIR.Lib.Html
             return t.Run();
         }
 
+        /// <summary>Translates one screen per file: the body is the screen's root. <see cref="HtmlTranslation.Json"/> is one
+        /// screen object <c>{"id","title","root"}</c> and the source map is keyed from <c>$</c> as that object
+        /// (<c>$.root.children[0]</c>), so a host that places it at <c>$.screens[i]</c> strips that prefix before
+        /// <see cref="HtmlTranslation.TryGetSource"/>. The body needs no width or height (the host's header holds the size, and
+        /// one on the body is a problem); a <c>section</c> with <c>data-screen</c> is a problem; <paramref name="id"/> follows the
+        /// id rule; the title is the head's <c>&lt;title&gt;</c> text, else the id. A <c>goto:</c> cannot be checked against
+        /// screens in other files: the host's <c>Prototype.Load</c> of the assembled document checks it, and the host maps the
+        /// problem back through this map.</summary>
+        public static HtmlTranslation TranslateScreen(string html, string id, Func<string, string?>? stylesheet = null)
+        {
+            var doc = HtmlDocument.Load(html, stylesheet);
+            var t = new Translator(doc) { ScreenId = id };
+            return t.Run();
+        }
+
         /// <summary>The elements the translator accepts, with the attributes each reads beyond <c>id</c>, <c>class</c> and
         /// <c>style</c>, which every element takes. <c>html</c>, <c>head</c>, <c>title</c>, <c>meta</c>, <c>style</c> and
         /// <c>link</c> are furniture, not nodes, and are in <see cref="Furniture"/>. Held to <c>html-for-ui.md</c> by a test.</summary>
@@ -252,6 +267,61 @@ namespace DIR.Lib.Html
                 _doc = doc;
             }
 
+            /// <summary>Set by <see cref="TranslateScreen"/>: the body is one screen with this id.</summary>
+            public string? ScreenId { get; set; }
+
+            private string? ScreenDocument(HtmlElement body, Dictionary<string, HtmlSourcePosition> sources)
+            {
+                var id = ScreenId!;
+                CheckAttrs(body);
+                var map = new Dictionary<string, Loc> { ["$"] = body.Pos, ["$.id"] = body.Pos, ["$.title"] = body.Pos };
+                if (!IsNodeId(id))
+                {
+                    Problem(body.Pos, "id", "screen id '" + id + "' may hold only letters, digits, '-' and '_'");
+                }
+
+                foreach (var name in new[] { "width", "height" })
+                {
+                    if (body.Style.TryGetValue(name, out var sv) && !sv.Inherited)
+                    {
+                        Problem(sv.Pos, name, "a screen file's <body> takes no " + name + ", the host's header holds the document size");
+                    }
+                }
+
+                foreach (var s in body.Children.OfType<HtmlElement>().Where(e => e.Name == "section" && e.Attr("data-screen") != null))
+                {
+                    Problem(s.Pos, "section", "a screen file holds one screen, its body; sections are for a document of several screens");
+                }
+
+                var title = id;
+                var head = _doc.Root.Descendants().FirstOrDefault(e => e.Name == "head");
+                var titleEl = head?.Children.OfType<HtmlElement>().FirstOrDefault(e => e.Name == "title");
+                if (titleEl != null)
+                {
+                    var text = string.Concat(titleEl.Children.OfType<HtmlText>().Select(x => x.Text)).Trim();
+                    if (text.Length > 0)
+                    {
+                        title = text;
+                        map["$.title"] = titleEl.Pos;
+                    }
+                }
+
+                var root = Translate(body, null, true) ?? new TNode("vstack", body.Pos);
+                root.Props.RemoveAll(p => p.Name == "width" || p.Name == "height");
+                CheckNames(new List<(string id, Loc idPos, TNode root)> { (id, body.Pos, root) }, false);
+
+                var sb = new StringBuilder();
+                sb.Append("{\"id\":").Append(Str(id)).Append(",\"title\":").Append(Str(title)).Append(",\"root\":");
+                WriteNode(sb, root, "$.root", map);
+                sb.Append('}');
+                foreach (var kv in map)
+                {
+                    sources[kv.Key] = new HtmlSourcePosition(kv.Value.File, kv.Value.Line, kv.Value.Column);
+                }
+
+                return sb.ToString();
+            }
+
             public HtmlTranslation Run()
             {
                 foreach (var p in _doc.Problems)
@@ -293,7 +363,7 @@ namespace DIR.Lib.Html
                 _body = FindBody();
                 if (_body != null)
                 {
-                    json = Document(_body, sources);
+                    json = ScreenId != null ? ScreenDocument(_body, sources) : Document(_body, sources);
                 }
 
                 if (_problems.Count > 0)
@@ -496,7 +566,7 @@ namespace DIR.Lib.Html
 
             /// <summary>Collects the names generated code is typed from and reports the checks Prototype.Load would
             /// otherwise fail at run time: a duplicate screen id, a goto to no screen, a screen no goto reaches, an id used twice on one screen.</summary>
-            private void CheckNames(List<(string id, Loc idPos, TNode root)> screens)
+            private void CheckNames(List<(string id, Loc idPos, TNode root)> screens, bool checkGotos = true)
             {
                 var ids = new HashSet<string>();
                 foreach (var (id, idPos, _) in screens)
@@ -580,7 +650,7 @@ namespace DIR.Lib.Html
 
                 foreach (var (target, pos, subject) in gotos)
                 {
-                    if (!ids.Contains(target))
+                    if (checkGotos && !ids.Contains(target))
                     {
                         Problem(pos, subject, "the link names screen '" + target + "', which does not exist");
                     }
