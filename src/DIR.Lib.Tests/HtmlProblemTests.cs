@@ -346,9 +346,11 @@ public sealed class HtmlProblemTests
     public void HeightOneHundredPercentOnAColumnWrapsChild()
         => AtNeedle("<div style=\"display:flex;flex-direction:column;flex-wrap:wrap\"><p style=\"height:100%\">x</p></div>", "100%", "height");
 
+    /// <summary>The label and the dialog are the div's only element children and the switch is outside it: the shape
+    /// that threw while a consumed label still counted as the modal's layer.</summary>
     [Fact]
     public void ModalWhoseFirstChildIsALabelConsumedByASwitch()
-        => AtNeedle("<div><label for=\"s\">Dark</label><dialog open><p>x</p></dialog><input type=\"checkbox\" role=\"switch\" id=\"s\" name=\"dark\"></div>", "<dialog", "dialog");
+        => AtNeedle("<div><label for=\"s\">Dark</label><dialog open><p>x</p></dialog></div><input type=\"checkbox\" role=\"switch\" id=\"s\" name=\"dark\">", "<dialog", "dialog");
 
     [Fact]
     public void DismissBesideADataActionOnTheModal()

@@ -165,14 +165,22 @@ public sealed class HtmlScreenTests
         at.Column.ShouldBe(4);
     }
 
+    /// <summary>The label and the dialog are the div's only element children and the switch that consumes the label is
+    /// outside it, so the div reads as a modal only when the consumed label is counted. Counted, the modal's layer was
+    /// gone by the time it was translated and the translation threw; uncounted, the div is a plain container and the
+    /// dialog in it is the problem.</summary>
     [Fact]
     public void AModalWhoseFirstChildIsAConsumedLabelIsAProblemAtTheDialogNotAnException()
     {
-        const string html = "<body>\n<div><label for=\"s\">Dark</label>\n<dialog open><p>x</p></dialog><input type=\"checkbox\" role=\"switch\" id=\"s\" name=\"dark\"></div>\n</body>";
+        const string html = "<body>\n<div><label for=\"s\">Dark</label>\n<dialog open><p>x</p></dialog></div>\n"
+            + "<input type=\"checkbox\" role=\"switch\" id=\"s\" name=\"dark\">\n</body>";
 
         var t = HtmlPrototype.TranslateScreen(html, "a");
 
         t.Json.ShouldBeNull();
-        t.Problems.ShouldContain(p => p.Subject == "dialog" && p.Line == 3 && p.Column == 1, Problems(t));
+        var problem = t.Problems.ShouldHaveSingleItem(Problems(t));
+        problem.Subject.ShouldBe("dialog");
+        problem.Line.ShouldBe(3);
+        problem.Column.ShouldBe(1);
     }
 }
