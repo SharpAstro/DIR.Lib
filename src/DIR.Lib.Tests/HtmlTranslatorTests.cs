@@ -408,6 +408,121 @@ public sealed class HtmlTranslatorTests
         Walk(Root(t));
     }
 
+    // ---------- containers (#374) ----------
+
+    [Theory]
+    [InlineData("repeat(3, 1fr)", 3)]
+    [InlineData("repeat(1, 1fr)", 1)]
+    [InlineData("1fr 1fr", 2)]
+    [InlineData("1fr", 1)]
+    [InlineData("1fr 1fr 1fr 1fr", 4)]
+    public void Grid_NEqualColumns(string template, int columns)
+    {
+        var doc = Translate(Body + "<div style=\"display:grid;grid-template-columns:" + template + ";gap:5px\"><p>a</p><p>b</p></div></body>");
+
+        var grid = Child(Root(doc), 0);
+        Str(grid, "kind").ShouldBe("grid");
+        grid.GetProperty("columns").GetInt32().ShouldBe(columns);
+        grid.GetProperty("gap").GetDouble().ShouldBe(5);
+        grid.GetProperty("children").GetArrayLength().ShouldBe(2);
+    }
+
+    [Fact]
+    public void Wrap_RowByDefaultAndColumnWhenVertical()
+    {
+        var doc = Translate(Body + "<div style=\"display:flex;flex-wrap:wrap;gap:4px\"><p>a</p></div>"
+            + "<div style=\"display:flex;flex-wrap:wrap;flex-direction:column;gap:2px;height:50px\"><p>b</p></div>"
+            + "<div style=\"display:flex;flex-wrap:nowrap\"><p>c</p></div></body>");
+
+        var row = Child(Root(doc), 0);
+        Str(row, "kind").ShouldBe("wrap");
+        row.GetProperty("gap").GetDouble().ShouldBe(4);
+        row.TryGetProperty("vertical", out _).ShouldBeFalse();
+        var column = Child(Root(doc), 1);
+        Str(column, "kind").ShouldBe("wrap");
+        column.GetProperty("vertical").GetBoolean().ShouldBeTrue();
+        column.GetProperty("height").GetDouble().ShouldBe(50);
+        Str(Child(Root(doc), 2), "kind").ShouldBe("hstack");
+    }
+
+    [Fact]
+    public void Dock_SidesTakeTheirExtentAsSize()
+    {
+        var doc = Translate(Body + "<div data-dock><div data-side=\"top\" style=\"height:30px;width:100%\"><p>t</p></div>"
+            + "<div data-side=\"left\" style=\"width:80px\"><p>l</p></div><div data-side=\"right\" style=\"width:20px;height:10px\"><p>r</p></div>"
+            + "<div data-side=\"bottom\" style=\"height:12px\"><p>b</p></div><div><p>fill</p></div></div></body>");
+
+        var dock = Child(Root(doc), 0);
+        Str(dock, "kind").ShouldBe("dock");
+        var top = Child(dock, 0);
+        Str(top, "side").ShouldBe("top");
+        top.GetProperty("size").GetDouble().ShouldBe(30);
+        top.TryGetProperty("height", out _).ShouldBeFalse();
+        Str(top, "width").ShouldBe("star");
+        var left = Child(dock, 1);
+        Str(left, "side").ShouldBe("left");
+        left.GetProperty("size").GetDouble().ShouldBe(80);
+        left.TryGetProperty("width", out _).ShouldBeFalse();
+        var right = Child(dock, 2);
+        right.GetProperty("size").GetDouble().ShouldBe(20);
+        right.GetProperty("height").GetDouble().ShouldBe(10);
+        Child(dock, 3).GetProperty("size").GetDouble().ShouldBe(12);
+        Child(dock, 4).TryGetProperty("side", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Overlay_FirstChildTheLayerSecondOnTop()
+    {
+        var doc = Translate(Body + "<div style=\"position:relative;width:100%\"><div><p>layer</p></div>"
+            + "<div style=\"position:absolute;inset:0\"><p>over</p></div></div></body>");
+
+        var overlay = Child(Root(doc), 0);
+        Str(overlay, "kind").ShouldBe("overlay");
+        Str(overlay, "width").ShouldBe("star");
+        overlay.TryGetProperty("position", out _).ShouldBeFalse();
+        overlay.GetProperty("children").GetArrayLength().ShouldBe(2);
+        Str(Child(Child(overlay, 0), 0), "text").ShouldBe("layer");
+        Child(overlay, 1).TryGetProperty("inset", out _).ShouldBeFalse();
+        Str(Child(Child(overlay, 1), 0), "text").ShouldBe("over");
+    }
+
+    [Fact]
+    public void Overlay_InsetZeroInPxIsAccepted()
+    {
+        var doc = Translate(Body + "<div style=\"position:relative\"><p>a</p><p style=\"position:absolute;inset:0px\">b</p></div></body>");
+
+        Str(Child(Root(doc), 0), "kind").ShouldBe("overlay");
+    }
+
+    [Fact]
+    public void Modal_OpenAttributeAndDismissAction()
+    {
+        var doc = Translate("<body style=\"width:360px;height:640px\"><section data-screen id=\"a\"><div><p>page</p>"
+            + "<dialog open data-dismiss=\"goto:b\" style=\"width:100px;height:50px\"><p>card</p></dialog></div></section>"
+            + "<section data-screen id=\"b\"><div><p>page</p><dialog><p>card</p></dialog></div><a href=\"#a\">back</a></section></body>");
+
+        var open = Child(Root(doc), 0);
+        Str(open, "kind").ShouldBe("modal");
+        open.GetProperty("open").GetBoolean().ShouldBeTrue();
+        Str(open, "action").ShouldBe("goto:b");
+        Str(Child(open, 0), "kind").ShouldBe("text");
+        Child(open, 1).GetProperty("width").GetDouble().ShouldBe(100);
+        var closed = Child(Root(doc, 1), 0);
+        Str(closed, "kind").ShouldBe("modal");
+        closed.GetProperty("open").GetBoolean().ShouldBeFalse();
+        closed.TryGetProperty("action", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Containers_DismissGotoCountsAsALink()
+    {
+        var t = HtmlPrototype.Translate("<body style=\"width:360px;height:640px\"><section data-screen id=\"a\"><div><p>page</p>"
+            + "<dialog open data-dismiss=\"goto:nowhere\"><p>card</p></dialog></div></section></body>");
+
+        t.Json.ShouldBeNull();
+        t.Problems.ShouldContain(p => p.Subject == "data-dismiss");
+    }
+
     private static HtmlTranslation Names(string html)
     {
         var t = HtmlPrototype.Translate(html);

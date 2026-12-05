@@ -172,7 +172,7 @@ public sealed class CssParserTests
     [Fact]
     public void EveryPropertyOfTheSubsetIsKnown()
     {
-        CssProperties.Names.Length.ShouldBe(21);
+        CssProperties.Names.Length.ShouldBe(25);
         foreach (var name in CssProperties.Names)
         {
             var (rules, problems) = Parse("p { " + name + ": 1 }");

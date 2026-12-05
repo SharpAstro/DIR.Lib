@@ -118,11 +118,12 @@ namespace DIR.Lib.Html
             ["canvas"] = new[] { "width", "height" },
             ["i"] = new[] { "data-icon" },
             ["pre"] = new[] { "data-markdown" },
+            ["dialog"] = new[] { "open", "data-dismiss" },
         };
 
         /// <summary>The attributes every element takes besides <c>id</c>, <c>class</c> and <c>style</c>. Held to
         /// <c>html-for-ui.md</c> by a test.</summary>
-        internal static readonly string[] GlobalAttributes = { "data-action", "data-double-action", "data-when", "data-selected-when", "title" };
+        internal static readonly string[] GlobalAttributes = { "data-action", "data-double-action", "data-when", "data-selected-when", "title", "data-dock", "data-side" };
 
         /// <summary>The names of <c>IconKind</c> in DIR.Lib, which this assembly cannot reference; held equal by a test.</summary>
         internal static readonly string[] IconNames =
@@ -153,13 +154,18 @@ namespace DIR.Lib.Html
             ["fill"] = new[] { "minWidth", "minHeight" },
             ["icon"] = new[] { "icon", "iconSize", "color" },
             ["markdown"] = new[] { "source" },
+            ["grid"] = new[] { "gap", "columns" },
+            ["wrap"] = new[] { "gap", "vertical" },
+            ["dock"] = new string[0],
+            ["overlay"] = new string[0],
+            ["modal"] = new[] { "open" },
         };
 
         /// <summary>The properties any emitted node can carry besides its kind and kind-specific ones, with "action", "bind" and "children".</summary>
         internal static readonly string[] CommonProperties =
         {
             "padding", "paddingY", "background", "border", "borderWidth", "borderRadius", "width", "height", "tooltip",
-            "hoverBackground", "id", "action", "doubleAction", "when", "selectedWhen", "bind", "children",
+            "hoverBackground", "id", "action", "doubleAction", "when", "selectedWhen", "bind", "children", "side", "size",
         };
 
         /// <summary>The colour roles the translator accepts as var(--Role); a copy of the format's, held equal by a test.</summary>
@@ -220,6 +226,7 @@ namespace DIR.Lib.Html
             private readonly HashSet<string> _seen = new HashSet<string>();
             private readonly Dictionary<string, HtmlElement> _checkboxLabels = new Dictionary<string, HtmlElement>();
             private readonly HashSet<HtmlElement> _consumed = new HashSet<HtmlElement>();
+            private readonly HashSet<HtmlElement> _positionOk = new HashSet<HtmlElement>();
             private HtmlElement? _body;
             private readonly List<HtmlScreenName> _screenNames = new List<HtmlScreenName>();
             private readonly List<HtmlCallName> _callNames = new List<HtmlCallName>();
@@ -248,6 +255,21 @@ namespace DIR.Lib.Html
                         }
 
                         _consumed.Add(label);
+                    }
+                }
+
+                foreach (var e in _doc.Root.Descendants())
+                {
+                    var side = e.Attr("data-side");
+                    if (side != null && (e.Parent == null || e.Parent.Attr("data-dock") == null))
+                    {
+                        Problem(side.Pos, "data-side", "data-side is only valid on a direct child of an element with data-dock");
+                    }
+
+                    var dock = e.Attr("data-dock");
+                    if (dock != null && !IsContainerName(e.Name))
+                    {
+                        Problem(dock.Pos, "data-dock", "data-dock is only valid on a block container (div, section, header, footer, nav, main)");
                     }
                 }
 
@@ -343,6 +365,8 @@ namespace DIR.Lib.Html
 
                 return found;
             }
+
+            private static bool IsContainerName(string n) => n == "div" || n == "section" || n == "header" || n == "footer" || n == "nav" || n == "main" || n == "body";
 
             private static bool IsFurniture(string name) => name == "head" || name == "title" || name == "meta" || name == "style" || name == "link";
 
@@ -619,6 +643,9 @@ namespace DIR.Lib.Html
                         return Icon(el, parentAxis);
                     case "pre":
                         return Markdown(el, parentAxis);
+                    case "dialog":
+                        Problem(el.Pos, "dialog", "<dialog> is supported only as the second and last child of a container with one other child (a modal)");
+                        return null;
                     default:
                         Problem(el.Pos, el.Name, "element <" + el.Name + "> is not supported");
                         return null;
@@ -627,7 +654,13 @@ namespace DIR.Lib.Html
 
             private TNode? Container(HtmlElement el, string? parentAxis, bool screenRoot)
             {
-                CheckAttrs(el, screenRoot && el.Name == "section" ? new[] { "data-screen" } : new string[0], screenRoot);
+                CheckAttrs(el, screenRoot && el.Name == "section" ? new[] { "data-screen" } : el.Name == "dialog" ? new[] { "open", "data-dismiss" } : new string[0], screenRoot);
+                var form = FormOf(el);
+                if (form != null)
+                {
+                    return Special(el, form, parentAxis, screenRoot);
+                }
+
                 if (!screenRoot && el.Name == "div" && el.Children.All(c => c is HtmlText bt && IsBlank(bt.Text)))
                 {
                     return Spacer(el, parentAxis);
@@ -1091,35 +1124,90 @@ namespace DIR.Lib.Html
                 }
             }
 
-            /// <summary>Reads display and the flex properties. Returns the axis a flex container lays its children on
-            /// ("row" or "column"), or null for block flow and for any leaf.</summary>
-            private string? Layout(TNode tn, HtmlElement el, bool container)
+            /// <summary>Reads display and the flex and grid properties. Returns the axis a flex container lays its children on
+            /// ("row" or "column", or "wrap" for a wrapping one), or null for block flow, a grid and any leaf.</summary>
+            private string? Layout(TNode tn, HtmlElement el, bool container, bool special = false)
             {
                 var flex = false;
+                var grid = false;
                 if (el.Style.TryGetValue("display", out var d))
                 {
                     var v = d.Text.Trim().ToLowerInvariant();
-                    if (v == "flex")
+                    if (v == "flex" || v == "grid")
                     {
-                        flex = true;
-                        if (!container)
+                        if (special)
                         {
-                            Problem(d.ValuePos, "display", "display:flex has no effect on <" + el.Name + ">, which holds text or is a control");
+                            Problem(d.ValuePos, "display", "display:" + v + " is not supported on a dock, overlay or modal, which lay out their children themselves");
+                        }
+                        else if (!container)
+                        {
+                            Problem(d.ValuePos, "display", "display:" + v + " has no effect on <" + el.Name + ">, which holds text or is a control");
+                        }
+                        else if (v == "flex")
+                        {
+                            flex = true;
+                        }
+                        else
+                        {
+                            grid = true;
                         }
                     }
                     else if (v != "block")
                     {
-                        Problem(d.ValuePos, "display", "display '" + d.Text.Trim() + "' is not block or flex");
+                        Problem(d.ValuePos, "display", "display '" + d.Text.Trim() + "' is not block, flex or grid");
                     }
                 }
 
                 var useful = container && flex;
                 foreach (var name in FlexProps)
                 {
-                    if (el.Style.TryGetValue(name, out var sv) && !useful)
+                    if (!el.Style.TryGetValue(name, out var sv) || (grid && name == "gap"))
+                    {
+                        continue;
+                    }
+
+                    if (grid)
+                    {
+                        Problem(sv.Pos, name, "property '" + name + "' is not supported on a grid");
+                    }
+                    else if (!useful)
                     {
                         Problem(sv.Pos, name, "property '" + name + "' needs display:flex on a container");
                     }
+                }
+
+                if (!flex && el.Style.TryGetValue("flex-wrap", out var fwBad))
+                {
+                    Problem(fwBad.Pos, "flex-wrap", "property 'flex-wrap' needs display:flex on a container");
+                }
+
+                if (!grid && el.Style.TryGetValue("grid-template-columns", out var gtcBad))
+                {
+                    Problem(gtcBad.Pos, "grid-template-columns", "property 'grid-template-columns' needs display:grid on a container");
+                }
+
+                if (grid)
+                {
+                    tn.Kind = "grid";
+                    if (!el.Style.TryGetValue("grid-template-columns", out var gtc))
+                    {
+                        Problem(d!.ValuePos, "display", "a grid needs grid-template-columns, as repeat(N, 1fr)");
+                    }
+                    else if (GridColumns(gtc.Text, out var cols))
+                    {
+                        tn.Set("columns", cols.ToString(CultureInfo.InvariantCulture), gtc.Pos);
+                    }
+                    else
+                    {
+                        Problem(gtc.ValuePos, "grid-template-columns", "grid-template-columns '" + gtc.Text.Trim() + "' is not N equal columns: use repeat(N, 1fr) or N times 1fr");
+                    }
+
+                    if (el.Style.TryGetValue("gap", out var ggap) && Len(ggap, out var gpx))
+                    {
+                        tn.Set("gap", Num(gpx), ggap.Pos);
+                    }
+
+                    return null;
                 }
 
                 if (!useful)
@@ -1141,13 +1229,40 @@ namespace DIR.Lib.Html
                     }
                 }
 
-                tn.Kind = column ? "vstack" : "hstack";
+                var wrap = false;
+                if (el.Style.TryGetValue("flex-wrap", out var fw))
+                {
+                    var v = fw.Text.Trim().ToLowerInvariant();
+                    if (v == "wrap")
+                    {
+                        wrap = true;
+                    }
+                    else if (v != "nowrap")
+                    {
+                        Problem(fw.ValuePos, "flex-wrap", "flex-wrap '" + fw.Text.Trim() + "' is not wrap or nowrap");
+                    }
+                }
+
+                tn.Kind = wrap ? "wrap" : column ? "vstack" : "hstack";
+                if (wrap && column)
+                {
+                    tn.Set("vertical", "true", dir!.Pos);
+                }
+
                 if (el.Style.TryGetValue("gap", out var gap) && Len(gap, out var px))
                 {
                     tn.Set("gap", Num(px), gap.Pos);
                 }
 
-                if (el.Style.TryGetValue("justify-content", out var j))
+                foreach (var jname in new[] { "justify-content", "align-items" })
+                {
+                    if (wrap && el.Style.TryGetValue(jname, out var wsv))
+                    {
+                        Problem(wsv.Pos, jname, "property '" + jname + "' is not supported on a wrapping container (the wrap kind takes neither justify nor align)");
+                    }
+                }
+
+                if (!wrap && el.Style.TryGetValue("justify-content", out var j))
                 {
                     var v = j.Text.Trim().ToLowerInvariant();
                     var m = v == "start" || v == "flex-start" ? "start" : v == "center" ? "center" : v == "end" || v == "flex-end" ? "end" : v == "space-between" ? "spaceBetween" : null;
@@ -1161,7 +1276,7 @@ namespace DIR.Lib.Html
                     }
                 }
 
-                if (el.Style.TryGetValue("align-items", out var a))
+                if (!wrap && el.Style.TryGetValue("align-items", out var a))
                 {
                     var v = a.Text.Trim().ToLowerInvariant();
                     var m = v == "start" || v == "flex-start" ? "start" : v == "center" ? "center" : v == "end" || v == "flex-end" ? "end" : null;
@@ -1175,7 +1290,227 @@ namespace DIR.Lib.Html
                     }
                 }
 
-                return column ? "column" : "row";
+                return wrap ? "wrap" : column ? "column" : "row";
+            }
+
+            /// <summary>Reads N equal tracks: repeat(N, 1fr), or 1fr written N times.</summary>
+            private static bool GridColumns(string text, out int n)
+            {
+                n = 0;
+                var t = text.Trim().ToLowerInvariant();
+                if (t.StartsWith("repeat(", StringComparison.Ordinal) && t.EndsWith(")", StringComparison.Ordinal))
+                {
+                    var inner = t.Substring(7, t.Length - 8);
+                    var comma = inner.IndexOf(',');
+                    if (comma < 0 || inner.Substring(comma + 1).Trim() != "1fr")
+                    {
+                        return false;
+                    }
+
+                    var count = inner.Substring(0, comma).Trim();
+                    return count.Length > 0 && count.All(c => c >= '0' && c <= '9') && int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out n) && n >= 1 && n <= 1000;
+                }
+
+                var parts = Split(t);
+                if (parts.Count == 0 || parts.Any(p => p != "1fr"))
+                {
+                    return false;
+                }
+
+                n = parts.Count;
+                return true;
+            }
+
+            private static string? FormOf(HtmlElement el)
+            {
+                if (el.Attr("data-dock") != null)
+                {
+                    return "dock";
+                }
+
+                if (el.Style.TryGetValue("position", out var pos) && pos.Text.Trim().ToLowerInvariant() == "relative")
+                {
+                    return "overlay";
+                }
+
+                var kids = Kids(el);
+                if (kids.Count == 2 && kids[1].Name == "dialog")
+                {
+                    return "modal";
+                }
+
+                return null;
+            }
+
+            private static List<HtmlElement> Kids(HtmlElement el)
+                => el.Children.OfType<HtmlElement>().Where(c => !IsFurniture(c.Name)).ToList();
+
+            /// <summary>A dock, overlay or modal: a container with its own child rules.</summary>
+            private TNode? Special(HtmlElement el, string form, string? parentAxis, bool screenRoot)
+            {
+                var node = new TNode(form, el.Pos);
+                Layout(node, el, true, special: true);
+                var kids = Kids(el).Where(c => !_consumed.Contains(c)).ToList();
+                var reported = false;
+                foreach (var t in el.Children.OfType<HtmlText>())
+                {
+                    if (!IsBlank(t.Text) && !reported)
+                    {
+                        reported = true;
+                        Problem(t.Pos, "text", "text beside element children is not supported (inline formatting beyond runs of text)");
+                    }
+                }
+
+                switch (form)
+                {
+                    case "dock":
+                        Dock(node, el, kids);
+                        break;
+                    case "overlay":
+                        Overlay(node, el, kids);
+                        break;
+                    default:
+                        Modal(node, el, kids);
+                        break;
+                }
+
+                Finish(node, el, parentAxis, true, TextMode.Inherit, !screenRoot || el.Name == "body");
+                return node;
+            }
+
+            private void Dock(TNode node, HtmlElement el, List<HtmlElement> kids)
+            {
+                var unsided = 0;
+                foreach (var c in kids)
+                {
+                    var cn = Translate(c, null);
+                    var side = c.Attr("data-side");
+                    if (side == null)
+                    {
+                        unsided++;
+                        if (unsided == 2)
+                        {
+                            Problem(c.Pos, c.Name, "a dock needs exactly one child without data-side (the fill), this is a second");
+                        }
+                    }
+
+                    if (cn == null)
+                    {
+                        continue;
+                    }
+
+                    node.Children.Add(cn);
+                    if (side == null)
+                    {
+                        continue;
+                    }
+
+                    var sv = side.Value.Trim();
+                    if (sv != "left" && sv != "right" && sv != "top" && sv != "bottom")
+                    {
+                        Problem(side.ValuePos, "data-side", "data-side '" + side.Value + "' is not left, right, top or bottom");
+                        continue;
+                    }
+
+                    cn.Set("side", Str(sv), side.Pos);
+                    var extent = sv == "left" || sv == "right" ? "width" : "height";
+                    var prop = cn.Props.FirstOrDefault(p => p.Name == extent);
+                    if (prop == null || !double.TryParse(prop.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                    {
+                        Problem(prop?.Pos ?? c.Pos, prop != null ? extent : c.Name, "a '" + sv + "' docked child needs a " + extent + " in px, which is its size along the dock");
+                        continue;
+                    }
+
+                    cn.Props.Remove(prop);
+                    cn.Set("size", prop.Raw, prop.Pos);
+                }
+
+                if (unsided == 0)
+                {
+                    var dock = el.Attr("data-dock")!;
+                    Problem(dock.Pos, "data-dock", "a dock needs exactly one child without data-side (the fill)");
+                }
+            }
+
+            private void Overlay(TNode node, HtmlElement el, List<HtmlElement> kids)
+            {
+                _positionOk.Add(el);
+                if (kids.Count != 2)
+                {
+                    Problem(kids.Count > 2 ? kids[2].Pos : el.Pos, kids.Count > 2 ? kids[2].Name : el.Name,
+                        "an overlay (position:relative) takes exactly two element children, the layer and the one over it, found " + kids.Count.ToString(CultureInfo.InvariantCulture));
+                }
+
+                for (var i = 0; i < kids.Count; i++)
+                {
+                    var c = kids[i];
+                    if (i == 1)
+                    {
+                        _positionOk.Add(c);
+                        var hasPos = c.Style.TryGetValue("position", out var pv);
+                        if (!hasPos)
+                        {
+                            Problem(c.Pos, c.Name, "the second child of an overlay needs position:absolute and inset:0");
+                        }
+                        else if (pv.Text.Trim().ToLowerInvariant() != "absolute")
+                        {
+                            Problem(pv.ValuePos, "position", "the second child of an overlay needs position:absolute and inset:0");
+                        }
+                        else if (!c.Style.TryGetValue("inset", out var iv))
+                        {
+                            Problem(pv.Pos, "position", "the second child of an overlay needs inset:0 beside position:absolute");
+                        }
+                        else if (!IsZero(iv.Text))
+                        {
+                            Problem(iv.ValuePos, "inset", "inset '" + iv.Text.Trim() + "' is not 0, the over child fills the layer");
+                        }
+                    }
+
+                    if (i < 2)
+                    {
+                        var cn = Translate(c, null);
+                        if (cn != null)
+                        {
+                            node.Children.Add(cn);
+                        }
+                    }
+                }
+            }
+
+            private static bool IsZero(string text)
+            {
+                var t = text.Trim().ToLowerInvariant();
+                return t == "0" || t == "0px";
+            }
+
+            private void Modal(TNode node, HtmlElement el, List<HtmlElement> kids)
+            {
+                var layer = Translate(kids[0], null);
+                if (layer != null)
+                {
+                    node.Children.Add(layer);
+                }
+
+                var dlg = kids[1];
+                var card = Container(dlg, null, false);
+                if (card != null)
+                {
+                    node.Children.Add(card);
+                }
+
+                node.Set("open", dlg.Attr("open") != null ? "true" : "false", dlg.Attr("open")?.Pos ?? dlg.Pos);
+                var dismiss = dlg.Attr("data-dismiss");
+                if (dismiss != null && CheckAction(dismiss))
+                {
+                    if (el.Attr("data-action") != null)
+                    {
+                        Problem(dismiss.Pos, "data-dismiss", "'data-action' on the container and 'data-dismiss' both set the action of this modal, use one");
+                    }
+                    else
+                    {
+                        node.Set("action", Str(dismiss.Value), dismiss.Pos, "data-dismiss");
+                    }
+                }
             }
 
             private void Grow(TNode tn, HtmlElement el, string? parentAxis)
@@ -1197,6 +1532,12 @@ namespace DIR.Lib.Html
                     return;
                 }
 
+                if (parentAxis == "wrap")
+                {
+                    Problem(sv.Pos, "flex-grow", "flex-grow has no effect in a wrapping container (the wrap kind takes no stretch)");
+                    return;
+                }
+
                 if (n == 0)
                 {
                     return;
@@ -1215,6 +1556,17 @@ namespace DIR.Lib.Html
             private void ApplyCommon(TNode tn, HtmlElement el, string? parentAxis = null)
             {
                 var s = el.Style;
+                if (!_positionOk.Contains(el))
+                {
+                    foreach (var pname in new[] { "position", "inset" })
+                    {
+                        if (s.TryGetValue(pname, out var psv))
+                        {
+                            Problem(psv.Pos, pname, "'" + pname + "' is only supported as position:relative on an overlay and position:absolute with inset:0 on its second child");
+                        }
+                    }
+                }
+
                 foreach (var dim in new[] { "width", "height" })
                 {
                     if (s.TryGetValue(dim, out var sv))

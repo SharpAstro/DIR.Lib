@@ -435,6 +435,7 @@ public sealed class HtmlUiGeneratorTests
     [InlineData("screens.html")]
     [InlineData("toolbar.html")]
     [InlineData("leaves.html")]
+    [InlineData("layout.html")]
     [InlineData("settings.html")]
     public void TheFixturesGenerateWithNoDiagnostic(string html)
     {
