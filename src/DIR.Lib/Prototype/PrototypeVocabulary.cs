@@ -160,7 +160,7 @@ public static class PrototypeVocabulary
         K("box", 0, 0, false, Color),
         K("fill", 0, 0, false, Extent("minWidth"), Extent("minHeight")),
         K("spacer", 0, 0, false),
-        K("textInput", 0, 0, true, P("placeholder", PrototypePropertyType.String), FontSize),
+        K("textInput", 0, 0, true, P("placeholder", PrototypePropertyType.String), FontSize, Extent("minWidth")),
         K("checkbox", 0, 0, true, P("label", PrototypePropertyType.String, true)),
         K("buttonGroup", 0, 0, true, P("options", PrototypePropertyType.StringList, true)),
         K("segmented", 0, 0, true, P("options", PrototypePropertyType.StringList, true)),
@@ -168,8 +168,8 @@ public static class PrototypeVocabulary
             P("state", PrototypePropertyType.Enum, values: W("rest", "busy", "overdue", "stopping", "done", "failed")),
             P("estimate", PrototypePropertyType.String), P("stoppable", PrototypePropertyType.Bool), P("result", PrototypePropertyType.String)),
         K("dropdown", 0, 0, true, P("options", PrototypePropertyType.StringList, true), P("label", PrototypePropertyType.String)),
-        K("slider", 0, 0, true, P("min", PrototypePropertyType.Number), P("max", PrototypePropertyType.Number), Color),
+        K("slider", 0, 0, true, P("min", PrototypePropertyType.Number), P("max", PrototypePropertyType.Number), Color, Extent("minWidth")),
         K("progress", 0, 0, false, P("value", PrototypePropertyType.Number, true), P("label", PrototypePropertyType.String),
-            Color, P("track", PrototypePropertyType.Color)),
+            Color, P("track", PrototypePropertyType.Color), Extent("minWidth")),
     }.ToImmutableDictionary(k => k.Name);
 }

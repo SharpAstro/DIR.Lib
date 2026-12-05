@@ -333,6 +333,7 @@ Takes `bind`.
 |---|---|---|
 | `placeholder` | string | |
 | `fontSize` | number | |
+| `minWidth` | number | the floor of the width a parent measures while the input is stretched (`width` `star`) |
 
 ### `checkbox`
 
@@ -382,7 +383,7 @@ Takes `bind`: the state holds the chosen option.
 | `options` | string array | required |
 | `label` | string | the caption while the state holds no value; with no `label` the first option is shown, as a select shows |
 
-With `width` `auto` the dropdown is as wide as its widest option (and its caption) plus its padding and the caret, measured by the engine, and the same width open and closed.
+With `width` `auto` the dropdown is as wide as its widest option (and its caption) plus its padding and the caret, measured by the engine, and the same width open and closed. A dropdown with `width` `star` keeps that width as the floor of what a content-sized parent measures. The bound state stays empty until an option is chosen, though the first option is shown.
 
 ### `slider`
 
@@ -393,6 +394,7 @@ Takes `bind`.
 | `min` | number | |
 | `max` | number | |
 | `color` | colour | fill colour |
+| `minWidth` | number | the floor of the width a parent measures while the slider is stretched |
 
 ### `progress`
 
@@ -402,6 +404,7 @@ Takes `bind`.
 | `label` | string | |
 | `color` | colour | fill |
 | `track` | colour | |
+| `minWidth` | number | the floor of the width a parent measures while the bar is stretched |
 
 ## Example
 

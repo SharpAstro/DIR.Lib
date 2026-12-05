@@ -675,9 +675,12 @@ public sealed class PrototypeTreeBuilder
         // Width auto: as wide as the widest option (and the caption) plus the padding and the caret, open or closed. Every
         // text is laid over one sizer, measured by the engine; its text is empty and carries the measure in WidthSample.
         var autoWidth = p.TryGetValue("width", out var widthValue) && widthValue.Kind != PrototypeValueKind.Number && widthValue.Text == "auto";
+        // A dropdown stretched on purpose (width star) keeps the same sizer as the floor of what its parent measures, so a
+        // content-sized column is not as narrow as its label; a fixed width needs none.
+        var fixedWidth = widthValue is null || widthValue.Kind == PrototypeValueKind.Number;
         Node Sized(Node visual)
         {
-            if (!autoWidth) return visual;
+            if (fixedWidth) return visual;
             var texts = new List<string>(options);
             if (!texts.Contains(caption)) texts.Add(caption);
             Node sizer = B.Spacer();
@@ -690,7 +693,8 @@ public sealed class PrototypeTreeBuilder
                 sizer = B.Overlay(sizer, part);
             }
 
-            return B.Overlay(sizer, visual.WStar());
+            var sized = B.Overlay(sizer, visual.WStar());
+            return autoWidth ? sized : sized.WStar();
         }
 
         var trigger = B.HStack(
@@ -735,6 +739,11 @@ public sealed class PrototypeTreeBuilder
     {
         var p = n.Properties;
         if (p.TryGetValue("width", out var w)) node = node.W(SizingOf(w));
+        // A control stretched across its parent keeps its intrinsic width as the floor of what the parent measures: a
+        // fixed-width sizer under the stretched visual, so a content-sized column is not as narrow as its label.
+        if (p.TryGetValue("minWidth", out var floor) && n.Kind is "textInput" or "slider" or "progress"
+            && p.TryGetValue("width", out var fw) && fw.Kind != PrototypeValueKind.Number && fw.Text == "star")
+            node = B.Overlay(B.Spacer().WFixed((float)floor.Number), node).WStar();
         if (p.TryGetValue("height", out var h)) node = node.H(SizingOf(h));
         if (p.TryGetValue("paddingY", out var padY))
             node = node.Pad(p.TryGetValue("padding", out var padX) ? (float)padX.Number : 0f, (float)padY.Number);

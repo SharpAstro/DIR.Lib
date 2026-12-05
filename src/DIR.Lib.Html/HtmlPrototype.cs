@@ -374,8 +374,8 @@ namespace DIR.Lib.Html
                 return new HtmlTranslation(json, _problems, sources, _screenNames, _callNames, _bindNames);
             }
 
-            /// <summary>The controls a <c>label for</c> can name: a checkbox or radio input, a select and a progress. A range
-            /// has no label in the format, so a label pointed at one stays an ordinary text element.</summary>
+            /// <summary>The controls a <c>label for</c> can name: a checkbox or radio input. A select, a progress and a range
+            /// keep their label as visible text, so a label pointed at one stays an ordinary text element.</summary>
             private static bool TakesLabel(HtmlElement e)
                 => e.Name == "input" && (InputType(e) == "checkbox" || InputType(e) == "radio");
 
@@ -808,6 +808,18 @@ namespace DIR.Lib.Html
                         if (StretchesAcross(el, node, axis, c, cn))
                         {
                             cn.Set("width", "\"star\"", c.Pos);
+                            // Stretched, a control still counts its browser width toward a content-sized parent.
+                            var floor = cn.Kind switch
+                            {
+                                "slider" => RangeWidth,
+                                "textInput" => TextInputWidth,
+                                "progress" => ProgressWidth,
+                                _ => 0d,
+                            };
+                            if (floor > 0)
+                            {
+                                cn.Set("minWidth", Num(floor), c.Pos);
+                            }
                         }
                         else if (node.Kind != "grid" && !cn.Has("width"))
                         {
