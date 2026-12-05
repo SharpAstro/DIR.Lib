@@ -1,0 +1,6 @@
+.page {
+  padding: 16px;
+  gap: 8px;
+  background-color: var(--ContentBg);
+}
+.primary { background-color: var(--Accent); }
