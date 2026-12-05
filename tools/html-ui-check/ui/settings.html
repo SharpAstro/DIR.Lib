@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Settings</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body style="width:360px;height:260px">
+  <section data-screen="General" id="general" class="page">
+    <h2>General</h2>
+    <label><input type="checkbox" name="dark_mode"> Dark mode</label>
+    <input type="text" name="user_name" placeholder="Your name">
+    <button id="save" class="primary">Save</button>
+    <a href="#advanced">Advanced</a>
+  </section>
+  <section data-screen="Advanced" id="advanced" class="page">
+    <h2>Advanced</h2>
+    <button onclick="reset_all">Reset everything</button>
+    <a href="#general">Back</a>
+  </section>
+</body>
+</html>
