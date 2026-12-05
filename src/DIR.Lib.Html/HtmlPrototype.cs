@@ -62,6 +62,33 @@ namespace DIR.Lib.Html
             return t.Run();
         }
 
+        /// <summary>The elements the translator accepts, with the attributes each reads beyond <c>id</c>, <c>class</c> and
+        /// <c>style</c>, which every element takes. <c>html</c>, <c>head</c>, <c>title</c>, <c>meta</c>, <c>style</c> and
+        /// <c>link</c> are furniture, not nodes, and are in <see cref="Furniture"/>. Held to <c>html-for-ui.md</c> by a test.</summary>
+        internal static readonly Dictionary<string, string[]> Elements = new Dictionary<string, string[]>
+        {
+            ["body"] = new string[0],
+            ["div"] = new string[0],
+            ["section"] = new[] { "data-screen" },
+            ["header"] = new string[0],
+            ["footer"] = new string[0],
+            ["nav"] = new string[0],
+            ["main"] = new string[0],
+            ["p"] = new string[0],
+            ["span"] = new string[0],
+            ["label"] = new[] { "for" },
+            ["h1"] = new string[0],
+            ["h2"] = new string[0],
+            ["h3"] = new string[0],
+            ["button"] = new[] { "onclick" },
+            ["a"] = new[] { "href" },
+            ["img"] = new[] { "src", "width", "height", "alt" },
+            ["input"] = new[] { "type", "name", "placeholder" },
+        };
+
+        /// <summary>The elements that are document furniture: read, and never a node.</summary>
+        internal static readonly string[] Furniture = { "html", "head", "title", "meta", "style", "link" };
+
         /// <summary>The node kinds the translator can emit, and the properties each can carry beyond <see cref="CommonProperties"/>.
         /// Held to <c>PrototypeVocabulary</c> by a test.</summary>
         internal static readonly Dictionary<string, string[]> EmittedKinds = new Dictionary<string, string[]>
