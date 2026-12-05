@@ -9,14 +9,36 @@ namespace DIR.Lib.Html
     /// <summary>A place in the HTML (or a linked stylesheet): the file (null for the HTML document), and 1-based line and column.</summary>
     public readonly record struct HtmlSourcePosition(string? File, int Line, int Column);
 
+    /// <summary>A screen the translation declares: its id and where the id is written.</summary>
+    public readonly record struct HtmlScreenName(string Id, HtmlSourcePosition Position);
+
+    /// <summary>A call the translation can raise (<c>call:name</c>): its name and where it first appears (the onclick, or the button id).</summary>
+    public readonly record struct HtmlCallName(string Name, HtmlSourcePosition Position);
+
+    /// <summary>The kind of control a state name is bound to.</summary>
+    public enum HtmlBindKind
+    {
+        /// <summary>A checkbox: a flag.</summary>
+        Checkbox,
+        /// <summary>A text input: a string.</summary>
+        Text,
+    }
+
+    /// <summary>A state name bound by an input (<c>name</c> attribute), its control kind and where the name is first written for that kind.</summary>
+    public readonly record struct HtmlBindName(string Name, HtmlBindKind Kind, HtmlSourcePosition Position);
+
     /// <summary>The result of <see cref="HtmlPrototype.Translate"/>: the prototype JSON, or the problems that stopped it,
     /// and the map from each emitted JSON path back to the HTML it came from.</summary>
     public sealed class HtmlTranslation
     {
         private readonly Dictionary<string, HtmlSourcePosition> _sources;
 
-        internal HtmlTranslation(string? json, IReadOnlyList<HtmlProblem> problems, Dictionary<string, HtmlSourcePosition> sources)
+        internal HtmlTranslation(string? json, IReadOnlyList<HtmlProblem> problems, Dictionary<string, HtmlSourcePosition> sources,
+            IReadOnlyList<HtmlScreenName>? screens = null, IReadOnlyList<HtmlCallName>? calls = null, IReadOnlyList<HtmlBindName>? binds = null)
         {
+            Screens = screens ?? new HtmlScreenName[0];
+            Calls = calls ?? new HtmlCallName[0];
+            Binds = binds ?? new HtmlBindName[0];
             Json = json;
             Problems = problems;
             _sources = sources;
@@ -26,6 +48,15 @@ namespace DIR.Lib.Html
         public string? Json { get; }
 
         public IReadOnlyList<HtmlProblem> Problems { get; }
+
+        /// <summary>Each screen id in document order, the entry screen first ("main" for a body with no sections).</summary>
+        public IReadOnlyList<HtmlScreenName> Screens { get; }
+
+        /// <summary>Each distinct call name, at its first use, in document order.</summary>
+        public IReadOnlyList<HtmlCallName> Calls { get; }
+
+        /// <summary>Each state name bound by an input, one entry per name and kind; a name bound by both kinds appears twice.</summary>
+        public IReadOnlyList<HtmlBindName> Binds { get; }
 
         /// <summary>Where the JSON at <paramref name="jsonPath"/> (as the loader reports it, for example
         /// <c>$.screens[0].root.children[1].text</c>) came from, by the longest emitted path that is a prefix of it.</summary>
@@ -164,6 +195,9 @@ namespace DIR.Lib.Html
             private readonly Dictionary<string, HtmlElement> _checkboxLabels = new Dictionary<string, HtmlElement>();
             private readonly HashSet<HtmlElement> _consumed = new HashSet<HtmlElement>();
             private HtmlElement? _body;
+            private readonly List<HtmlScreenName> _screenNames = new List<HtmlScreenName>();
+            private readonly List<HtmlCallName> _callNames = new List<HtmlCallName>();
+            private readonly List<HtmlBindName> _bindNames = new List<HtmlBindName>();
 
             public Translator(HtmlDocument doc)
             {
@@ -204,7 +238,7 @@ namespace DIR.Lib.Html
                     json = null;
                 }
 
-                return new HtmlTranslation(json, _problems, sources);
+                return new HtmlTranslation(json, _problems, sources, _screenNames, _callNames, _bindNames);
             }
 
             private HtmlElement? FindBody()
@@ -352,6 +386,8 @@ namespace DIR.Lib.Html
                     screens.Add(("main", "main", root, body.Pos, body.Pos, body.Pos));
                 }
 
+                CheckNames(screens.Select(x => (x.id, x.idPos, x.root)).ToList());
+
                 var sb = new StringBuilder();
                 sb.Append("{\"width\":").Append(wRaw).Append(",\"height\":").Append(hRaw);
                 sb.Append(",\"entry\":").Append(Str(screens[0].id)).Append(",\"screens\":[");
@@ -383,6 +419,123 @@ namespace DIR.Lib.Html
                 }
 
                 return sb.ToString();
+            }
+
+            private static HtmlSourcePosition Pos(Loc l) => new HtmlSourcePosition(l.File, l.Line, l.Column);
+
+            /// <summary>Collects the names generated code is typed from and reports the checks Prototype.Load would
+            /// otherwise fail at run time: a duplicate screen id, a goto to no screen, a screen no goto reaches, an id used twice on one screen.</summary>
+            private void CheckNames(List<(string id, Loc idPos, TNode root)> screens)
+            {
+                var ids = new HashSet<string>();
+                foreach (var (id, idPos, _) in screens)
+                {
+                    if (id.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (!ids.Add(id))
+                    {
+                        Problem(idPos, "id", "duplicate screen id '" + id + "'");
+                    }
+                    else
+                    {
+                        _screenNames.Add(new HtmlScreenName(id, Pos(idPos)));
+                    }
+                }
+
+                var callSeen = new HashSet<string>();
+                var bindSeen = new HashSet<string>();
+                var edges = new Dictionary<string, List<string>>();
+                var gotos = new List<(string target, Loc pos)>();
+                foreach (var (id, _, root) in screens)
+                {
+                    var nodeIds = new HashSet<string>();
+                    if (!edges.TryGetValue(id, out var from))
+                    {
+                        from = new List<string>();
+                        edges[id] = from;
+                    }
+
+                    Walk(root);
+
+                    void Walk(TNode n)
+                    {
+                        foreach (var p in n.Props)
+                        {
+                            var raw = p.Raw.Length >= 2 ? p.Raw.Substring(1, p.Raw.Length - 2) : p.Raw;
+                            if (p.Name == "id")
+                            {
+                                if (!nodeIds.Add(raw))
+                                {
+                                    Problem(p.Pos, "id", "duplicate id '" + raw + "' on this screen");
+                                }
+                            }
+                            else if (p.Name == "action" && raw.StartsWith("goto:", StringComparison.Ordinal))
+                            {
+                                var target = raw.Substring(5);
+                                from.Add(target);
+                                gotos.Add((target, p.Pos));
+                            }
+                            else if (p.Name == "action" && raw.StartsWith("call:", StringComparison.Ordinal))
+                            {
+                                var name = raw.Substring(5);
+                                if (callSeen.Add(name))
+                                {
+                                    _callNames.Add(new HtmlCallName(name, Pos(p.Pos)));
+                                }
+                            }
+                            else if (p.Name == "bind")
+                            {
+                                var kind = n.Kind == "checkbox" ? HtmlBindKind.Checkbox : HtmlBindKind.Text;
+                                if (bindSeen.Add(kind + "|" + raw))
+                                {
+                                    _bindNames.Add(new HtmlBindName(raw, kind, Pos(p.Pos)));
+                                }
+                            }
+                        }
+
+                        foreach (var c in n.Children)
+                        {
+                            Walk(c);
+                        }
+                    }
+                }
+
+                foreach (var (target, pos) in gotos)
+                {
+                    if (!ids.Contains(target))
+                    {
+                        Problem(pos, "href", "the link names screen '" + target + "', which does not exist");
+                    }
+                }
+
+                if (screens.Count > 1 && screens[0].id.Length > 0)
+                {
+                    var reached = new HashSet<string> { screens[0].id };
+                    var queue = new Queue<string>();
+                    queue.Enqueue(screens[0].id);
+                    while (queue.Count > 0)
+                    {
+                        foreach (var t in edges[queue.Dequeue()])
+                        {
+                            if (ids.Contains(t) && reached.Add(t))
+                            {
+                                queue.Enqueue(t);
+                            }
+                        }
+                    }
+
+                    var reportedUnreached = new HashSet<string>();
+                    foreach (var (id, idPos, _) in screens)
+                    {
+                        if (id.Length > 0 && !reached.Contains(id) && reportedUnreached.Add(id))
+                        {
+                            Problem(idPos, "id", "screen '" + id + "' cannot be reached from entry '" + screens[0].id + "' by a link");
+                        }
+                    }
+                }
             }
 
             private double BodySize(HtmlElement body, string name, out string raw, out Loc pos)

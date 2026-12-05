@@ -187,6 +187,40 @@ public sealed class PrototypePlayerTests
         """;
 
     [Fact]
+    public void ValueChangedNamesTheChangedValueAndIsQuietWhenNothingChanged()
+    {
+        var state = new PrototypeState();
+        var names = new List<string>();
+        var changed = 0;
+        state.ValueChanged += names.Add;
+        state.Changed += () => changed++;
+
+        state.Set("a", "1");
+        state.Set("a", "1");
+        state.Set("b", true);
+        state.SetQuietly("c", "x");
+
+        names.ShouldBe(["a", "b"]);
+        changed.ShouldBe(2);
+    }
+
+    [Fact]
+    public void TwoPlayersOverOneStateShareItsValues()
+    {
+        var loaded = Prototype.Load(WideScreenJson);
+        loaded.Problems.ShouldBeEmpty();
+        var state = new PrototypeState();
+        var faces = new PrototypeFaces { Regular = "stub.ttf" };
+        var one = new PrototypePlayer<RgbaImage>(new DeclarationStubRenderer(1000, 700), loaded.Document!, PrototypeKit.Theme, faces, state);
+        var two = new PrototypePlayer<RgbaImage>(new DeclarationStubRenderer(1000, 700), loaded.Document!, PrototypeKit.Theme, faces, state);
+
+        one.State.ShouldBeSameAs(state);
+        two.State.ShouldBeSameAs(state);
+        one.State.Set("inside", true);
+        two.State.GetBool("inside").ShouldBeTrue();
+    }
+
+    [Fact]
     public void RenderClipsDrawingAndHitsToTheFittedRect()
     {
         var bounds = new RectF32(320, 30, 360, 640);

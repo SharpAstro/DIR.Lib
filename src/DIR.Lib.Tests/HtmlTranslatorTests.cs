@@ -407,4 +407,90 @@ public sealed class HtmlTranslatorTests
 
         Walk(Root(t));
     }
+
+    private static HtmlTranslation Names(string html)
+    {
+        var t = HtmlPrototype.Translate(html);
+        t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
+        return t;
+    }
+
+    [Fact]
+    public void Names_ScreensInDocumentOrderEntryFirst()
+    {
+        var t = Names(Body + "\n<section data-screen id=\"home\"><a href=\"#two\">x</a></section>\n<section data-screen id=\"two\"><p>2</p></section></body>");
+
+        t.Screens.Select(s => s.Id).ShouldBe(["home", "two"]);
+        t.Screens[0].Position.Line.ShouldBe(2);
+        t.Screens[1].Position.Line.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Names_ABodyWithNoSectionsIsMain()
+    {
+        Names(Body + "<p>x</p></body>").Screens.Select(s => s.Id).ShouldBe(["main"]);
+    }
+
+    [Fact]
+    public void Names_CallsFromOnclickAndIdAtTheirFirstUse()
+    {
+        var t = Names(Body + "\n<button id=\"save\">S</button>\n<button onclick=\"other\">O</button>\n<button id=\"b\" onclick=\"save\">again</button><button>plain</button></body>");
+
+        t.Calls.Select(c => c.Name).ShouldBe(["save", "other"]);
+        t.Calls[0].Position.Line.ShouldBe(2);
+        t.Calls[1].Position.Line.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Names_BindsKeepKindAndAreDistinctPerNameAndKind()
+    {
+        var t = Names(Body + "\n<label><input type=\"checkbox\" name=\"dark\"> Dark</label>\n<input type=\"text\" name=\"email\">\n<input type=\"text\" name=\"dark\"><input type=\"text\" name=\"email\"></body>");
+
+        t.Binds.Select(b => (b.Name, b.Kind)).ShouldBe(
+            [("dark", HtmlBindKind.Checkbox), ("email", HtmlBindKind.Text), ("dark", HtmlBindKind.Text)]);
+        t.Binds[0].Position.Line.ShouldBe(2);
+        t.Binds[1].Position.Line.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Problem_ALinkToNoScreenIsReportedAtTheHref()
+    {
+        var t = HtmlPrototype.Translate(Body + "\n<section data-screen id=\"a\">\n<a href=\"#gone\">x</a></section></body>");
+
+        t.Json.ShouldBeNull();
+        var p = t.Problems.ShouldHaveSingleItem();
+        p.Message.ShouldContain("gone");
+        p.Line.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Problem_ADuplicateScreenIdIsReportedAtTheSecondSection()
+    {
+        var t = HtmlPrototype.Translate(Body + "\n<section data-screen id=\"a\"><p>1</p></section>\n<section data-screen id=\"a\"><p>2</p></section></body>");
+
+        var p = t.Problems.ShouldHaveSingleItem();
+        p.Message.ShouldContain("duplicate screen id 'a'");
+        p.Line.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Problem_AnIdUsedTwiceOnOneScreenIsReportedAtTheSecond()
+    {
+        var t = HtmlPrototype.Translate(Body + "\n<p id=\"x\">1</p>\n<p id=\"x\">2</p></body>");
+
+        var p = t.Problems.ShouldHaveSingleItem();
+        p.Message.ShouldContain("duplicate id 'x'");
+        p.Line.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Problem_TheSameIdOnTwoScreensIsFine_AndAnUnreachedScreenIsReported()
+    {
+        Names(Body + "<section data-screen id=\"a\"><p id=\"x\">1</p><a href=\"#b\">b</a></section><section data-screen id=\"b\"><p id=\"x\">2</p></section></body>");
+
+        var t = HtmlPrototype.Translate(Body + "\n<section data-screen id=\"a\"><p>1</p></section>\n<section data-screen id=\"b\"><p>2</p></section></body>");
+        var p = t.Problems.ShouldHaveSingleItem();
+        p.Message.ShouldContain("screen 'b' cannot be reached");
+        p.Line.ShouldBe(3);
+    }
 }

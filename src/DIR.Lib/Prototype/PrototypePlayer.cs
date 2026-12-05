@@ -34,6 +34,15 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
     /// With only a font path (the other constructor) every run draws in that one face.
     /// </summary>
     public PrototypePlayer(Renderer<TSurface> renderer, PrototypeDocument document, UiTheme theme, PrototypeFaces faces)
+        : this(renderer, document, theme, faces, new PrototypeState())
+    {
+    }
+
+    /// <summary>
+    /// Creates a player that plays over <paramref name="state"/>, which the caller owns: a generated class keeps its
+    /// state and several players can share it, each reading and writing the same values.
+    /// </summary>
+    public PrototypePlayer(Renderer<TSurface> renderer, PrototypeDocument document, UiTheme theme, PrototypeFaces faces, PrototypeState state)
         : base(renderer)
     {
         Document = document;
@@ -41,7 +50,7 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
         Faces = faces;
         FontPath = faces.Regular;
         faces.ApplyTo(Ui);
-        State = new PrototypeState();
+        State = state;
         _builder = new PrototypeTreeBuilder(theme, State, OnAction)
         {
             DesignSize = (document.Width, document.Height),
