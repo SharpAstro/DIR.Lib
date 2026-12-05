@@ -1273,7 +1273,7 @@ namespace DIR.Lib.Html
 
             private TNode? Range(HtmlElement el, string? parentAxis)
             {
-                CheckAttrs(el, new[] { "type", "name", "min", "max" });
+                CheckAttrs(el, new[] { "type", "name", "min", "max", "value" });
                 var tn = new TNode("slider", el.Pos);
                 var name = el.Attr("name");
                 if (name != null)
@@ -1307,13 +1307,50 @@ namespace DIR.Lib.Html
                     }
                 }
 
-                // The format's defaults are min 0 and max 1; an explicit bound must still leave a span to drag over.
+                // HTML's defaults are min 0 and max 100; an explicit bound must still leave a span to drag over.
                 var lo = have[0] ? bounds[0] : 0d;
-                var hi = have[1] ? bounds[1] : 1d;
+                var hi = have[1] ? bounds[1] : 100d;
+                var spanOk = true;
                 if ((have[0] || have[1]) && lo >= hi)
                 {
+                    spanOk = false;
                     var at = (have[1] ? attrs[1] : attrs[0])!;
                     Problem(at.ValuePos, at.Name, "range max must be greater than min (min " + Num(lo) + ", max " + Num(hi) + ")");
+                }
+
+                if (!have[0])
+                {
+                    tn.Set("min", Num(lo), el.Pos);
+                }
+
+                if (!have[1])
+                {
+                    tn.Set("max", Num(hi), el.Pos);
+                }
+
+                var va = el.Attr("value");
+                if (va != null)
+                {
+                    var vt = va.Value.Trim();
+                    if (vt.Length > 0 && double.TryParse(vt, NumberStyles.Float, CultureInfo.InvariantCulture, out var vv) && !double.IsInfinity(vv) && !double.IsNaN(vv))
+                    {
+                        if (spanOk && (vv < lo || vv > hi))
+                        {
+                            Problem(va.ValuePos, "value", "range value " + Num(vv) + " is outside min " + Num(lo) + " and max " + Num(hi));
+                        }
+                        else
+                        {
+                            tn.Set("value", Num(vv), va.Pos);
+                        }
+                    }
+                    else
+                    {
+                        Problem(va.ValuePos, "value", "range value '" + va.Value + "' is not a number");
+                    }
+                }
+                else if (spanOk)
+                {
+                    tn.Set("value", Num(lo + (hi - lo) / 2), el.Pos);
                 }
 
                 Finish(tn, el, parentAxis, false, TextMode.Fill, true);

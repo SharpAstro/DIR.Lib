@@ -815,17 +815,50 @@ public sealed class HtmlTranslatorTests
         Str(n, "bind").ShouldBe("level");
         n.GetProperty("min").GetDouble().ShouldBe(-2);
         n.GetProperty("max").GetDouble().ShouldBe(10.5);
+        n.GetProperty("value").GetDouble().ShouldBe(4.25, "no value is the midpoint");
         Str(n, "color").ShouldBe("Success");
         BindKinds(html).ShouldBe([HtmlBindKind.Number]);
     }
 
     [Fact]
-    public void Range_WithNoBoundsTakesTheFormatsDefaults()
+    public void Range_WithNoBoundsTakesHtmlsDefaultsAndTheMidpoint()
     {
         var n = Child(Root(Translate(Body + "<input type=\"range\" name=\"v\"></body>")), 0);
 
-        n.TryGetProperty("min", out _).ShouldBeFalse();
-        n.TryGetProperty("max", out _).ShouldBeFalse();
+        n.GetProperty("min").GetDouble().ShouldBe(0);
+        n.GetProperty("max").GetDouble().ShouldBe(100);
+        n.GetProperty("value").GetDouble().ShouldBe(50);
+    }
+
+    [Fact]
+    public void Range_WithBoundsAndNoValueStartsAtTheMidpoint()
+    {
+        var n = Child(Root(Translate(Body + "<input type=\"range\" name=\"v\" min=\"0\" max=\"10\"></body>")), 0);
+
+        n.GetProperty("value").GetDouble().ShouldBe(5);
+    }
+
+    [Fact]
+    public void Range_AWrittenValueIsEmitted()
+    {
+        var n = Child(Root(Translate(Body + "<input type=\"range\" name=\"v\" min=\"0\" max=\"300\" value=\"120\"></body>")), 0);
+
+        n.GetProperty("value").GetDouble().ShouldBe(120);
+    }
+
+    [Theory]
+    [InlineData("value=\"101\"")]
+    [InlineData("value=\"-1\"")]
+    [InlineData("value=\"abc\"")]
+    public void Problem_ARangeValueOutsideTheBoundsOrNotANumberIsReportedAtTheValue(string attr)
+    {
+        var html = Body + "\n<input type=\"range\" name=\"v\" " + attr + "></body>";
+        var t = HtmlPrototype.Translate(html);
+
+        t.Json.ShouldBeNull();
+        var p = t.Problems.ShouldHaveSingleItem();
+        p.Subject.ShouldBe("value");
+        p.Line.ShouldBe(2);
     }
 
     [Fact]

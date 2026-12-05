@@ -725,10 +725,22 @@ public sealed class PrototypeTreeBuilder
     private Node BuildSlider(PrototypeNode n)
     {
         var p = n.Properties;
-        var state = n.Bind is { } name ? SliderFor(name) : Unbound(_unboundSliders, n.Path);
-        state.Min = Num(p, "min", 0f);
-        state.Max = Num(p, "max", 1f);
-        if (n.Bind is { } b) state.Value = (float)_state.GetNumber(b, state.Min);
+        var min = Num(p, "min", 0f);
+        var max = Num(p, "max", 1f);
+        var shown = Num(p, "value", min);
+        SliderState state;
+        if (n.Bind is { } b)
+        {
+            state = SliderFor(b);
+            shown = (float)_state.GetNumber(b, shown);
+        }
+        else if (!_unboundSliders.TryGetValue(n.Path, out state!))
+            _unboundSliders[n.Path] = state = new SliderState();
+        else
+            shown = state.Value;
+        state.Min = min;
+        state.Max = max;
+        state.Value = max >= min ? Math.Clamp(shown, min, max) : shown;
         var chrome = new TrackSliderChrome(Palette.Separator, Palette.Accent);
         return B.Slider(state, Col(p, "color") ?? Palette.Accent, chrome).HFixed(_theme.Metrics.ItemHeight);
     }

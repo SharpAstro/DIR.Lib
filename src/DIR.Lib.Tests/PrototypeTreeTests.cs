@@ -369,6 +369,53 @@ public sealed class PrototypeTreeTests
         ((Content.TextInput)((Node.Leaf)builder.Build(screen)).Content).State.Text.ShouldBe("Grace", "an unfocused field follows the state");
     }
 
+    private static SliderState SliderOf(Node root, int i = 0)
+        => ((Content.Slider)((Node.Leaf)((Node.Stack)root).Children[i]).Content).State;
+
+    private const string ValueSlider = """{ "kind": "vstack", "children": [ { "kind": "slider", "bind": "g", "min": 0, "max": 300, "value": 120 } ] }""";
+
+    [Fact]
+    public void ABoundSliderShowsItsValueWhileTheStateIsUnsetAndNeverWritesIt()
+    {
+        var state = new PrototypeState();
+        SliderOf(PrototypeKit.Build(ValueSlider, state)).Value.ShouldBe(120f);
+        state.GetNumber("g", -1).ShouldBe(-1d, "the state stays unset");
+    }
+
+    [Fact]
+    public void ASetStateWinsOverASliderValue()
+    {
+        var state = new PrototypeState();
+        state.Set("g", 40d);
+        SliderOf(PrototypeKit.Build(ValueSlider, state)).Value.ShouldBe(40f);
+    }
+
+    [Fact]
+    public void ASliderWithNoValueShowsMin()
+    {
+        var root = """{ "kind": "vstack", "children": [ { "kind": "slider", "bind": "g", "min": 3, "max": 9 } ] }""";
+        SliderOf(PrototypeKit.Build(root)).Value.ShouldBe(3f);
+    }
+
+    [Fact]
+    public void AnUnboundSliderStartsAtItsValueAndKeepsADrag()
+    {
+        var root = """{ "kind": "vstack", "children": [ { "kind": "slider", "min": 0, "max": 100, "value": 50 } ] }""";
+        var builder = new PrototypeTreeBuilder(PrototypeKit.Theme, new PrototypeState());
+        var screen = PrototypeKit.Screen(root);
+        var first = SliderOf(builder.Build(screen));
+        first.Value.ShouldBe(50f);
+        first.Value = 80f;
+        SliderOf(builder.Build(screen)).Value.ShouldBe(80f, "a rebuild keeps the drag");
+    }
+
+    [Fact]
+    public void ASliderValueIsClampedIntoMinMax()
+    {
+        var root = """{ "kind": "vstack", "children": [ { "kind": "slider", "min": 0, "max": 10, "value": 99 } ] }""";
+        SliderOf(PrototypeKit.Build(root)).Value.ShouldBe(10f);
+    }
+
     [Fact]
     public void ABoundSliderCheckboxAndButtonGroupReadAndWriteTheState()
     {
