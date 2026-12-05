@@ -1,0 +1,1414 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+namespace DIR.Lib.Html
+{
+    /// <summary>A place in the HTML (or a linked stylesheet): the file (null for the HTML document), and 1-based line and column.</summary>
+    public readonly record struct HtmlSourcePosition(string? File, int Line, int Column);
+
+    /// <summary>The result of <see cref="HtmlPrototype.Translate"/>: the prototype JSON, or the problems that stopped it,
+    /// and the map from each emitted JSON path back to the HTML it came from.</summary>
+    public sealed class HtmlTranslation
+    {
+        private readonly Dictionary<string, HtmlSourcePosition> _sources;
+
+        internal HtmlTranslation(string? json, IReadOnlyList<HtmlProblem> problems, Dictionary<string, HtmlSourcePosition> sources)
+        {
+            Json = json;
+            Problems = problems;
+            _sources = sources;
+        }
+
+        /// <summary>The prototype document, or null when there are problems.</summary>
+        public string? Json { get; }
+
+        public IReadOnlyList<HtmlProblem> Problems { get; }
+
+        /// <summary>Where the JSON at <paramref name="jsonPath"/> (as the loader reports it, for example
+        /// <c>$.screens[0].root.children[1].text</c>) came from, by the longest emitted path that is a prefix of it.</summary>
+        public bool TryGetSource(string jsonPath, out HtmlSourcePosition position)
+        {
+            var p = jsonPath;
+            while (true)
+            {
+                if (_sources.TryGetValue(p, out position))
+                {
+                    return true;
+                }
+
+                var cut = Math.Max(p.LastIndexOf('.'), p.LastIndexOf('['));
+                if (cut <= 0)
+                {
+                    position = default;
+                    return false;
+                }
+
+                p = p.Substring(0, cut);
+            }
+        }
+    }
+
+    /// <summary>Turns the first HTML and CSS subset of #369 into prototype JSON (the format of prototype-format.md). Every
+    /// element, attribute and property value outside the subset is a problem at its line and column; nothing is dropped silently.</summary>
+    public static class HtmlPrototype
+    {
+        public static HtmlTranslation Translate(string html, Func<string, string?>? stylesheet = null)
+        {
+            var doc = HtmlDocument.Load(html, stylesheet);
+            var t = new Translator(doc);
+            return t.Run();
+        }
+
+        /// <summary>The node kinds the translator can emit, and the properties each can carry beyond <see cref="CommonProperties"/>.
+        /// Held to <c>PrototypeVocabulary</c> by a test.</summary>
+        internal static readonly Dictionary<string, string[]> EmittedKinds = new Dictionary<string, string[]>
+        {
+            ["vstack"] = new[] { "gap", "align", "justify" },
+            ["hstack"] = new[] { "gap", "align", "justify" },
+            ["text"] = new[] { "text", "fontSize", "color", "align", "weight", "face" },
+            ["button"] = new[] { "text", "style" },
+            ["image"] = new[] { "source" },
+            ["checkbox"] = new[] { "label" },
+            ["textInput"] = new[] { "placeholder", "fontSize" },
+        };
+
+        /// <summary>The properties any emitted node can carry besides its kind and kind-specific ones, with "action", "bind" and "children".</summary>
+        internal static readonly string[] CommonProperties =
+        {
+            "padding", "paddingY", "background", "border", "borderWidth", "borderRadius", "width", "height", "tooltip",
+            "hoverBackground", "id", "action", "bind", "children",
+        };
+
+        /// <summary>The colour roles the translator accepts as var(--Role); a copy of the format's, held equal by a test.</summary>
+        internal static string[] ColorRoles => CssValues.Roles;
+
+        private sealed class TProp
+        {
+            public TProp(string name, string raw, Loc pos)
+            {
+                Name = name;
+                Raw = raw;
+                Pos = pos;
+            }
+
+            public string Name { get; }
+
+            public string Raw { get; }
+
+            public Loc Pos { get; }
+        }
+
+        private sealed class TNode
+        {
+            public TNode(string kind, Loc pos)
+            {
+                Kind = kind;
+                Pos = pos;
+            }
+
+            public string Kind { get; set; }
+
+            public Loc Pos { get; }
+
+            public List<TProp> Props { get; } = new List<TProp>();
+
+            public List<TNode> Children { get; } = new List<TNode>();
+
+            public void Set(string name, string raw, Loc pos)
+            {
+                Props.RemoveAll(p => p.Name == name);
+                Props.Add(new TProp(name, raw, pos));
+            }
+
+            public bool Has(string name) => Props.Any(p => p.Name == name);
+        }
+
+        private sealed class Translator
+        {
+            private static readonly string[] TextProps = { "color", "font-size", "font-weight", "font-family", "text-align" };
+            private static readonly string[] FlexProps = { "flex-direction", "gap", "justify-content", "align-items" };
+
+            private readonly HtmlDocument _doc;
+            private readonly List<HtmlProblem> _problems = new List<HtmlProblem>();
+            private readonly HashSet<string> _seen = new HashSet<string>();
+            private readonly Dictionary<string, HtmlElement> _checkboxLabels = new Dictionary<string, HtmlElement>();
+            private readonly HashSet<HtmlElement> _consumed = new HashSet<HtmlElement>();
+            private HtmlElement? _body;
+
+            public Translator(HtmlDocument doc)
+            {
+                _doc = doc;
+            }
+
+            public HtmlTranslation Run()
+            {
+                foreach (var p in _doc.Problems)
+                {
+                    AddProblem(p);
+                }
+
+                foreach (var label in _doc.Root.Descendants().Where(e => e.Name == "label"))
+                {
+                    var target = label.Attr("for")?.Value;
+                    if (target != null && _doc.Root.Descendants().Any(e => e.Name == "input" && e.Id == target && InputType(e) == "checkbox"))
+                    {
+                        if (!_checkboxLabels.ContainsKey(target))
+                        {
+                            _checkboxLabels[target] = label;
+                        }
+
+                        _consumed.Add(label);
+                    }
+                }
+
+                var sources = new Dictionary<string, HtmlSourcePosition>();
+                string? json = null;
+                _body = FindBody();
+                if (_body != null)
+                {
+                    json = Document(_body, sources);
+                }
+
+                if (_problems.Count > 0)
+                {
+                    json = null;
+                }
+
+                return new HtmlTranslation(json, _problems, sources);
+            }
+
+            private HtmlElement? FindBody()
+            {
+                HtmlElement? body = null;
+                foreach (var top in _doc.Root.Children)
+                {
+                    if (top is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text))
+                        {
+                            Problem(t.Pos, "text", "text outside <body>");
+                        }
+
+                        continue;
+                    }
+
+                    var el = (HtmlElement)top;
+                    if (el.Name == "html")
+                    {
+                        foreach (var inner in el.Children)
+                        {
+                            if (inner is HtmlText it)
+                            {
+                                if (!IsBlank(it.Text))
+                                {
+                                    Problem(it.Pos, "text", "text outside <body>");
+                                }
+
+                                continue;
+                            }
+
+                            var ie = (HtmlElement)inner;
+                            if (ie.Name == "head")
+                            {
+                                foreach (var h in ie.Children.OfType<HtmlElement>().Where(h => !IsFurniture(h.Name)))
+                                {
+                                    Problem(h.Pos, h.Name, "element <" + h.Name + "> is not supported in <head>");
+                                }
+                            }
+                            else if (ie.Name == "body")
+                            {
+                                body = TakeBody(body, ie);
+                            }
+                            else if (!IsFurniture(ie.Name))
+                            {
+                                Problem(ie.Pos, ie.Name, "element <" + ie.Name + "> is not supported here, only <head> and <body>");
+                            }
+                        }
+                    }
+                    else if (el.Name == "body")
+                    {
+                        body = TakeBody(body, el);
+                    }
+                    else if (!IsFurniture(el.Name))
+                    {
+                        Problem(el.Pos, el.Name, "element <" + el.Name + "> is not supported outside <body>");
+                    }
+                }
+
+                if (body == null)
+                {
+                    Problem(new Loc(null, 1, 1), "body", "the document has no <body>");
+                }
+
+                return body;
+            }
+
+            private HtmlElement TakeBody(HtmlElement? have, HtmlElement found)
+            {
+                if (have != null)
+                {
+                    Problem(found.Pos, "body", "a second <body>");
+                    return have;
+                }
+
+                return found;
+            }
+
+            private static bool IsFurniture(string name) => name == "head" || name == "title" || name == "meta" || name == "style" || name == "link";
+
+            private string? Document(HtmlElement body, Dictionary<string, HtmlSourcePosition> sources)
+            {
+                CheckAttrs(body);
+                var map = new Dictionary<string, Loc>();
+                map["$"] = body.Pos;
+                var width = BodySize(body, "width", out var wRaw, out var wPos);
+                var height = BodySize(body, "height", out var hRaw, out var hPos);
+                map["$.width"] = wPos;
+                map["$.height"] = hPos;
+
+                var screens = new List<(string id, string title, TNode root, Loc pos, Loc idPos, Loc titlePos)>();
+                var sections = body.Children.OfType<HtmlElement>().Where(e => e.Name == "section" && e.Attr("data-screen") != null).ToList();
+                if (sections.Count > 0)
+                {
+                    foreach (var child in body.Children)
+                    {
+                        if (child is HtmlText t)
+                        {
+                            if (!IsBlank(t.Text))
+                            {
+                                Problem(t.Pos, "text", "the body mixes screen sections with other content");
+                            }
+                        }
+                        else if (child is HtmlElement e && !sections.Contains(e) && !IsFurniture(e.Name))
+                        {
+                            Problem(e.Pos, e.Name, "the body mixes screen sections with other content");
+                        }
+                    }
+
+                    foreach (var kv in body.Style)
+                    {
+                        if (kv.Value.Inherited || kv.Key == "width" || kv.Key == "height" || Array.IndexOf(TextProps, kv.Key) >= 0)
+                        {
+                            continue;
+                        }
+
+                        Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' on <body> has no effect when the body holds screens, put it on the section");
+                    }
+
+                    foreach (var s in sections)
+                    {
+                        var idAttr = s.Attr("id");
+                        var dataScreen = s.Attr("data-screen")!;
+                        var id = idAttr?.Value ?? "";
+                        if (idAttr == null || !HasValue(idAttr))
+                        {
+                            Problem(s.Pos, "section", "a screen section needs an id");
+                            id = "";
+                        }
+                        else if (!IsNodeId(id))
+                        {
+                            Problem(idAttr.ValuePos, "id", "screen id '" + id + "' may hold only letters, digits, '-' and '_'");
+                        }
+
+                        var root = Translate(s, null, true) ?? new TNode("vstack", s.Pos);
+                        var title = dataScreen.HasValue && dataScreen.Value.Trim().Length > 0 ? dataScreen.Value.Trim() : id;
+                        screens.Add((id, title, root, s.Pos, idAttr?.Pos ?? s.Pos, dataScreen.Pos));
+                    }
+                }
+                else
+                {
+                    var root = Translate(body, null, true) ?? new TNode("vstack", body.Pos);
+                    root.Props.RemoveAll(p => p.Name == "width" || p.Name == "height");
+                    screens.Add(("main", "main", root, body.Pos, body.Pos, body.Pos));
+                }
+
+                var sb = new StringBuilder();
+                sb.Append("{\"width\":").Append(wRaw).Append(",\"height\":").Append(hRaw);
+                sb.Append(",\"entry\":").Append(Str(screens[0].id)).Append(",\"screens\":[");
+                map["$.entry"] = screens[0].pos;
+                map["$.screens"] = body.Pos;
+                for (var i = 0; i < screens.Count; i++)
+                {
+                    var s = screens[i];
+                    var path = "$.screens[" + i.ToString(CultureInfo.InvariantCulture) + "]";
+                    if (i > 0)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append("{\"id\":").Append(Str(s.id)).Append(",\"title\":").Append(Str(s.title)).Append(",\"root\":");
+                    map[path] = s.pos;
+                    map[path + ".id"] = s.idPos;
+                    map[path + ".title"] = s.titlePos;
+                    WriteNode(sb, s.root, path + ".root", map);
+                    sb.Append('}');
+                }
+
+                sb.Append("]}");
+                _ = width;
+                _ = height;
+                foreach (var kv in map)
+                {
+                    sources[kv.Key] = new HtmlSourcePosition(kv.Value.File, kv.Value.Line, kv.Value.Column);
+                }
+
+                return sb.ToString();
+            }
+
+            private double BodySize(HtmlElement body, string name, out string raw, out Loc pos)
+            {
+                raw = "0";
+                pos = body.Pos;
+                if (!body.Style.TryGetValue(name, out var sv) || sv.Inherited)
+                {
+                    Problem(body.Pos, "body", "<body> needs a " + name + " in px, which is the document's " + name);
+                    return 0;
+                }
+
+                pos = sv.Pos;
+                if (!Len(sv, out var px) || px <= 0)
+                {
+                    if (px <= 0 && sv.Text.Trim().ToLowerInvariant() != "auto")
+                    {
+                        Problem(sv.ValuePos, name, "the document " + name + " must be greater than zero");
+                    }
+                    else if (sv.Text.Trim().ToLowerInvariant() == "auto")
+                    {
+                        Problem(sv.ValuePos, name, "the document " + name + " must be in px, not auto");
+                    }
+
+                    return 0;
+                }
+
+                raw = Num(px);
+                return px;
+            }
+
+            // ---------- elements ----------
+
+            private TNode? Translate(HtmlElement el, string? parentAxis, bool screenRoot = false)
+            {
+                switch (el.Name)
+                {
+                    case "div": case "section": case "header": case "footer": case "nav": case "main":
+                        return Container(el, parentAxis, screenRoot);
+                    case "body" when el == _body:
+                        return Container(el, parentAxis, true);
+                    case "p": case "span": case "label": case "h1": case "h2": case "h3":
+                        return TextElement(el, parentAxis);
+                    case "button":
+                        return Button(el, parentAxis, false);
+                    case "a":
+                        return Button(el, parentAxis, true);
+                    case "img":
+                        return Image(el, parentAxis);
+                    case "input":
+                        return Input(el, parentAxis);
+                    default:
+                        Problem(el.Pos, el.Name, "element <" + el.Name + "> is not supported");
+                        return null;
+                }
+            }
+
+            private TNode? Container(HtmlElement el, string? parentAxis, bool screenRoot)
+            {
+                CheckAttrs(el, screenRoot && el.Name == "section" ? new[] { "data-screen" } : new string[0], screenRoot);
+                if (el.Children.OfType<HtmlText>().Any(t => !IsBlank(t.Text)) && !el.Children.OfType<HtmlElement>().Any(c => !IsFurniture(c.Name)))
+                {
+                    var tn = new TNode("text", el.Pos);
+                    SetText(tn, el);
+                    Finish(tn, el, parentAxis, false, TextMode.Emit, !screenRoot || el.Name == "body");
+                    return tn;
+                }
+
+                var node = new TNode("vstack", el.Pos);
+                var axis = Layout(node, el, true);
+                var firstText = true;
+                foreach (var child in el.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text) && firstText)
+                        {
+                            firstText = false;
+                            Problem(t.Pos, "text", "text beside element children is not supported (inline formatting beyond runs of text)");
+                        }
+
+                        continue;
+                    }
+
+                    var c = (HtmlElement)child;
+                    if (IsFurniture(c.Name) || _consumed.Contains(c))
+                    {
+                        continue;
+                    }
+
+                    var cn = Translate(c, axis);
+                    if (cn != null)
+                    {
+                        node.Children.Add(cn);
+                    }
+                }
+
+                Finish(node, el, parentAxis, true, TextMode.Inherit, !screenRoot || el.Name == "body");
+                return node;
+            }
+
+            private TNode? TextElement(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, el.Name == "label" ? new[] { "for" } : new string[0]);
+                if (el.Name == "label")
+                {
+                    var wrapped = el.Children.OfType<HtmlElement>().FirstOrDefault(c => c.Name == "input" && InputType(c) == "checkbox");
+                    if (wrapped != null)
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var child in el.Children)
+                        {
+                            if (child is HtmlText t)
+                            {
+                                sb.Append(t.Text);
+                            }
+                            else if (child != wrapped)
+                            {
+                                Problem(((HtmlElement)child).Pos, ((HtmlElement)child).Name, "only text and the checkbox may sit in a label around a checkbox");
+                            }
+                        }
+
+                        var cb = Checkbox(wrapped, parentAxis, Collapse(sb.ToString()), FirstTextPos(el));
+                        if (cb != null)
+                        {
+                            ApplyCommon(cb, el);
+                        }
+
+                        return cb;
+                    }
+                }
+
+                var offending = el.Children.OfType<HtmlElement>().FirstOrDefault();
+                if (offending != null)
+                {
+                    Problem(offending.Pos, offending.Name, "<" + offending.Name + "> inside <" + el.Name + "> is not supported (inline formatting beyond runs of text)");
+                    return null;
+                }
+
+                var tn = new TNode("text", el.Pos);
+                SetText(tn, el);
+                if (el.Name == "h1" || el.Name == "h2" || el.Name == "h3")
+                {
+                    tn.Set("fontSize", Num(el.Name == "h1" ? 28 : el.Name == "h2" ? 22 : 18), el.Pos);
+                    tn.Set("weight", "\"bold\"", el.Pos);
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.Emit, true);
+                return tn;
+            }
+
+            private TNode? Button(HtmlElement el, string? parentAxis, bool link)
+            {
+                CheckAttrs(el, link ? new[] { "href" } : new[] { "onclick" });
+                var tn = new TNode("button", el.Pos);
+                var offending = el.Children.OfType<HtmlElement>().FirstOrDefault();
+                if (offending != null)
+                {
+                    Problem(offending.Pos, offending.Name, "<" + offending.Name + "> inside <" + el.Name + "> is not supported, a button holds text only");
+                }
+
+                SetText(tn, el);
+                if (link)
+                {
+                    tn.Set("style", "\"link\"", el.Pos);
+                    var href = el.Attr("href");
+                    if (href == null || !href.HasValue)
+                    {
+                        Problem(el.Pos, "a", "<a> needs an href='#screen'");
+                    }
+                    else if (href.Value.Length > 1 && href.Value[0] == '#' && IsNodeId(href.Value.Substring(1)))
+                    {
+                        tn.Set("action", Str("goto:" + href.Value.Substring(1)), href.Pos);
+                    }
+                    else
+                    {
+                        Problem(href.ValuePos, "href", "href '" + href.Value + "' is not supported, only '#screen' links");
+                    }
+                }
+                else
+                {
+                    var onclick = el.Attr("onclick");
+                    if (onclick != null)
+                    {
+                        if (IsNodeId(onclick.Value))
+                        {
+                            tn.Set("action", Str("call:" + onclick.Value), onclick.Pos);
+                        }
+                        else
+                        {
+                            Problem(onclick.ValuePos, "onclick", "onclick '" + onclick.Value + "' is not a call name (letters, digits, '-' and '_')");
+                        }
+                    }
+                    else if (el.Id != null && IsNodeId(el.Id))
+                    {
+                        tn.Set("action", Str("call:" + el.Id), el.Attr("id")!.Pos);
+                    }
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.Themed, true);
+                return tn;
+            }
+
+            private TNode? Image(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, new[] { "src", "width", "height", "alt" });
+                var tn = new TNode("image", el.Pos);
+                var src = el.Attr("src");
+                if (src == null || src.Value.Length == 0)
+                {
+                    Problem(el.Pos, "img", "<img> needs a src");
+                }
+                else
+                {
+                    tn.Set("source", Str(src.Value), src.Pos);
+                }
+
+                foreach (var dim in new[] { "width", "height" })
+                {
+                    var a = el.Attr(dim);
+                    if (a == null)
+                    {
+                        continue;
+                    }
+
+                    var text = a.Value.Trim().ToLowerInvariant();
+                    if (text.EndsWith("px", StringComparison.Ordinal))
+                    {
+                        text = text.Substring(0, text.Length - 2);
+                    }
+
+                    if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var px) && px >= 0 && !double.IsInfinity(px) && text.Length > 0 && char.IsDigit(text[text.Length - 1]))
+                    {
+                        tn.Set(dim, Num(px), a.Pos);
+                    }
+                    else
+                    {
+                        Problem(a.ValuePos, dim, "image " + dim + " '" + a.Value + "' is not a number of px");
+                    }
+                }
+
+                var alt = el.Attr("alt");
+                if (alt != null && alt.Value.Length > 0)
+                {
+                    tn.Set("tooltip", Str(alt.Value), alt.Pos);
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.None, true);
+                return tn;
+            }
+
+            private TNode? Input(HtmlElement el, string? parentAxis)
+            {
+                var type = InputType(el);
+                if (type == "checkbox")
+                {
+                    string? label = null;
+                    var pos = el.Pos;
+                    if (el.Id != null && _checkboxLabels.TryGetValue(el.Id, out var l))
+                    {
+                        var off = l.Children.OfType<HtmlElement>().FirstOrDefault();
+                        if (off != null)
+                        {
+                            Problem(off.Pos, off.Name, "<" + off.Name + "> inside <label> is not supported (inline formatting beyond runs of text)");
+                        }
+
+                        label = Collapse(string.Concat(l.Children.OfType<HtmlText>().Select(t => t.Text)));
+                        pos = FirstTextPos(l);
+                    }
+
+                    return Checkbox(el, parentAxis, label, pos);
+                }
+
+                if (type != "text")
+                {
+                    var typeAttr = el.Attr("type")!;
+                    Problem(typeAttr.ValuePos, "input", "<input type='" + typeAttr.Value + "'> is not supported, only checkbox and text");
+                    return null;
+                }
+
+                CheckAttrs(el, new[] { "type", "name", "placeholder" });
+                var tn = new TNode("textInput", el.Pos);
+                var name = el.Attr("name");
+                if (name != null)
+                {
+                    Bind(tn, name);
+                }
+
+                var ph = el.Attr("placeholder");
+                if (ph != null)
+                {
+                    tn.Set("placeholder", Str(ph.Value), ph.Pos);
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.Input, true);
+                return tn;
+            }
+
+            private TNode? Checkbox(HtmlElement el, string? parentAxis, string? label, Loc labelPos)
+            {
+                CheckAttrs(el, new[] { "type", "name" });
+                var tn = new TNode("checkbox", el.Pos);
+                if (label == null)
+                {
+                    Problem(el.Pos, "input", "a checkbox needs a label: wrap it in a <label>, or point a <label for> at its id");
+                }
+                else
+                {
+                    tn.Set("label", Str(label), labelPos);
+                }
+
+                var name = el.Attr("name");
+                if (name != null)
+                {
+                    Bind(tn, name);
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.None, true);
+                return tn;
+            }
+
+            private void Bind(TNode tn, HtmlAttribute name)
+            {
+                var v = name.Value;
+                if (v.Length > 0 && !char.IsDigit(v[0]) && v.All(c => c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+                {
+                    tn.Set("bind", Str(v), name.Pos);
+                }
+                else
+                {
+                    Problem(name.ValuePos, "name", "name '" + v + "' is not a state name (letters, digits and '_', not starting with a digit)");
+                }
+            }
+
+            private static string InputType(HtmlElement el)
+            {
+                var t = el.Attr("type");
+                return t == null ? "text" : t.Value.Trim().ToLowerInvariant();
+            }
+
+            // ---------- the shared parts of a node ----------
+
+            private enum TextMode { Emit, Inherit, Themed, None, Input }
+
+            private void SetText(TNode tn, HtmlElement el)
+            {
+                var text = Collapse(string.Concat(el.Children.OfType<HtmlText>().Select(t => t.Text)));
+                tn.Set("text", Str(text), FirstTextPos(el));
+            }
+
+            private static Loc FirstTextPos(HtmlElement el)
+            {
+                var t = el.Children.OfType<HtmlText>().FirstOrDefault();
+                return t != null ? t.Pos : el.Pos;
+            }
+
+            private void Finish(TNode tn, HtmlElement el, string? parentAxis, bool container, TextMode mode, bool emitId)
+            {
+                if (!container)
+                {
+                    // display and the flex properties are checked here for a leaf; a container did it in Layout.
+                    Layout(tn, el, false);
+                }
+
+                ApplyCommon(tn, el);
+                Grow(tn, el, parentAxis);
+                TextStyle(tn, el, mode);
+                if (emitId && el.Id != null)
+                {
+                    if (IsNodeId(el.Id))
+                    {
+                        tn.Set("id", Str(el.Id), el.Attr("id")!.Pos);
+                    }
+                    else
+                    {
+                        Problem(el.Attr("id")!.ValuePos, "id", "id '" + el.Id + "' may hold only letters, digits, '-' and '_'");
+                    }
+                }
+            }
+
+            /// <summary>Reads display and the flex properties. Returns the axis a flex container lays its children on
+            /// ("row" or "column"), or null for block flow and for any leaf.</summary>
+            private string? Layout(TNode tn, HtmlElement el, bool container)
+            {
+                var flex = false;
+                if (el.Style.TryGetValue("display", out var d))
+                {
+                    var v = d.Text.Trim().ToLowerInvariant();
+                    if (v == "flex")
+                    {
+                        flex = true;
+                        if (!container)
+                        {
+                            Problem(d.ValuePos, "display", "display:flex has no effect on <" + el.Name + ">, which holds text or is a control");
+                        }
+                    }
+                    else if (v != "block")
+                    {
+                        Problem(d.ValuePos, "display", "display '" + d.Text.Trim() + "' is not block or flex");
+                    }
+                }
+
+                var useful = container && flex;
+                foreach (var name in FlexProps)
+                {
+                    if (el.Style.TryGetValue(name, out var sv) && !useful)
+                    {
+                        Problem(sv.Pos, name, "property '" + name + "' needs display:flex on a container");
+                    }
+                }
+
+                if (!useful)
+                {
+                    return null;
+                }
+
+                var column = false;
+                if (el.Style.TryGetValue("flex-direction", out var dir))
+                {
+                    var v = dir.Text.Trim().ToLowerInvariant();
+                    if (v == "column")
+                    {
+                        column = true;
+                    }
+                    else if (v != "row")
+                    {
+                        Problem(dir.ValuePos, "flex-direction", "flex-direction '" + dir.Text.Trim() + "' is not row or column");
+                    }
+                }
+
+                tn.Kind = column ? "vstack" : "hstack";
+                if (el.Style.TryGetValue("gap", out var gap) && Len(gap, out var px))
+                {
+                    tn.Set("gap", Num(px), gap.Pos);
+                }
+
+                if (el.Style.TryGetValue("justify-content", out var j))
+                {
+                    var v = j.Text.Trim().ToLowerInvariant();
+                    var m = v == "start" || v == "flex-start" ? "start" : v == "center" ? "center" : v == "end" || v == "flex-end" ? "end" : v == "space-between" ? "spaceBetween" : null;
+                    if (m == null)
+                    {
+                        Problem(j.ValuePos, "justify-content", "justify-content '" + j.Text.Trim() + "' is not start, center, end or space-between");
+                    }
+                    else
+                    {
+                        tn.Set("justify", Str(m), j.Pos);
+                    }
+                }
+
+                if (el.Style.TryGetValue("align-items", out var a))
+                {
+                    var v = a.Text.Trim().ToLowerInvariant();
+                    var m = v == "start" || v == "flex-start" ? "start" : v == "center" ? "center" : v == "end" || v == "flex-end" ? "end" : null;
+                    if (m == null)
+                    {
+                        Problem(a.ValuePos, "align-items", "align-items '" + a.Text.Trim() + "' is not start, center or end");
+                    }
+                    else
+                    {
+                        tn.Set("align", Str(m), a.Pos);
+                    }
+                }
+
+                return column ? "column" : "row";
+            }
+
+            private void Grow(TNode tn, HtmlElement el, string? parentAxis)
+            {
+                if (!el.Style.TryGetValue("flex-grow", out var sv))
+                {
+                    return;
+                }
+
+                if (!double.TryParse(sv.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) || n < 0 || double.IsInfinity(n) || double.IsNaN(n))
+                {
+                    Problem(sv.ValuePos, "flex-grow", "flex-grow '" + sv.Text.Trim() + "' is not a number of zero or more");
+                    return;
+                }
+
+                if (parentAxis == null)
+                {
+                    Problem(sv.Pos, "flex-grow", "flex-grow needs a parent with display:flex");
+                    return;
+                }
+
+                if (n == 0)
+                {
+                    return;
+                }
+
+                var prop = parentAxis == "row" ? "width" : "height";
+                if (tn.Has(prop))
+                {
+                    Problem(sv.Pos, "flex-grow", "flex-grow and " + prop + " both set the " + prop + " along the parent's axis");
+                    return;
+                }
+
+                tn.Set(prop, Str("star:" + Num(n)), sv.Pos);
+            }
+
+            private void ApplyCommon(TNode tn, HtmlElement el)
+            {
+                var s = el.Style;
+                foreach (var dim in new[] { "width", "height" })
+                {
+                    if (s.TryGetValue(dim, out var sv))
+                    {
+                        if (sv.Text.Trim().ToLowerInvariant() == "auto")
+                        {
+                            tn.Set(dim, "\"auto\"", sv.Pos);
+                        }
+                        else if (Len(sv, out var px))
+                        {
+                            tn.Set(dim, Num(px), sv.Pos);
+                        }
+                    }
+                }
+
+                if (s.TryGetValue("padding", out var pad))
+                {
+                    Padding(tn, pad);
+                }
+
+                if (s.TryGetValue("background", out var bg) && Col(bg, out var c1))
+                {
+                    tn.Set("background", Str(c1), bg.Pos);
+                }
+
+                if (s.TryGetValue("background-color", out var bgc) && Col(bgc, out var c2))
+                {
+                    tn.Set("background", Str(c2), bgc.Pos);
+                }
+
+                Border(tn, s);
+                if (s.TryGetValue("border-radius", out var br))
+                {
+                    var parts = Split(br.Text);
+                    if (parts.Count == 1)
+                    {
+                        if (Len(br, out var px))
+                        {
+                            tn.Set("borderRadius", Num(px), br.Pos);
+                        }
+                    }
+                    else
+                    {
+                        Problem(br.ValuePos, "border-radius", "border-radius takes one length");
+                    }
+                }
+
+                foreach (var kv in el.HoverStyle)
+                {
+                    if (kv.Key == "background-color")
+                    {
+                        if (Col(kv.Value, out var hc))
+                        {
+                            tn.Set("hoverBackground", Str(hc), kv.Value.Pos);
+                        }
+                    }
+                    else
+                    {
+                        Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' under :hover is not supported, only background-color");
+                    }
+                }
+            }
+
+            private void Padding(TNode tn, StyleValue sv)
+            {
+                var parts = Split(sv.Text);
+                var values = new List<double>();
+                foreach (var p in parts)
+                {
+                    if (!Len(new StyleValue(p, sv.Pos, sv.ValuePos, false), out var px))
+                    {
+                        return;
+                    }
+
+                    values.Add(px);
+                }
+
+                double vertical, horizontal;
+                if (values.Count == 1)
+                {
+                    vertical = horizontal = values[0];
+                }
+                else if (values.Count == 2)
+                {
+                    vertical = values[0];
+                    horizontal = values[1];
+                }
+                else if (values.Count == 3 && values[0] == values[2])
+                {
+                    vertical = values[0];
+                    horizontal = values[1];
+                }
+                else if (values.Count == 4 && values[0] == values[2] && values[1] == values[3])
+                {
+                    vertical = values[0];
+                    horizontal = values[1];
+                }
+                else
+                {
+                    Problem(sv.ValuePos, "padding", parts.Count > 4 ? "padding takes one to four values" : "padding with uneven sides is not supported, only one value or a vertical and a horizontal one");
+                    return;
+                }
+
+                tn.Set("padding", Num(horizontal), sv.Pos);
+                if (vertical != horizontal)
+                {
+                    tn.Set("paddingY", Num(vertical), sv.Pos);
+                }
+            }
+
+            private void Border(TNode tn, Dictionary<string, StyleValue> s)
+            {
+                string? colour = null;
+                string? width = null;
+                var none = false;
+                Loc colourPos = default, widthPos = default;
+                if (s.TryGetValue("border", out var b))
+                {
+                    var parts = Split(b.Text);
+                    var hasLen = false;
+                    var hasColour = false;
+                    var hasStyle = false;
+                    foreach (var part in parts)
+                    {
+                        var lower = part.ToLowerInvariant();
+                        if (lower == "solid" || lower == "none")
+                        {
+                            hasStyle = true;
+                            none = lower == "none";
+                        }
+                        else if (lower == "dashed" || lower == "dotted" || lower == "double" || lower == "groove" || lower == "ridge" || lower == "inset" || lower == "outset" || lower == "hidden")
+                        {
+                            Problem(b.ValuePos, "border", "border style '" + part + "' is not solid or none");
+                            return;
+                        }
+                        else if (lower.Length > 0 && (char.IsDigit(lower[0]) || lower[0] == '.'))
+                        {
+                            if (hasLen)
+                            {
+                                Problem(b.ValuePos, "border", "border takes one width, one style and one colour");
+                                return;
+                            }
+
+                            hasLen = true;
+                            if (!Len(new StyleValue(part, b.Pos, b.ValuePos, false), out var px))
+                            {
+                                return;
+                            }
+
+                            width = Num(px);
+                            widthPos = b.Pos;
+                        }
+                        else
+                        {
+                            if (hasColour)
+                            {
+                                Problem(b.ValuePos, "border", "border takes one width, one style and one colour");
+                                return;
+                            }
+
+                            hasColour = true;
+                            if (!Col(new StyleValue(part, b.Pos, b.ValuePos, false), out var c))
+                            {
+                                return;
+                            }
+
+                            colour = c;
+                            colourPos = b.Pos;
+                        }
+                    }
+
+                    if (!none && (!hasLen || !hasStyle || !hasColour))
+                    {
+                        Problem(b.ValuePos, "border", "border needs a width, 'solid' and a colour, as in '1px solid #888'");
+                        return;
+                    }
+                }
+
+                if (s.TryGetValue("border-width", out var bw))
+                {
+                    if (Split(bw.Text).Count != 1)
+                    {
+                        Problem(bw.ValuePos, "border-width", "border-width takes one length");
+                        return;
+                    }
+
+                    if (Len(bw, out var px))
+                    {
+                        width = Num(px);
+                        widthPos = bw.Pos;
+                    }
+                }
+
+                if (s.TryGetValue("border-style", out var bs))
+                {
+                    var v = bs.Text.Trim().ToLowerInvariant();
+                    if (v == "none")
+                    {
+                        none = true;
+                    }
+                    else if (v == "solid")
+                    {
+                        none = false;
+                    }
+                    else
+                    {
+                        Problem(bs.ValuePos, "border-style", "border style '" + bs.Text.Trim() + "' is not solid or none (one value)");
+                        return;
+                    }
+                }
+
+                if (s.TryGetValue("border-color", out var bc))
+                {
+                    if (Split(bc.Text).Count != 1 && !bc.Text.Trim().StartsWith("rgb", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Problem(bc.ValuePos, "border-color", "border-color takes one colour (per-side colours are not supported)");
+                        return;
+                    }
+
+                    if (Col(bc, out var c))
+                    {
+                        colour = c;
+                        colourPos = bc.Pos;
+                    }
+                }
+
+                if (none)
+                {
+                    return;
+                }
+
+                if (colour != null)
+                {
+                    tn.Set("border", Str(colour), colourPos);
+                }
+
+                if (width != null)
+                {
+                    tn.Set("borderWidth", width, widthPos);
+                }
+            }
+
+            private void TextStyle(TNode tn, HtmlElement el, TextMode mode)
+            {
+                foreach (var name in TextProps)
+                {
+                    if (!el.Style.TryGetValue(name, out var sv))
+                    {
+                        continue;
+                    }
+
+                    if (sv.Inherited)
+                    {
+                        var heading = el.Name == "h1" || el.Name == "h2" || el.Name == "h3";
+                        if (mode != TextMode.Emit || (heading && (name == "font-size" || name == "font-weight")))
+                        {
+                            continue;
+                        }
+                    }
+                    else if (mode == TextMode.Themed)
+                    {
+                        Problem(sv.Pos, name, "property '" + name + "' on <" + el.Name + "> is not supported, the themed control draws its own text");
+                        continue;
+                    }
+                    else if (mode == TextMode.None || (mode == TextMode.Input && name != "font-size"))
+                    {
+                        Problem(sv.Pos, name, "property '" + name + "' has no effect on <" + el.Name + ">");
+                        continue;
+                    }
+
+                    var emit = mode == TextMode.Emit || mode == TextMode.Input;
+                    switch (name)
+                    {
+                        case "color":
+                            if (Col(sv, out var c) && emit)
+                            {
+                                tn.Set("color", Str(c), sv.Pos);
+                            }
+
+                            break;
+                        case "font-size":
+                            if (Len(sv, out var px) && emit)
+                            {
+                                tn.Set("fontSize", Num(px), sv.Pos);
+                            }
+
+                            break;
+                        case "font-weight":
+                            var w = sv.Text.Trim().ToLowerInvariant();
+                            if (w == "bold" || w == "700")
+                            {
+                                if (emit)
+                                {
+                                    tn.Set("weight", "\"bold\"", sv.Pos);
+                                }
+                            }
+                            else if (w == "normal" || w == "400")
+                            {
+                                if (emit)
+                                {
+                                    tn.Set("weight", "\"regular\"", sv.Pos);
+                                }
+                            }
+                            else
+                            {
+                                Problem(sv.ValuePos, "font-weight", "font-weight '" + sv.Text.Trim() + "' is not bold, 700, normal or 400");
+                            }
+
+                            break;
+                        case "font-family":
+                            if (sv.Text.Trim().ToLowerInvariant() == "monospace")
+                            {
+                                if (emit)
+                                {
+                                    tn.Set("face", "\"mono\"", sv.Pos);
+                                }
+                            }
+                            else
+                            {
+                                Problem(sv.ValuePos, "font-family", "font-family '" + sv.Text.Trim() + "' is not monospace");
+                            }
+
+                            break;
+                        case "text-align":
+                            var al = sv.Text.Trim().ToLowerInvariant();
+                            var m = al == "left" || al == "start" ? "near" : al == "center" ? "center" : al == "right" || al == "end" ? "far" : null;
+                            if (m == null)
+                            {
+                                Problem(sv.ValuePos, "text-align", "text-align '" + sv.Text.Trim() + "' is not left, center or right");
+                            }
+                            else if (emit)
+                            {
+                                tn.Set("align", Str(m), sv.Pos);
+                            }
+
+                            break;
+                    }
+                }
+            }
+
+            // ---------- readers and small helpers ----------
+
+            private bool Len(StyleValue sv, out double px)
+            {
+                var tmp = new List<HtmlProblem>();
+                var ok = CssValues.TryReadLength(sv.Text, sv.ValuePos, tmp, out px);
+                foreach (var p in tmp)
+                {
+                    AddProblem(p);
+                }
+
+                return ok;
+            }
+
+            private bool Col(StyleValue sv, out string colour)
+            {
+                var tmp = new List<HtmlProblem>();
+                var ok = CssValues.TryReadColor(sv.Text, sv.ValuePos, tmp, out colour);
+                foreach (var p in tmp)
+                {
+                    AddProblem(p);
+                }
+
+                return ok;
+            }
+
+            /// <summary>Splits on white space outside parentheses.</summary>
+            private static List<string> Split(string text)
+            {
+                var parts = new List<string>();
+                var depth = 0;
+                var sb = new StringBuilder();
+                foreach (var ch in text.Trim())
+                {
+                    if (ch == '(')
+                    {
+                        depth++;
+                    }
+                    else if (ch == ')')
+                    {
+                        depth--;
+                    }
+
+                    if (depth == 0 && char.IsWhiteSpace(ch))
+                    {
+                        if (sb.Length > 0)
+                        {
+                            parts.Add(sb.ToString());
+                            sb.Clear();
+                        }
+                    }
+                    else
+                    {
+                        sb.Append(ch);
+                    }
+                }
+
+                if (sb.Length > 0)
+                {
+                    parts.Add(sb.ToString());
+                }
+
+                return parts;
+            }
+
+            private void CheckAttrs(HtmlElement el, string[]? allowed = null, bool screenRootId = false)
+            {
+                foreach (var a in el.Attributes)
+                {
+                    if (a.Name == "id" || a.Name == "class" || a.Name == "style" || (allowed != null && Array.IndexOf(allowed, a.Name) >= 0))
+                    {
+                        continue;
+                    }
+
+                    Problem(a.Pos, a.Name, "attribute '" + a.Name + "' is not supported on <" + el.Name + ">");
+                }
+            }
+
+            private static bool HasValue(HtmlAttribute a) => a.HasValue && a.Value.Length > 0;
+
+            private static bool IsNodeId(string v)
+            {
+                if (v.Length == 0)
+                {
+                    return false;
+                }
+
+                foreach (var c in v)
+                {
+                    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            private static bool IsBlank(string s)
+            {
+                foreach (var c in s)
+                {
+                    if (!(c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            private static string Collapse(string s)
+            {
+                var sb = new StringBuilder();
+                var space = false;
+                foreach (var c in s)
+                {
+                    if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f')
+                    {
+                        space = sb.Length > 0;
+                    }
+                    else
+                    {
+                        if (space)
+                        {
+                            sb.Append(' ');
+                            space = false;
+                        }
+
+                        sb.Append(c);
+                    }
+                }
+
+                return sb.ToString();
+            }
+
+            private void Problem(Loc pos, string subject, string message) => AddProblem(pos.Problem(subject, message));
+
+            private void AddProblem(HtmlProblem p)
+            {
+                if (_seen.Add((p.File ?? "") + "|" + p.Line + "|" + p.Column + "|" + p.Message))
+                {
+                    _problems.Add(p);
+                }
+            }
+
+            // ---------- JSON ----------
+
+            private static void WriteNode(StringBuilder sb, TNode n, string path, Dictionary<string, Loc> map)
+            {
+                map[path] = n.Pos;
+                map[path + ".kind"] = n.Pos;
+                sb.Append("{\"kind\":").Append(Str(n.Kind));
+                foreach (var p in n.Props)
+                {
+                    sb.Append(',').Append(Str(p.Name)).Append(':').Append(p.Raw);
+                    map[path + "." + p.Name] = p.Pos;
+                }
+
+                if (n.Children.Count > 0)
+                {
+                    sb.Append(",\"children\":[");
+                    map[path + ".children"] = n.Pos;
+                    for (var i = 0; i < n.Children.Count; i++)
+                    {
+                        if (i > 0)
+                        {
+                            sb.Append(',');
+                        }
+
+                        WriteNode(sb, n.Children[i], path + ".children[" + i.ToString(CultureInfo.InvariantCulture) + "]", map);
+                    }
+
+                    sb.Append(']');
+                }
+
+                sb.Append('}');
+            }
+
+            private static string Num(double d) => d.ToString("R", CultureInfo.InvariantCulture);
+
+            private static string Str(string s)
+            {
+                var sb = new StringBuilder("\"");
+                foreach (var c in s)
+                {
+                    switch (c)
+                    {
+                        case '"': sb.Append("\\\""); break;
+                        case '\\': sb.Append("\\\\"); break;
+                        case '\n': sb.Append("\\n"); break;
+                        case '\r': sb.Append("\\r"); break;
+                        case '\t': sb.Append("\\t"); break;
+                        default:
+                            if (c < 0x20)
+                            {
+                                sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                            }
+                            else
+                            {
+                                sb.Append(c);
+                            }
+
+                            break;
+                    }
+                }
+
+                return sb.Append('"').ToString();
+            }
+        }
+    }
+}
