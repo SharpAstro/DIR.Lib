@@ -670,7 +670,7 @@ public sealed class HtmlUiGeneratorTests
     [Fact]
     public void ANameBoundAsBothACheckboxAndATextInputIsDIRHTML003()
     {
-        var run = GenerateBody("<input type=\"checkbox\" name=\"mode\"><input type=\"text\" name=\"mode\">");
+        var run = GenerateBody("<label><input type=\"checkbox\" name=\"mode\"> Mode</label><input type=\"text\" name=\"mode\">");
 
         var d = run.Diagnostics.ShouldHaveSingleItem();
         d.Id.ShouldBe("DIRHTML003");
