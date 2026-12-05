@@ -18,6 +18,7 @@
             "children": [
               {
                 "kind": "grid",
+                "width": "star",
                 "columns": 3,
                 "gap": 6,
                 "children": [
@@ -31,6 +32,7 @@
               {
                 "kind": "wrap",
                 "gap": 6,
+                "width": "star",
                 "children": [
                   { "kind": "button", "text": "Alpha" },
                   { "kind": "button", "text": "Beta" },
@@ -47,6 +49,7 @@
                 "vertical": true,
                 "gap": 6,
                 "height": 70,
+                "width": "star",
                 "children": [
                   { "kind": "text", "text": "One" },
                   { "kind": "text", "text": "Two" },
