@@ -29,7 +29,7 @@ Every element also takes `id`, `class`, `style` and the global attributes below.
 
 | Element | Attributes | Becomes |
 |---|---|---|
-| `body` | none | the document: its `width` and `height` in px are required and are the document's size |
+| `body` | none | the document: for `Translate`, its `width` and `height` in px are required and are the document's size (`TranslateScreen` takes none, see One screen per file) |
 | `div` | `role`, `data-style` | `vstack`, or `hstack` / `vstack` by `display:flex`, `grid` by `display:grid`, `wrap` by `flex-wrap:wrap`, and a dock, overlay or modal by the rules in Containers; a `div` holding only text is a `text`; an empty `div` (no children, no text) is a `spacer`, and with a `background-color` a `box` of that colour; with `role="radiogroup"` a `buttonGroup` or `segmented`, see Controls (`role` and `data-style` are read on that form only) |
 | `section` | `data-screen` | a screen when the body holds sections (`id` required, `data-screen` is the title); else a `vstack` |
 | `header` | none | as `div` |
@@ -257,3 +257,8 @@ emits no source:
 - There is no margin, float, other position, other percentage or `em`: spacing is `gap` and `padding`.
 - An empty `div` is a spacer (or a box with a background): it takes no space of its own unless it has a `width`, `height` or `flex-grow`.
 - `width:100%` or `height:100%` is `star`, so it fills what is left across the parent's axis; along a flex parent's main axis a browser would overflow, so the translator asks for `flex-grow` instead.
+
+## Two more rules the translator enforces
+
+- A modal whose `dialog` carries `data-dismiss` must not also carry `data-action` on its container: both set the modal's action, so use one.
+- A radiogroup is its own form and cannot also be a dock (`data-dock`).
