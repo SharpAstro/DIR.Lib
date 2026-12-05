@@ -97,6 +97,51 @@ A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()` / `rgba()`, one of 
 `var(--Role)` for a palette role of `prototype-format.md`. The only unit is `px`; a unitless length is accepted only
 as 0.
 
+## At build time
+
+A `*.html` file can be translated while the project compiles, so its screens, calls and bound values are typed members
+and a mistake is a compile error at the HTML's line and column.
+
+1. Reference `DIR.Lib` (11.122 or later). Its package carries the generator and `DIR.Lib.Html` in `analyzers/`.
+2. List the pages, and every stylesheet they link, as AdditionalFiles (the stylesheet is found by its `href`, relative to the page):
+
+```xml
+<ItemGroup>
+  <AdditionalFiles Include="ui/settings.html" />
+  <AdditionalFiles Include="ui/settings.css" />
+  <AdditionalFiles Include="ui/toolbar.html" Namespace="MyApp.Panels" ClassName="MainToolbar" />
+</ItemGroup>
+```
+
+The class is a `public partial class` named for the file in PascalCase (`settings.html` gives `Settings`) in the project's
+`RootNamespace`; the AdditionalFiles metadata `Namespace` and `ClassName` override either. A project with no `*.html`
+AdditionalFiles is not affected.
+
+The generated class holds:
+
+- `PrototypeJson`, the translated prototype, and `Document`, the loaded document (read once on first use);
+- `Screens`, a constant per screen id;
+- `State`, the `PrototypeState` the instance owns, and `Play(renderer, theme, faces)` or `Play(renderer, theme, fontPath)`, which return a `PrototypePlayer<TSurface>` over it (several players share the state);
+- a `<Name>Clicked` event per call name (`onclick`, or a button `id`), raised from the player's `Called`;
+- a property per bound name (`bool` for a checkbox, `string` for a text input) and a `<Name>Changed` event.
+
+```csharp
+var settings = new Settings();
+settings.SaveClicked += () => Save(settings.UserName, settings.DarkMode);
+var player = settings.Play(renderer, theme, fontPath);
+```
+
+Every problem is an error diagnostic, at the HTML or linked stylesheet's line and column, and a file with an error
+emits no source:
+
+| Id | Meaning |
+| --- | --- |
+| `DIRHTML001` | The HTML cannot be translated: an element, attribute or CSS property outside the subset, a link to no screen, a duplicate id. |
+| `DIRHTML002` | Two names generate one member, including the fixed members and the class itself. |
+| `DIRHTML003` | A name is bound as both a checkbox and a text input. |
+| `DIRHTML004` | A file name, `Namespace` or `ClassName` metadata, or an id is no C# identifier once turned into a member name. |
+| `DIRHTML005` | Two HTML files would generate one source file name. |
+
 ## Where it differs from a browser
 
 - A container is a `vstack`: block flow stacks its children and each is as wide as its content, not as the page.

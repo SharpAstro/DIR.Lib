@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Proves a real consumer compiler loads the DIR.Lib package's HTML generator (#370): ui/*.html are AdditionalFiles,
+    and the typed members of the classes generated from them are used in Program.cs, so a generator that did not load
+    (CS8032, CS8784, CS8785, CS9057 are errors here) or did not see the Namespace and ClassName metadata fails the
+    build. It compiles only against the packed DIR.Lib nupkg, with no ProjectReference, and sits outside src/ so
+    Central Package Management does not apply. CI overrides the version with -p:DirLibVersion=<run-stamped version>.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HtmlUiCheck</RootNamespace>
+    <WarningsAsErrors>$(WarningsAsErrors);CS8032;CS8784;CS8785;CS9057</WarningsAsErrors>
+    <!-- Its own package folder, so a re-pack of the same version is never served from the global cache. -->
+    <RestorePackagesPath>$(MSBuildProjectDirectory)/obj/packages</RestorePackagesPath>
+    <DirLibVersion Condition="'$(DirLibVersion)' == ''">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Directory.Build.props')), '&lt;VersionMajorMinor&gt;([^&lt;]+)&lt;').Groups[1].Value).0</DirLibVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DIR.Lib" Version="$(DirLibVersion)" />
+    <!-- DIR.Lib's own dependency, named so its version is the one from this build's pack. -->
+    <PackageReference Include="DIR.Lib.Html" Version="$(DirLibVersion)" />
+  </ItemGroup>
+
+  <!-- Emptied of the two packages before every restore: a same-version re-pack must never be served stale. -->
+  <Target Name="FreshDirLibRestore" BeforeTargets="_GenerateRestoreGraph;Restore">
+    <RemoveDir Directories="$(RestorePackagesPath)/dir.lib;$(RestorePackagesPath)/dir.lib.html" />
+  </Target>
+
+  <ItemGroup>
+    <!-- settings.html links settings.css; the stylesheet is read as an AdditionalFile too. -->
+    <AdditionalFiles Include="ui/settings.html" />
+    <AdditionalFiles Include="ui/settings.css" />
+    <!-- One file takes its namespace and class name from metadata instead of RootNamespace and the file name. -->
+    <AdditionalFiles Include="ui/toolbar.html" Namespace="HtmlUiCheck.Panels" ClassName="MainToolbar" />
+    <AdditionalFiles Include="ui/toolbar.css" />
+  </ItemGroup>
+
+</Project>

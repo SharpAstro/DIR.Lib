@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.122
+
+Additive. #370: HTML for UI at build time. A `*.html` file listed as an AdditionalFile becomes a typed partial class.
+
+- `DIR.Lib.Html`: `HtmlTranslation` exposes `Screens`, `Calls` and `Binds` (each with its `HtmlSourcePosition`), the names generated code is typed from. The translator itself now reports the checks the loader makes of its output (a link to no screen, a screen id used twice, an `id` used twice on one screen), so a build-time translation that passes cannot be rejected by `Prototype.Load` at run time.
+- `PrototypeState.ValueChanged` (the name of the value that changed) and a `PrototypePlayer` constructor that plays over a `PrototypeState` the caller owns, so several players can share one state.
+- `DIR.Lib.SourceGenerators` gains `HtmlUiGenerator`: for each `*.html` AdditionalFile it emits `<FileName>.g.cs`, a partial class in the project's root namespace (the AdditionalFiles metadata `Namespace` and `ClassName` override both) holding the prototype JSON, `Document`, a `Play` method returning a `PrototypePlayer<TSurface>`, a `<Name>Clicked` event per call, a typed property and `<Name>Changed` event per bound name over a `State` the instance owns, and the screen ids as `Screens` constants. Every problem is an error diagnostic `DIRHTML001` to `DIRHTML005` at the HTML or linked stylesheet's line and column. Inert without `*.html` AdditionalFiles.
+- Packaging: the DIR.Lib package (and the Debug twin) carries `DIR.Lib.Html.dll` (netstandard2.0) in `analyzers/dotnet/cs` beside the generator, and its `buildTransitive` targets declare `CompilerVisibleItemMetadata` for AdditionalFiles `Namespace` and `ClassName`. Every consumer's compiler now loads the generator and `DIR.Lib.Html`.
+- Docs: an "At build time" section in `html-for-ui.md` with the diagnostics table, held to the generator's descriptors by `HtmlForUiDocTests`.
+- Tests and CI: `HtmlUiPackageTests`; `tools/html-ui-check` is a consumer built against the packed nupkg, run by a new CI step after Test.
+
 ## 11.121
 
 Additive. #369: HTML for UI. A prototype can be written as HTML and CSS.

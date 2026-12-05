@@ -1,0 +1,16 @@
+.bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: start;
+  width: 480px;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #888888;
+  border-radius: 6px;
+  background-color: var(--HeaderBg);
+}
+.title { color: var(--Accent); font-weight: 700; }
+.spacer { flex-grow: 1; }
+.tool { background-color: var(--PanelBg); }
+.tool:hover { background-color: var(--Selection); }

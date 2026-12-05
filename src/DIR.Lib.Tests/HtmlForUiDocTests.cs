@@ -94,4 +94,17 @@ public sealed class HtmlForUiDocTests
         text.ShouldContain("var(--Role)");
         HtmlPrototype.ColorRoles.Length.ShouldBe(17);
     }
+
+    [Fact]
+    public void TheDiagnosticsTableMatchesTheGeneratorsDescriptorsBothWays()
+    {
+        var listed = Rows("At build time").ToDictionary(r => Ticked(r[0]).Single(), r => r[1]);
+        var all = DIR.Lib.SourceGenerators.HtmlUiDiagnostics.All;
+        listed.Keys.Order().ToArray().ShouldBe(all.Select(d => d.Id).Order().ToArray());
+        foreach (var d in all)
+        {
+            listed[d.Id].ShouldNotBeNullOrWhiteSpace($"{d.Id} has a meaning in the table");
+            d.DefaultSeverity.ShouldBe(Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+        }
+    }
 }
