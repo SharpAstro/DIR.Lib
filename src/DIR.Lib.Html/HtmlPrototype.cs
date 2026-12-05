@@ -2220,8 +2220,10 @@ namespace DIR.Lib.Html
                     }
                 }
 
-                // A browser's own stylesheet makes form controls border-box, so a set width on one is its drawn width.
-                var borderBox = el.Name == "button" || el.Name == "select" || el.Name == "progress" || el.Name == "input" || el.Name == "textarea";
+                // A browser's own stylesheet makes a button, select, progress, checkbox and radio border-box, so a set width on
+                // one is its drawn width; a text input and a range stay content-box (checked in headless Edge).
+                var borderBox = el.Name == "button" || el.Name == "select" || el.Name == "progress"
+                    || (el.Name == "input" && InputType(el) is "checkbox" or "radio");
                 if (s.TryGetValue("box-sizing", out var bsz))
                 {
                     var bszv = bsz.Text.Trim().ToLowerInvariant();
