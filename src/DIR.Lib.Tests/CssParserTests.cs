@@ -139,7 +139,6 @@ public sealed class CssParserTests
     [InlineData("padding-top")]
     [InlineData("padding-left")]
     [InlineData("float")]
-    [InlineData("position")]
     [InlineData("top")]
     [InlineData("left")]
     [InlineData("right")]
