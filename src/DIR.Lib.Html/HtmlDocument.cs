@@ -84,7 +84,12 @@ namespace DIR.Lib.Html
     }
 
     /// <summary>A property's value as written and where it was declared. Inherited is true when the element took it from an ancestor.</summary>
-    internal readonly record struct StyleValue(string Text, Loc Pos, Loc ValuePos, bool Inherited);
+    internal readonly record struct StyleValue(string Text, Loc Pos, Loc ValuePos, bool Inherited)
+    {
+        /// <summary>True when the winning declaration came from a rule whose subject is the bare universal selector (a reset),
+        /// which lands on every element, so it says nothing about what was written for this one.</summary>
+        public bool Universal { get; init; }
+    }
 
     /// <summary>A parsed document: the element tree, styled by the cascade, and every problem found on the way.</summary>
     internal sealed class HtmlDocument
