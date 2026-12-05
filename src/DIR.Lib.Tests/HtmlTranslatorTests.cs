@@ -972,6 +972,39 @@ public sealed class HtmlTranslatorTests
         t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
     }
 
+    private const string TextReset = "<html><head><style>* { color: var(--BodyText); font-size: 14px; font-weight: bold; font-family: monospace; text-align: left; }</style></head>";
+
+    [Theory]
+    [InlineData("<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table>")]
+    [InlineData("<i data-icon=\"Pin\"></i>")]
+    [InlineData("<input type=\"range\">")]
+    [InlineData("<progress value=\"3\" max=\"10\"></progress>")]
+    [InlineData("<input type=\"text\">")]
+    [InlineData("<button>Go</button>")]
+    public void UniversalTextReset_IsNoProblem(string content)
+    {
+        var t = HtmlPrototype.Translate(TextReset + Body + content + "</body></html>", null);
+        t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
+    }
+
+    [Theory]
+    [InlineData("width: 80px;", "width")]
+    [InlineData("height: 20px;", "height")]
+    public void UniversalCellSize_IsNeitherAProblemNorEmittedOnACell(string decl, string prop)
+    {
+        var html = "<html><head><style>* { " + decl + " }</style></head>" + Body
+            + "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></body></html>";
+        var t = HtmlPrototype.Translate(html, null);
+        t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
+        var row = Child(Child(Root(Translate(html)), 0), 0);
+        var cell = Child(row, 0);
+        cell.TryGetProperty(prop, out _).ShouldBeFalse();
+        if (prop == "width")
+        {
+            row.TryGetProperty(prop, out _).ShouldBeFalse();
+        }
+    }
+
     [Theory]
     [InlineData("* { display: block; }")]
     [InlineData("* { width: auto; height: auto; }")]
