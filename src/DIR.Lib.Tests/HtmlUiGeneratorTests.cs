@@ -596,6 +596,17 @@ public sealed class HtmlUiGeneratorTests
         return Generate([Text(path, html)], Config("Demo", Metadata(path, ns, className)));
     }
 
+    [Fact]
+    public void ABindToTheReadOnlyTargetStateIsDIRHTML001AtTheName()
+    {
+        var run = GenerateBody("<input type=\"text\" name=\"target\">");
+
+        var d = run.Diagnostics.ShouldHaveSingleItem();
+        d.Id.ShouldBe("DIRHTML001");
+        d.GetMessage().ShouldContain("target");
+        run.Generated.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("<input type=\"text\" name=\"document\">", "Document")]
     [InlineData("<input type=\"text\" name=\"state\">", "State")]
@@ -605,6 +616,7 @@ public sealed class HtmlUiGeneratorTests
     [InlineData("<input type=\"text\" name=\"user_name\"><input type=\"text\" name=\"userName\">", "UserName")]
     [InlineData("<input type=\"text\" name=\"page\">", "Page")]
     [InlineData("<input type=\"text\" name=\"to_string\">", "ToString")]
+    [InlineData("<input type=\"text\" name=\"dir_html_value\">", "DirHtmlValueChanged")]
     public void TwoNamesForOneMemberAreDIRHTML002(string body, string member)
     {
         var run = GenerateBody(body);

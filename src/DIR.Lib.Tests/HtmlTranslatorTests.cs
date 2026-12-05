@@ -493,4 +493,57 @@ public sealed class HtmlTranslatorTests
         p.Message.ShouldContain("screen 'b' cannot be reached");
         p.Line.ShouldBe(3);
     }
+
+    [Fact]
+    public void Problem_ABindToTheReadOnlyTargetStateIsReportedAtTheNameValue()
+    {
+        var t = HtmlPrototype.Translate(Body + "
+<input type=\"text\" name=\"target\"></body>");
+
+        t.Json.ShouldBeNull();
+        var p = t.Problems.ShouldHaveSingleItem();
+        p.Message.ShouldContain("'target' is read-only");
+        p.Line.ShouldBe(2);
+    }
+
+    private static string FixtureHtml(string name) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Html", name + ".html"));
+
+    [Fact]
+    public void Names_FormFixture()
+    {
+        var t = HtmlPrototype.Translate(FixtureHtml("form"));
+        t.Problems.ShouldBeEmpty();
+
+        t.Screens.Select(s => s.Id).ShouldBe(["main"]);
+        t.Calls.Select(c => c.Name).ShouldBe(["create_account"]);
+        t.Calls[0].Position.Line.ShouldBe(12);
+        t.Binds.Select(b => (b.Name, b.Kind)).ShouldBe(
+            [("email", HtmlBindKind.Text), ("fullName", HtmlBindKind.Text), ("dark", HtmlBindKind.Checkbox), ("news", HtmlBindKind.Checkbox)]);
+        t.Binds.Select(b => b.Position.Line).ShouldBe([7, 9, 10, 11]);
+    }
+
+    [Fact]
+    public void Names_ScreensFixture()
+    {
+        var t = HtmlPrototype.Translate(FixtureHtml("screens"));
+        t.Problems.ShouldBeEmpty();
+
+        t.Screens.Select(s => s.Id).ShouldBe(["home", "about"]);
+        t.Screens.Select(s => s.Position.Line).ShouldBe([5, 10]);
+        t.Calls.ShouldBeEmpty();
+        t.Binds.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Names_ToolbarFixture()
+    {
+        var t = HtmlPrototype.Translate(FixtureHtml("toolbar"), href => href == "toolbar.css" ? File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "Html", "toolbar.css")) : null);
+        t.Problems.ShouldBeEmpty();
+
+        t.Screens.Select(s => s.Id).ShouldBe(["main"]);
+        t.Calls.ShouldBeEmpty();
+        t.Binds.ShouldBeEmpty();
+    }
 }
