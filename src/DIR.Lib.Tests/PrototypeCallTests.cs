@@ -15,6 +15,7 @@ public sealed class PrototypeCallTests
           "kind": "vstack", "children": [
             { "kind": "button", "id": "save", "text": "Save", "action": "call:save" },
             { "kind": "button", "id": "quiet", "text": "Quiet" },
+            { "kind": "button", "key": "nav", "text": "Nav", "action": "goto:other" },
             { "kind": "button", "text": "Anon", "key": "anon", "action": "call:anon" },
             { "kind": "text", "id": "label", "text": "Open me", "doubleAction": "call:open" },
             { "kind": "tree", "bind": "sel", "children": [
