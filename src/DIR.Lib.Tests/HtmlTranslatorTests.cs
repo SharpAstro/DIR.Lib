@@ -963,10 +963,42 @@ public sealed class HtmlTranslatorTests
     [InlineData("<table><thead><tr><th style=\"width:100px\">A</th><th>B</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table>")]
     [InlineData("<table><tr><th>A</th><th>B</th></tr><tr><td>a</td><td>b</td></tr></table>")]
     [InlineData("<div role=\"radiogroup\" data-style=\"tabs\"><label><input type=\"radio\" name=\"tab\"> One</label><label><input type=\"radio\" name=\"tab\"> Two</label></div><button>Go</button>")]
+    [InlineData("<i data-icon=\"Pin\"></i>")]
+    [InlineData("<input type=\"range\"><progress value=\"3\" max=\"10\"></progress>")]
+    [InlineData("<input type=\"text\">")]
     public void UniversalReset_IsNoProblemOnTablesTabsAndButtons(string content)
     {
         var t = HtmlPrototype.Translate(Reset + Body + content + "</body></html>", null);
         t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
+    }
+
+    [Theory]
+    [InlineData("* { display: block; }")]
+    [InlineData("* { width: auto; height: auto; }")]
+    [InlineData("*:hover { background-color: red; }")]
+    public void UniversalLayoutAndHoverReset_IsNoProblemOverATable(string rule)
+    {
+        var html = "<html><head><style>" + rule + "</style></head>" + Body
+            + "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></body></html>";
+        var t = HtmlPrototype.Translate(html, null);
+        t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
+    }
+
+    [Theory]
+    [InlineData(".b { color: red; }", "<button class=\"b\">Go</button>")]
+    [InlineData(".x * { color: red; }", "<div class=\"x\"><button>Go</button></div>")]
+    public void NamedOrScopedRule_IsStillAProblemOnAButton(string rule, string content)
+    {
+        var t = HtmlPrototype.Translate("<html><head><style>" + rule + "</style></head>" + Body + content + "</body></html>", null);
+        t.Problems.ShouldContain(p => p.ToString().Contains("color"));
+    }
+
+    [Fact]
+    public void ScopedStarRule_IsStillAProblemOnATableHeader()
+    {
+        var html = "<html><head><style>.x * { padding: 4px; }</style></head>" + Body
+            + "<div class=\"x\"><table><thead><tr><th>A</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></div></body></html>";
+        HtmlPrototype.Translate(html, null).Problems.ShouldContain(p => p.ToString().Contains("padding"));
     }
 
     [Fact]

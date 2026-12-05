@@ -1937,6 +1937,11 @@ namespace DIR.Lib.Html
 
                     foreach (var kv in th.HoverStyle)
                     {
+                        if (kv.Value.Universal)
+                        {
+                            continue;
+                        }
+
                         Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' under :hover has no effect on <th>, the header row is the theme's");
                     }
 
@@ -2018,7 +2023,7 @@ namespace DIR.Lib.Html
             /// display of its own: a browser takes a cell with one out of the table's columns.</summary>
             private TNode? Cell(HtmlElement td)
             {
-                if (td.Style.TryGetValue("display", out var d) && !d.Inherited)
+                if (td.Style.TryGetValue("display", out var d) && !d.Inherited && !d.Universal)
                 {
                     Problem(d.ValuePos, "display", "a <td> takes no display; put a <div style=\"display:flex\"> inside it to lay its content out in a row");
                     return null;
@@ -2027,7 +2032,7 @@ namespace DIR.Lib.Html
                 var sized = false;
                 foreach (var name in new[] { "width", "height" })
                 {
-                    if (td.Style.TryGetValue(name, out var sv) && !sv.Inherited)
+                    if (td.Style.TryGetValue(name, out var sv) && !sv.Inherited && !sv.Universal)
                     {
                         sized = true;
                         Problem(sv.Pos, name, name == "width"
@@ -2044,7 +2049,7 @@ namespace DIR.Lib.Html
             {
                 foreach (var name in TableLayoutNames)
                 {
-                    if (el.Style.TryGetValue(name, out var sv) && !sv.Inherited)
+                    if (el.Style.TryGetValue(name, out var sv) && !sv.Inherited && !sv.Universal)
                     {
                         Problem(sv.Pos, name, "property '" + name + "' has no effect on <" + el.Name + ">: a table lays out its own rows and columns");
                     }
@@ -2077,6 +2082,11 @@ namespace DIR.Lib.Html
 
                 foreach (var kv in el.HoverStyle)
                 {
+                    if (kv.Value.Universal)
+                    {
+                        continue;
+                    }
+
                     Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' under :hover has no effect on <" + el.Name + ">, which makes no node of its own");
                 }
             }
