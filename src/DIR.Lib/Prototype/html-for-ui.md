@@ -3,7 +3,7 @@
 `Prototype.LoadHtml(html, stylesheet?)` (namespace `DIR.Lib.Prototyping`) reads a document written as HTML and CSS and
 returns what `Prototype.Load` returns for the prototype JSON it translates to (see `prototype-format.md`). Besides stacks, text,
 buttons, links, images and inputs it reads the leaf forms (an empty `div` as a spacer or box, `canvas`, `i data-icon`,
-`pre data-markdown`), the container forms (grid, wrap, dock, overlay, modal) and the attributes any element takes (`data-action`, `data-when` and the rest). The reading is
+`pre data-markdown`), the container forms (grid, wrap, dock, overlay, modal), tables and the attributes any element takes (`data-action`, `data-when` and the rest). The reading is
 done by the `DIR.Lib.Html` package: `HtmlPrototype.Translate(html, stylesheet?)` gives the JSON, or the problems, and a
 map from each JSON path to the source position it came from.
 
@@ -53,6 +53,12 @@ Every element also takes `id`, `class`, `style` and the global attributes below.
 | `i` | `data-icon` | `icon`; `data-icon` is an `IconKind` name (an unknown name is a problem), `font-size` its `iconSize` (14, the default text size, when none is declared or inherited) and `color` its `color`, declared or inherited; no content |
 | `dialog` | `open`, `data-dismiss` | the card of a modal, and only as the second and last child of a container with one other child; see Containers |
 | `pre` | `data-markdown` | `markdown`, and only as `<pre data-markdown>`; its text is the source as written (no whitespace collapse, one leading newline dropped) |
+| `table` | none | `table`: the header row's `th` texts are its `columns` and their widths its `columnWidths`, and each other row is a `tableRow`; see Tables |
+| `thead` | none | no node: it holds the table's header row; see Tables |
+| `tbody` | none | no node: it holds the table's rows, and the text properties it declares pass to their cells |
+| `tr` | none | in the header, no node; else a `tableRow` of its `td` cells, taking `data-action`, `data-double-action` and `data-selected-when` |
+| `th` | none | one of the table's `columns` (its text) and `columnWidths` (its `width`), and only in the header row |
+| `td` | none | one cell of a `tableRow`, read as a `div` in block flow: text, or elements stacked as a div stacks them; no `display` |
 
 ## Global attributes
 
@@ -151,6 +157,7 @@ line and column. The format keeps one string per option and no initial value, so
 | progress | `<progress value max>`; `value` from 0 to `max`, `max` above 0 and 1 when absent; a `<label for>` at it stays visible text; 160 wide unless stated or stretched; `color` is its fill | `progress`: `value` is `value / max`; `track` below |
 | button group | a container with `role="radiogroup"` holding `<input type="radio" name value>`, each labelled by a wrapping `<label>` or a `<label for>` | `buttonGroup`: `options` are the label texts in order, `bind` the shared `name`; the container's own width, height and box properties go on the node |
 | segmented | the same radiogroup with `data-style="segmented"` | `segmented`, as the button group |
+| tabs | the same radiogroup with `data-style="tabs"` | `tabs`, a tab strip with the chosen tab underlined: `options` are the label texts in order, `bind` the shared `name`; while the state is unset the first tab shows |
 | switch | `<input type="checkbox" role="switch" name>`; the label is optional, from a wrapping `<label>` or a `<label for>` | `switch` with `label` and `bind` |
 
 - A progress has no common background: `background-color` (and `background`) on it is its `track`, the colour of the
@@ -160,11 +167,45 @@ line and column. The format keeps one string per option and no initial value, so
   takes no `value`, `step` or label (a `<label for>` at one is an ordinary text element); a `progress` without a `value`
   (an indeterminate bar) is a problem.
 - A radiogroup holds only radio inputs and their labels, at least one, all with one `name`; two names, a radio with no
-  label, `checked`, other content and a `data-style` other than `segmented` are problems. A radio outside a radiogroup is a
+  label, `checked`, other content and a `data-style` other than `segmented` or `tabs` are problems. A radio outside a radiogroup is a
   problem, and so is `display:flex` or `display:grid` on the group (it lays out its own options).
 - Only `role="switch"` is read on a checkbox, and only `role="radiogroup"` on a container; any other `role` is a problem.
 - The bind kinds, and the C# type each gets at build time: checkbox and switch are a flag (`bool`), text input, select and
   radio group a string (`string`), range a number (`double`).
+
+## Tables
+
+A table is drawn by the prototype's own `table` kind, in the theme's colours: one header row and rows of cells, every row
+sized by the same columns.
+
+```html
+<table>
+  <thead>
+    <tr><th style="width:160px">File</th><th>Kind</th><th style="width:80px">Exposure</th></tr>
+  </thead>
+  <tbody>
+    <tr data-action="set:pick=1" data-selected-when="pick=1"><td>frame_0001.fits</td><td>light</td><td>300 s</td></tr>
+  </tbody>
+</table>
+```
+
+- The header row is required and comes first: a `thead` holding one `tr` of `th` cells, or the table's first `tr` when all
+  its cells are `th`. Its texts are the `columns`. A `th` holds text only and reads only `width`: a length in px is that
+  column's width, and a column with no `width` (or `width:auto`) shares what the fixed columns leave, equally. When no
+  `th` states a width, `columnWidths` is left out and every column shares.
+- Every other `tr` is a row (in a `tbody`, or directly in the table) of `td` cells in column order. A row with fewer cells
+  leaves the rest empty; a cell past the last column is a problem, since it would not be drawn. A row takes the actions and
+  `data-selected-when`; while its condition holds it is drawn selected, and a row with an action or a double action is
+  reachable with Up, Down and Enter.
+- A `td` is read as a `div` in block flow, so it holds text, or elements stacked as a div stacks them; put a
+  `<div style="display:flex">` inside it for a row of content. `colspan`, `rowspan`, `display`, `width` and `height` on a
+  cell are problems: its column sets its width and its row its height.
+- `thead`, `tbody` and the header `tr` make no node of their own: an attribute on one is a problem, and so is a property
+  it declares, except that the text properties (`color`, `font-*`, `text-align`) a `tbody` declares pass to its cells as
+  CSS inherits them. The header row's colours, font and padding are the theme's.
+- A table, a row group and a row lay out their own children, so `display`, the flex properties and `grid-template-columns`
+  on them are problems, and so are `width` and `padding` on a `tr` (CSS ignores both). A `height` on a `tr` is that row's
+  height. `caption`, `colgroup`, `col` and `tfoot` are problems.
 
 ## One screen per file
 
@@ -184,8 +225,9 @@ loader problem's path before `TryGetSource`.
 
 ## Still out
 
-Each is a problem at its line and column, not dropped: the prototype kinds `tabs`, `tree`, `treeRow`, `table`, `tableRow`,
-`split` and `busyButton`; margins, floats, positioning other than the overlay form, media queries and animation.
+Each is a problem at its line and column, not dropped: the prototype kinds `tree`, `treeRow`, `split` and `busyButton`; a
+table column sized to its content (`auto`) or by a weight (`star:<n>`); margins, floats, positioning other than the overlay
+form, media queries and animation.
 
 ## Selectors
 
@@ -247,7 +289,7 @@ emits no source:
 
 ## Where it differs from a browser
 
-- A container is a `vstack`. A child of a flex column with no `width`, and no `align-items` saying otherwise, stretches across it, as CSS does (`align-items` defaults to `stretch`): the translator emits `width: star` on it, so a field row in a column is as wide as the column and `justify-content:end` on that row right-aligns its children. `align-items` `start`, `flex-start`, `center`, `end` or `flex-end` on the column turns that off, and a `width`, `width:100%` or `flex-grow` on the child is kept as written. In block flow (no `display:flex` or `grid`), block-level children (`div`, `section`, `header`, `footer`, `nav`, `main`, `p`, `h1` to `h3`, `pre`) stretch the same way, and inline-level ones (`span`, `label`, `a`, `button`, `img`, `i`, `input`, `select`, `progress`, `canvas`) keep their own width, as in a line of text. A wrap's children never stretch, and a dock, overlay and modal already fill theirs.
+- A container is a `vstack`. A child of a flex column with no `width`, and no `align-items` saying otherwise, stretches across it, as CSS does (`align-items` defaults to `stretch`): the translator emits `width: star` on it, so a field row in a column is as wide as the column and `justify-content:end` on that row right-aligns its children. `align-items` `start`, `flex-start`, `center`, `end` or `flex-end` on the column turns that off, and a `width`, `width:100%` or `flex-grow` on the child is kept as written. In block flow (no `display:flex` or `grid`), block-level children (`div`, `section`, `header`, `footer`, `nav`, `main`, `p`, `h1` to `h3`, `pre`, `table`) stretch the same way, and inline-level ones (`span`, `label`, `a`, `button`, `img`, `i`, `input`, `select`, `progress`, `canvas`) keep their own width, as in a line of text. A wrap's children never stretch, and a dock, overlay and modal already fill theirs.
 - A control that is not stretched (a row's child, an inline child of block flow, a child of a column with `align-items` other than `stretch`) and has no `width` and no `flex-grow` gets Edge's default width at 14 px: 130 for a range, 170 for a text input, 160 for a progress, and `auto` for a select (as wide as its widest option plus the caret). In a stretching column the stretch wins, so a progress fills the column where a browser keeps it at 10em.
 - A stretched text input, range, progress or select still counts its browser width (170, 130, 160, widest option plus the caret) toward a parent with no width, so a "label above field" column inside a row is as wide as its field (the translator emits `minWidth` beside `width: star`). A dropdown shows its first option when nothing is chosen, but its bound state stays empty until the user chooses, unlike a browser's `select.value`. The same holds for a range: its `value` (or midpoint) is only the position shown, never written into the state, so the generator's typed bind property still reads the state and is 0 until the user moves the knob. Block level is decided by element name, so a `<span style="display:flex">` holding elements is not stretched in block flow.
 - A link, an icon, an image, a switch, a checkbox, a canvas, a fill, a button group and a segmented control keep their own width in a column even though a browser would stretch the element: the themed control draws its text or track at its left edge, so a stretched link's text would not sit where the browser's does, and an image would distort.
@@ -258,6 +300,8 @@ emits no source:
 - A dock is `data-dock` and `data-side`, not a CSS property, since CSS has no dock; the closest browser layout is a grid with named areas, which this subset does not read.
 - An overlay's second child fills the first (`inset:0`) in a browser as well, but only because the first is its positioned parent's in-flow content; the translator reads the two children, not the cascade of positions.
 - A modal's `dialog` is drawn as the card of an always-modal layer, not as the browser's top-layer `<dialog>` with its own backdrop.
+- A table is as wide as its parent gives it, and lays out as a browser's table with `table-layout:fixed` and `width:100%`: a `th` width in px is its column's width, and the columns without one share the rest equally, never sized by their content. Every row is one line high unless its `tr` states a `height`. The header's colours and font, and the room around each cell and between the columns, are the theme's, not CSS's; a `td`'s own `padding` is added inside that.
+- A tab strip is a radiogroup (`data-style="tabs"`), so its state holds the chosen tab's label, as a button group's does; the panels under it are ordinary elements shown with `data-when`.
 - There is no margin, float, other position, other percentage or `em`: spacing is `gap` and `padding`.
 - An empty `div` is a spacer (or a box with a background): it takes no space of its own unless it has a `width`, `height` or `flex-grow`. An empty `div` that declares `display:flex` or `display:grid` stays that container, with no children.
 - **Sizing is content-box, as CSS's default.** An authored `width` or `height` given as a length is the content, so the translator adds the padding on both sides of that axis (horizontal padding for width, vertical for height) and the drawn border width on both sides (the `border` width, 1 when a colour is drawn without one, 0 with none). A dock side's `size` comes from that folded length. `box-sizing:border-box` (on the element, or for all by `* { box-sizing: border-box; }`) keeps the length as written. (A range's midpoint and written value are not snapped to its step, which a browser does.) A `button`, `select`, `progress` and a checkbox or radio `input` are `border-box` by default, as a browser's own stylesheet draws them, so their length is never folded unless they say `box-sizing:content-box`; a text `input` and a range are content-box, as a browser draws them, and fold like any other element. Left as written under either: `auto`, `100%` / star and the star a `flex-grow` sets (a browser overflows with `width:100%` plus padding, and reproducing an overflow is not the goal), the body's `width` and `height` (the document's size), the `width` and `height` attributes of `img` and `canvas`, and the widths the translator gives an unsized control itself (range 130, text 170, progress 160, select as wide as its widest option).

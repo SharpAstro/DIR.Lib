@@ -1,0 +1,75 @@
+{
+  "width": 420,
+  "height": 320,
+  "entry": "main",
+  "screens": [
+    {
+      "id": "main",
+      "title": "Frames",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "vstack",
+            "gap": 8,
+            "padding": 12,
+            "width": "star",
+            "children": [
+              { "kind": "tabs", "bind": "tab", "options": ["Project", "Frames", "Processes"], "width": "star" },
+              {
+                "kind": "table",
+                "columns": ["File", "Kind", "Exposure"],
+                "columnWidths": [160, "star", 80],
+                "width": "star",
+                "children": [
+                  {
+                    "kind": "tableRow",
+                    "selectedWhen": "pick=1",
+                    "action": "set:pick=1",
+                    "children": [
+                      { "kind": "text", "text": "frame_0001.fits" },
+                      { "kind": "text", "text": "light" },
+                      { "kind": "text", "text": "300 s" }
+                    ]
+                  },
+                  {
+                    "kind": "tableRow",
+                    "action": "set:pick=2",
+                    "children": [
+                      { "kind": "text", "text": "dark_0001.fits" },
+                      { "kind": "text", "text": "dark" },
+                      { "kind": "text", "text": "300 s" }
+                    ]
+                  },
+                  {
+                    "kind": "tableRow",
+                    "children": [
+                      { "kind": "text", "text": "flat_0001.fits" },
+                      { "kind": "vstack", "children": [{ "kind": "icon", "icon": "Check", "iconSize": 14 }] },
+                      { "kind": "text", "text": "2 s", "color": "DimText" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "table",
+                "columns": ["Target", "Frames"],
+                "width": "star",
+                "children": [
+                  {
+                    "kind": "tableRow",
+                    "children": [
+                      { "kind": "text", "text": "M31" },
+                      { "kind": "text", "text": "42" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

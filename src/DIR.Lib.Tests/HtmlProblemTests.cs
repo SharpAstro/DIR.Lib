@@ -21,7 +21,7 @@ public sealed class HtmlProblemTests
     [Theory]
     [InlineData("<textarea></textarea>", 1, "textarea")]
     [InlineData("<br>", 1, "br")]
-    [InlineData("<table></table>", 1, "table")]
+    [InlineData("<caption></caption>", 1, "caption")]
     [InlineData("<ul></ul>", 1, "ul")]
     public void UnsupportedElement(string snippet, int column, string subject) => At(snippet, column, subject);
 
@@ -397,7 +397,7 @@ public sealed class HtmlProblemTests
 
     [Fact]
     public void RadioGroupWithAnUnknownDataStyle()
-        => AtNeedle("<div role=\"radiogroup\" data-style=\"tabs\"><label><input type=\"radio\" name=\"a\"> A</label></div>", "tabs", "data-style");
+        => AtNeedle("<div role=\"radiogroup\" data-style=\"chips\"><label><input type=\"radio\" name=\"a\"> A</label></div>", "chips", "data-style");
 
     [Fact]
     public void SelectWithNoOption() => At("<select name=\"a\"></select>", 1, "select");
@@ -438,4 +438,73 @@ public sealed class HtmlProblemTests
     [Fact]
     public void AlignItemsStretchOnAColumnIsNotAProblem()
         => HtmlPrototype.Translate(Body + "\n<div style=\"display:flex;flex-direction:column;align-items:stretch\"><span>a</span></div></body>").Problems.ShouldBeEmpty();
+
+    // ---------- tables ----------
+
+    private const string Head = "<tr><th>A</th></tr>";
+
+    [Fact]
+    public void TableWithNoHeaderRow() => At("<table><tr><td>a</td></tr></table>", 1, "table");
+
+    [Fact]
+    public void TableHeaderAfterItsRows()
+        => AtNeedle("<table>" + Head + "<tr><td>a</td></tr><thead><tr><th>B</th></tr></thead></table>", "<thead", "thead");
+
+    [Fact]
+    public void TableCaption() => AtNeedle("<table><caption>x</caption>" + Head + "</table>", "<caption", "caption");
+
+    [Fact]
+    public void TableHoldingText() => AtNeedle("<table>x" + Head + "</table>", "x<tr", "text");
+
+    [Fact]
+    public void TableWithDisplay() => AtNeedle("<table style=\"display:flex\">" + Head + "</table>", "display", "display");
+
+    [Fact]
+    public void HeaderCellWithPadding() => AtNeedle("<table><tr><th style=\"padding:4px\">A</th></tr></table>", "padding", "padding");
+
+    [Fact]
+    public void HeaderCellWithAnAttribute() => AtNeedle("<table><tr><th title=\"t\">A</th></tr></table>", "title", "title");
+
+    [Fact]
+    public void HeaderCellHoldingAnElement() => AtNeedle("<table><tr><th><i data-icon=\"Pin\"></i></th></tr></table>", "<i ", "i");
+
+    [Fact]
+    public void HeaderCellWithAPercentWidth() => AtNeedle("<table><tr><th style=\"width:50%\">A</th></tr></table>", "50%", "width");
+
+    [Fact]
+    public void TheadWithABackground()
+        => AtNeedle("<table><thead style=\"background-color:red\">" + Head + "</thead></table>", "background-color", "background-color");
+
+    [Fact]
+    public void TbodyWithAnAttribute()
+        => AtNeedle("<table>" + Head + "<tbody data-when=\"a=b\"><tr><td>a</td></tr></tbody></table>", "data-when", "data-when");
+
+    [Fact]
+    public void RowWithPadding() => AtNeedle("<table>" + Head + "<tr style=\"padding:4px\"><td>a</td></tr></table>", "padding", "padding");
+
+    [Fact]
+    public void RowWithMoreCellsThanColumns() => AtNeedle("<table>" + Head + "<tr><td>a</td><td>b</td></tr></table>", "<td>b", "td");
+
+    [Fact]
+    public void HeaderCellInABodyRow() => AtNeedle("<table>" + Head + "<tr><th>B</th></tr></table>", "<th>B", "th");
+
+    [Fact]
+    public void CellWithColspan()
+        => AtNeedle("<table><tr><th>A</th><th>B</th></tr><tr><td colspan=\"2\">a</td></tr></table>", "colspan", "colspan");
+
+    [Fact]
+    public void CellWithDisplay() => AtNeedle("<table>" + Head + "<tr><td style=\"display:flex\">a</td></tr></table>", "flex", "display");
+
+    [Fact]
+    public void CellWithAWidth() => AtNeedle("<table>" + Head + "<tr><td style=\"width:40px\">a</td></tr></table>", "width", "width");
+
+    [Fact]
+    public void RowHeightIsNotAProblem()
+        => HtmlPrototype.Translate(Body + "\n<table>" + Head + "<tr style=\"height:40px\"><td>a</td></tr></table></body>").Problems.ShouldBeEmpty();
+
+    [Fact]
+    public void RowOutsideATable() => At("<tr><td>a</td></tr>", 1, "tr");
+
+    [Fact]
+    public void CellOutsideARow() => At("<td>a</td>", 1, "td");
 }

@@ -931,6 +931,56 @@ public sealed class HtmlTranslatorTests
         BindKinds(html).ShouldBe([HtmlBindKind.Choice]);
     }
 
+    [Fact]
+    public void RadioGroup_WithDataStyleTabsIsATabStrip()
+    {
+        var html = Body + "<div role=\"radiogroup\" data-style=\"tabs\"><label><input type=\"radio\" name=\"tab\"> Project</label><label><input type=\"radio\" name=\"tab\"> Frames</label></div></body>";
+        var n = Child(Root(Translate(html)), 0);
+
+        Str(n, "kind").ShouldBe("tabs");
+        Str(n, "bind").ShouldBe("tab");
+        n.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ShouldBe(["Project", "Frames"]);
+        BindKinds(html).ShouldBe([HtmlBindKind.Choice]);
+    }
+
+    [Fact]
+    public void Table_HeaderWidthsAreItsColumnsAndEachRowATableRow()
+    {
+        var html = Body + "<table><thead><tr><th style=\"width:160px\">File</th><th>Kind</th></tr></thead>"
+            + "<tbody><tr data-action=\"set:pick=1\" data-selected-when=\"pick=1\"><td>a.fits</td><td>light</td></tr><tr><td>b.fits</td><td></td></tr></tbody></table></body>";
+        var t = Child(Root(Translate(html)), 0);
+
+        Str(t, "kind").ShouldBe("table");
+        t.GetProperty("columns").EnumerateArray().Select(o => o.GetString()).ShouldBe(["File", "Kind"]);
+        var widths = t.GetProperty("columnWidths");
+        widths[0].GetDouble().ShouldBe(160);
+        widths[1].GetString().ShouldBe("star");
+        t.GetProperty("children").GetArrayLength().ShouldBe(2);
+
+        var first = Child(t, 0);
+        Str(first, "kind").ShouldBe("tableRow");
+        Str(first, "action").ShouldBe("set:pick=1");
+        Str(first, "selectedWhen").ShouldBe("pick=1");
+        Str(Child(first, 0), "text").ShouldBe("a.fits");
+
+        // An empty cell keeps its column: the second row still has two cells.
+        Child(t, 1).GetProperty("children").GetArrayLength().ShouldBe(2);
+    }
+
+    [Fact]
+    public void Table_WithNoWidthsSharesItsWidthAndATbodyPassesItsTextColourToTheCells()
+    {
+        var html = Body + "<table><tr><th>A</th><th>B</th></tr><tbody style=\"color:var(--Accent)\"><tr><td>a</td><td><button>Go</button><span>x</span></td></tr></tbody></table></body>";
+        var t = Child(Root(Translate(html)), 0);
+
+        t.TryGetProperty("columnWidths", out _).ShouldBeFalse();
+        var row = Child(t, 0);
+        Str(Child(row, 0), "color").ShouldBe("Accent");
+        var stacked = Child(row, 1);
+        Str(stacked, "kind").ShouldBe("vstack");
+        stacked.GetProperty("children").GetArrayLength().ShouldBe(2);
+    }
+
     [Theory]
     [InlineData("display:flex", "hstack")]
     [InlineData("display:FLEX", "hstack")]
