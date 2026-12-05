@@ -957,6 +957,36 @@ public sealed class HtmlTranslatorTests
         t.GetProperty("columns").EnumerateArray().Select(o => o.GetString()).ShouldBe(["A", "B"]);
     }
 
+    private const string Reset = "<html><head><style>* { box-sizing: border-box; padding: 0; color: var(--BodyText); }</style></head>";
+
+    [Theory]
+    [InlineData("<table><thead><tr><th style=\"width:100px\">A</th><th>B</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table>")]
+    [InlineData("<table><tr><th>A</th><th>B</th></tr><tr><td>a</td><td>b</td></tr></table>")]
+    [InlineData("<div role=\"radiogroup\" data-style=\"tabs\"><label><input type=\"radio\" name=\"tab\"> One</label><label><input type=\"radio\" name=\"tab\"> Two</label></div><button>Go</button>")]
+    public void UniversalReset_IsNoProblemOnTablesTabsAndButtons(string content)
+    {
+        var t = HtmlPrototype.Translate(Reset + Body + content + "</body></html>", null);
+        t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
+    }
+
+    [Fact]
+    public void RuleNamingTheElement_IsStillAProblemOnATableHeader()
+    {
+        var html = "<html><head><style>th { padding: 4px; }</style></head>" + Body
+            + "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></body></html>";
+        var t = HtmlPrototype.Translate(html, null);
+        t.Problems.ShouldContain(p => p.ToString().Contains("padding"));
+    }
+
+    [Fact]
+    public void ClassRuleOnTheadBackground_IsStillAProblem()
+    {
+        var html = "<html><head><style>.hd { background-color: red; }</style></head>" + Body
+            + "<table><thead class=\"hd\"><tr><th>A</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></body></html>";
+        var t = HtmlPrototype.Translate(html, null);
+        t.Problems.ShouldContain(p => p.ToString().Contains("background-color"));
+    }
+
     [Fact]
     public void Table_HeaderWidthsAreItsColumnsAndEachRowATableRow()
     {

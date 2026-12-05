@@ -22,6 +22,8 @@ namespace DIR.Lib.Html
             public int Order { get; }
 
             public CssDeclaration Declaration { get; }
+
+            public bool Universal { get; init; }
         }
 
         public static void Apply(HtmlElement root, Func<string, string?>? loadSheet, List<HtmlProblem> problems)
@@ -96,9 +98,11 @@ namespace DIR.Lib.Html
                     }
 
                     var list = sel.Hover ? hover : normal;
+                    var subject = sel.Parts[sel.Parts.Count - 1];
+                    var universal = subject.Tag == null && subject.Id == null && subject.Classes.Count == 0;
                     foreach (var d in rule.Declarations)
                     {
-                        list.Add(new Candidate(sel.Specificity, rule.Order, d));
+                        list.Add(new Candidate(sel.Specificity, rule.Order, d) { Universal = universal });
                     }
                 }
             }
@@ -106,7 +110,7 @@ namespace DIR.Lib.Html
             var style = new Dictionary<string, StyleValue>();
             foreach (var c in normal.OrderBy(c => c.Specificity).ThenBy(c => c.Order))
             {
-                style[c.Declaration.Name] = new StyleValue(c.Declaration.Value, c.Declaration.Pos, c.Declaration.ValuePos, false);
+                style[c.Declaration.Name] = new StyleValue(c.Declaration.Value, c.Declaration.Pos, c.Declaration.ValuePos, false) { Universal = c.Universal };
             }
 
             var attr = el.Attr("style");

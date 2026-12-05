@@ -202,7 +202,9 @@ sized by the same columns.
   cell are problems: its column sets its width and its row its height.
 - `thead`, `tbody` and the header `tr` make no node of their own: an attribute on one is a problem, and so is a property
   it declares, except that the text properties (`color`, `font-*`, `text-align`) a `tbody` declares pass to its cells as
-  CSS inherits them. The header row's colours, font and padding are the theme's.
+  CSS inherits them. The header row's colours, font and padding are the theme's. A rule whose subject is `*` alone (a
+  reset such as `* { padding: 0 }`) is not reported on them, nor on a `th`, and `box-sizing` never is; a rule that names
+  the element, a class, an id or the style attribute still is.
 - A table, a row group and a row lay out their own children, so `display`, the flex properties and `grid-template-columns`
   on them are problems, and so are `width` and `padding` on a `tr` (CSS ignores both). A `height` on a `tr` is that row's
   height. `caption`, `colgroup`, `col` and `tfoot` are problems.
@@ -296,7 +298,7 @@ emits no source:
 - A flex row (`hstack`) centres its children across the row, so `align-items` omitted is `center`; a browser's default is `stretch`.
 - `flex-grow` on a child sets its size along the axis, as the prototype format's star sizes do; `justify-content` has no
   effect where a child grows, as in CSS.
-- A button, link or input is the themed control and draws its own text: its colour, size and weight are not set by CSS.
+- A button, link or input is the themed control and draws its own text: its colour, size and weight are not set by CSS. A universal rule's text properties (`* { color: ... }`) are ignored there, not reported.
 - A dock is `data-dock` and `data-side`, not a CSS property, since CSS has no dock; the closest browser layout is a grid with named areas, which this subset does not read.
 - An overlay's second child fills the first (`inset:0`) in a browser as well, but only because the first is its positioned parent's in-flow content; the translator reads the two children, not the cascade of positions.
 - A modal's `dialog` is drawn as the card of an always-modal layer, not as the browser's top-layer `<dialog>` with its own backdrop.

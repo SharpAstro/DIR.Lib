@@ -1902,7 +1902,7 @@ namespace DIR.Lib.Html
                     var width = "\"star\"";
                     foreach (var kv in th.Style.Where(kv => !kv.Value.Inherited))
                     {
-                        if (kv.Key == "box-sizing")
+                        if (kv.Key == "box-sizing" || (kv.Value.Universal && kv.Key != "width"))
                         {
                             continue;
                         }
@@ -1957,7 +1957,7 @@ namespace DIR.Lib.Html
                 TableLayout(tr);
                 foreach (var name in new[] { "width", "padding" })
                 {
-                    if (tr.Style.TryGetValue(name, out var sv) && !sv.Inherited)
+                    if (tr.Style.TryGetValue(name, out var sv) && !sv.Inherited && !sv.Universal)
                     {
                         Problem(sv.Pos, name, "property '" + name + "' has no effect on <tr>, as in CSS; size or pad its cells");
                     }
@@ -2068,7 +2068,7 @@ namespace DIR.Lib.Html
                 foreach (var kv in el.Style)
                 {
                     // box-sizing is not inherited, so the usual `* { box-sizing: border-box }` reset lands on these directly.
-                    if (!kv.Value.Inherited && kv.Key != "box-sizing" && Array.IndexOf(TableLayoutNames, kv.Key) < 0 && !(passesText && CssProperties.IsInherited(kv.Key)))
+                    if (!kv.Value.Inherited && !kv.Value.Universal && kv.Key != "box-sizing" && Array.IndexOf(TableLayoutNames, kv.Key) < 0 && !(passesText && CssProperties.IsInherited(kv.Key)))
                     {
                         Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' has no effect on <" + el.Name + ">, which makes no node of its own"
                             + (passesText ? "" : "; the header row's look is the theme's"));
@@ -3108,7 +3108,7 @@ namespace DIR.Lib.Html
                                     tn.Set("color", Str(fc), sv.Pos);
                                 }
                             }
-                            else
+                            else if (!sv.Universal)
                             {
                                 Problem(sv.Pos, name, "property '" + name + "' has no effect on <" + el.Name + ">");
                             }
@@ -3133,7 +3133,7 @@ namespace DIR.Lib.Html
                                 tn.Set("iconSize", Num(ipx), sv.Pos);
                             }
                         }
-                        else if (!sv.Inherited)
+                        else if (!sv.Inherited && !sv.Universal)
                         {
                             Problem(sv.Pos, name, "property '" + name + "' has no effect on <" + el.Name + ">");
                         }
@@ -3148,6 +3148,11 @@ namespace DIR.Lib.Html
                         {
                             continue;
                         }
+                    }
+                    else if (sv.Universal && (mode == TextMode.Themed || mode == TextMode.None || (mode == TextMode.Input && name != "font-size")))
+                    {
+                        // A reset (`* { color: ... }`) reaches every element; the control ignores it rather than reporting it.
+                        continue;
                     }
                     else if (mode == TextMode.Themed)
                     {
