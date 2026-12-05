@@ -3,6 +3,7 @@
   flex-direction: row;
   align-items: center;
   justify-content: start;
+  width: 480px;
   gap: 8px;
   padding: 8px 12px;
   border: 1px solid #888888;

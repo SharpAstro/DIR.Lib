@@ -9,6 +9,7 @@
       "root": {
         "kind": "vstack",
         "padding": 16,
+        "background": "ContentBg",
         "children": [
           { "kind": "text", "text": "Home", "fontSize": 22, "weight": "bold" },
           { "kind": "text", "text": "Welcome back." },
@@ -22,6 +23,7 @@
       "root": {
         "kind": "vstack",
         "padding": 16,
+        "background": "ContentBg",
         "children": [
           { "kind": "text", "text": "About", "fontSize": 22, "weight": "bold" },
           { "kind": "text", "text": "A prototype written as HTML." },

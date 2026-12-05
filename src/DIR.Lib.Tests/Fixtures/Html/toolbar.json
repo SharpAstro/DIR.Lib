@@ -8,9 +8,11 @@
       "title": "main",
       "root": {
         "kind": "vstack",
+        "background": "ContentBg",
         "children": [
           {
             "kind": "hstack",
+            "width": 480,
             "gap": 8,
             "align": "center",
             "justify": "start",

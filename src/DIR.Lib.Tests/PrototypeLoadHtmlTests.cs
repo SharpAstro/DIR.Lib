@@ -42,7 +42,8 @@ public sealed class PrototypeLoadHtmlTests
         var result = Prototype.LoadHtml(html);
 
         result.IsValid.ShouldBeFalse();
-        var p = result.Problems.ShouldContain(x => x.Message.Contains("nowhere"));
+        result.Problems.ShouldContain(x => x.Message.Contains("nowhere"));
+        var p = result.Problems.First(x => x.Message.Contains("nowhere"));
         p.Line.ShouldBe(5);
         p.Column.ShouldBeGreaterThanOrEqualTo(3);
         p.Path.ShouldContain(".action");
@@ -72,7 +73,8 @@ public sealed class PrototypeLoadHtmlTests
 
         result.Problems[0].Line.ShouldBe(0);
         result.Problems[0].ToString().ShouldStartWith("$: not valid JSON");
-        result.ProblemsToJson().ShouldNotContain("Line");
-        result.ProblemsToJson().ShouldNotContain("File");
+        result.ProblemsToJson().ShouldNotContain("\"Line\"");
+        result.ProblemsToJson().ShouldNotContain("\"Column\"");
+        result.ProblemsToJson().ShouldNotContain("\"File\"");
     }
 }
