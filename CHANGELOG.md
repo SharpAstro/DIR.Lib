@@ -9,6 +9,18 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.125
+
+Additive in the API; HTML translated by `DIR.Lib.Html` lays out larger where a width or height meets padding or a border, and a range with no value starts halfway, as a browser draws them. #378.
+
+- Content-box sizing: an authored `width` or `height` length sizes the content box, as CSS's default does. The translator adds the padding on both sides of the axis and the drawn border width (1 for a colour with no width, 0 for none) unless `box-sizing: border-box` applies; a dock side's size follows. `auto`, `100%`/star, `flex-grow`, the body's size, `img`/`canvas` attributes and the translator's own control widths stay as written.
+- `box-sizing` joins the CSS subset (not inherited; a bad value is a problem at the value). The universal selector `*` is accepted alone, in a compound and with combinators, at specificity 0, so the usual `* { box-sizing: border-box; }` reset works; `a*` and pseudo-elements stay problems.
+- The prototype `slider` kind takes an optional number `value`: the position shown while its bound state is unset (never written into the state), clamped into min..max. JSON without it draws as before (at min).
+- A range in HTML gets HTML's defaults: the translator emits `min` 0 and `max` 100 when absent, accepts a `value` within min..max (else a problem at the value) and emits it, else the midpoint.
+- Fixture decisions: imaging twin side size 150 to 174 (as Edge draws it; the column starts at 190), the gain range carries `value` 120, and `HtmlImagingFixtureTests` asserts the 174; `dsn1-v2.html`, `dsn5-v1/grid.html` and `dsn5-v1/home.html` gain the `* { box-sizing: border-box; }` reset because their JSON is the original design (JSON untouched, still pixel-identical); `toolbar.css` `.bar` gains `box-sizing: border-box` (baselines unchanged); `layout.json` takes the browser's sizes (dock top 44, left 102, bottom 42; open dialog 266x116); `controls.json` gains `"value": 5` for the range's midpoint.
+- Baselines changed: `html_imaging_camera_dark/light`, `html_imaging_session_dark/light`, `html_layout_dock_dark/light`, `html_layout_open_dark/light`, `html_controls_main_dark/light`.
+- Consumer effect: HTML translated by DIR.Lib.Html lays out larger where a width or height meets padding or a border, and a range starts halfway (pilot's designer, PIL1703).
+
 ## 11.124
 
 Additive in the API; HTML translated by `DIR.Lib.Html` lays out differently from 11.123 (a form in a column now draws as a browser draws it). #376: a designer's form draws as a browser does.
