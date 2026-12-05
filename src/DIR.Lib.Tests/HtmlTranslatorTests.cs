@@ -920,4 +920,71 @@ public sealed class HtmlTranslatorTests
     {
         Str(Child(Root(Translate(Body + "<div style=\"height:8px\"></div></body>")), 0), "kind").ShouldBe("spacer");
     }
+
+    private static bool Stretched(JsonElement n) => n.TryGetProperty("width", out var w) && w.ValueKind == JsonValueKind.String && w.GetString() == "star";
+
+    private static JsonElement Column(string style, string children)
+        => Child(Root(Translate("<html>" + Body + "<div style=\"display:flex;flex-direction:column;" + style + "\">" + children + "</div></body></html>")), 0);
+
+    [Fact]
+    public void FlexColumnChild_Stretches()
+    {
+        var col = Column("", "<div style=\"display:flex\"><span>a</span></div><p>text</p><input type=\"text\" name=\"t\">");
+        Child(col, 0).GetProperty("kind").GetString().ShouldBe("hstack");
+        Stretched(Child(col, 0)).ShouldBeTrue();
+        Stretched(Child(col, 1)).ShouldBeTrue();
+        Stretched(Child(col, 2)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("align-items:center")]
+    [InlineData("align-items:start")]
+    [InlineData("align-items:flex-start")]
+    [InlineData("align-items:end")]
+    [InlineData("align-items:flex-end")]
+    public void FlexColumnAlignItems_TurnsStretchOff(string style)
+        => Stretched(Child(Column(style, "<p>text</p>"), 0)).ShouldBeFalse();
+
+    [Fact]
+    public void FlexColumnAlignItemsStretch_IsAcceptedAndStretches()
+        => Stretched(Child(Column("align-items:stretch", "<p>text</p>"), 0)).ShouldBeTrue();
+
+    [Fact]
+    public void FlexColumnChildWithAWidth_KeepsIt()
+    {
+        var col = Column("", "<div style=\"width:50px\"><span>a</span></div><div style=\"width:100%\"><span>b</span></div><div style=\"flex-grow:1\"><span>c</span></div>");
+        Child(col, 0).GetProperty("width").GetDouble().ShouldBe(50);
+        Stretched(Child(col, 1)).ShouldBeTrue();
+        Stretched(Child(col, 2)).ShouldBeTrue(); // flex-grow is the main axis (height); the cross axis still stretches
+        Child(col, 2).GetProperty("height").GetString().ShouldBe("star:1");
+    }
+
+    [Fact]
+    public void BlockFlow_StretchesBlockLevelAndKeepsInlineLevelAtItsOwnWidth()
+    {
+        var root = Root(Translate("<html>" + Body + "<div><p>a</p><span>b</span><button>c</button><a data-action=\"goto:main\">d</a><div style=\"display:flex\"><span>e</span></div></div></body></html>"));
+        var block = Child(root, 0);
+        Stretched(Child(block, 0)).ShouldBeTrue();
+        Stretched(Child(block, 1)).ShouldBeFalse();
+        Stretched(Child(block, 2)).ShouldBeFalse();
+        Stretched(Child(block, 3)).ShouldBeFalse();
+        Stretched(Child(block, 4)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void WrapChildren_AreNotStretched()
+    {
+        var root = Root(Translate("<html>" + Body + "<div style=\"display:flex;flex-wrap:wrap\"><div style=\"display:flex\"><span>a</span></div></div></body></html>"));
+        Stretched(Child(Child(root, 0), 0)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void KindsThatDrawAtTheLeftOfTheirWidth_KeepTheirOwnWidthInAColumn()
+    {
+        var col = Column("", "<a data-action=\"goto:main\">link</a><i data-icon=\"Pin\"></i><input type=\"checkbox\" role=\"switch\" name=\"s\">");
+        for (var i = 0; i < 3; i++)
+        {
+            Stretched(Child(col, i)).ShouldBeFalse();
+        }
+    }
 }
