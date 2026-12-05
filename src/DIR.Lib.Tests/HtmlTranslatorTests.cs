@@ -1,0 +1,410 @@
+using System.Text.Json;
+using DIR.Lib.Html;
+using DIR.Lib.Prototyping;
+using Shouldly;
+
+namespace DIR.Lib.Tests;
+
+/// <summary>HtmlPrototype.Translate: each mapping of the first HTML subset, with the JSON loaded through Prototype.Load.</summary>
+public sealed class HtmlTranslatorTests
+{
+    private const string Body = "<body style=\"width:360px;height:640px\">";
+
+    private static JsonElement Translate(string html, Func<string, string?>? sheet = null)
+    {
+        var t = HtmlPrototype.Translate(html, sheet);
+        t.Problems.ShouldBeEmpty(string.Join("; ", t.Problems.Select(p => p.ToString())));
+        t.Json.ShouldNotBeNull();
+        var load = Prototype.Load(t.Json!);
+        load.Problems.ShouldBeEmpty(string.Join("; ", load.Problems.Select(p => p.Path + " " + p.Message)));
+        return JsonDocument.Parse(t.Json!).RootElement.Clone();
+    }
+
+    private static JsonElement Root(JsonElement doc, int screen = 0) => doc.GetProperty("screens")[screen].GetProperty("root");
+
+    private static JsonElement Child(JsonElement n, int i) => n.GetProperty("children")[i];
+
+    private static string Str(JsonElement n, string name) => n.GetProperty(name).GetString()!;
+
+    [Fact]
+    public void Body_SizeIsTheDocumentAndOneScreenMain()
+    {
+        var doc = Translate("<html><head><title>t</title></head>" + Body + "<p>Hi</p></body></html>");
+
+        doc.GetProperty("width").GetDouble().ShouldBe(360);
+        doc.GetProperty("height").GetDouble().ShouldBe(640);
+        Str(doc, "entry").ShouldBe("main");
+        doc.GetProperty("screens").GetArrayLength().ShouldBe(1);
+        Str(Root(doc), "kind").ShouldBe("vstack");
+        Root(doc).TryGetProperty("width", out _).ShouldBeFalse();
+        Str(Child(Root(doc), 0), "text").ShouldBe("Hi");
+    }
+
+    [Fact]
+    public void Sections_AreScreensAndTheFirstIsTheEntry()
+    {
+        var doc = Translate(Body + "<section data-screen=\"Home page\" id=\"home\"><a href=\"#two\">Next</a></section>"
+            + "<section data-screen id=\"two\"><p>Two</p></section></body>");
+
+        Str(doc, "entry").ShouldBe("home");
+        var screens = doc.GetProperty("screens");
+        screens.GetArrayLength().ShouldBe(2);
+        Str(screens[0], "title").ShouldBe("Home page");
+        Str(screens[1], "title").ShouldBe("two");
+        Str(Root(doc, 1), "kind").ShouldBe("vstack");
+    }
+
+    [Fact]
+    public void Block_IsVStack_FlexRowIsHStack_FlexColumnIsVStack()
+    {
+        var doc = Translate(Body + "<div><div style=\"display:flex\"><p>a</p></div><div style=\"display:flex;flex-direction:column\"><p>b</p></div></div></body>");
+
+        var outer = Child(Root(doc), 0);
+        Str(outer, "kind").ShouldBe("vstack");
+        Str(Child(outer, 0), "kind").ShouldBe("hstack");
+        Str(Child(outer, 1), "kind").ShouldBe("vstack");
+    }
+
+    [Theory]
+    [InlineData("header")]
+    [InlineData("footer")]
+    [InlineData("nav")]
+    [InlineData("main")]
+    [InlineData("section")]
+    public void ContainerElements_AreStacks(string tag)
+    {
+        var doc = Translate(Body + "<" + tag + "><p>x</p></" + tag + "></body>");
+
+        Str(Child(Root(doc), 0), "kind").ShouldBe("vstack");
+    }
+
+    [Fact]
+    public void Text_CollapsesWhitespaceAndDecodesEntities()
+    {
+        var doc = Translate(Body + "<p>  Hello\n   <!-- c -->  world &amp; &lt;you&gt;  </p><span>a</span></body>");
+
+        Str(Child(Root(doc), 0), "text").ShouldBe("Hello world & <you>");
+        Str(Child(Root(doc), 1), "kind").ShouldBe("text");
+    }
+
+    [Fact]
+    public void Headings_AreBoldWithSizes_AndCssOverrides()
+    {
+        var doc = Translate(Body + "<h1>A</h1><h2>B</h2><h3 style=\"font-size:30px;font-weight:normal\">C</h3></body>");
+
+        var h1 = Child(Root(doc), 0);
+        Str(h1, "weight").ShouldBe("bold");
+        h1.GetProperty("fontSize").GetDouble().ShouldBe(28);
+        Child(Root(doc), 1).GetProperty("fontSize").GetDouble().ShouldBe(22);
+        var h3 = Child(Root(doc), 2);
+        h3.GetProperty("fontSize").GetDouble().ShouldBe(30);
+        Str(h3, "weight").ShouldBe("regular");
+    }
+
+    [Fact]
+    public void TextProperties_AreEmittedAndInheritedFromContainers()
+    {
+        var doc = Translate(Body + "<div style=\"color:var(--Accent);font-size:16px;font-family:monospace;text-align:right\"><p style=\"font-weight:700\">x</p></div></body>");
+
+        var p = Child(Child(Root(doc), 0), 0);
+        Str(p, "color").ShouldBe("Accent");
+        p.GetProperty("fontSize").GetDouble().ShouldBe(16);
+        Str(p, "face").ShouldBe("mono");
+        Str(p, "align").ShouldBe("far");
+        Str(p, "weight").ShouldBe("bold");
+        Child(Root(doc), 0).TryGetProperty("color", out _).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("left", "near")]
+    [InlineData("start", "near")]
+    [InlineData("center", "center")]
+    [InlineData("end", "far")]
+    public void TextAlign_Maps(string css, string expected)
+    {
+        var doc = Translate(Body + "<p style=\"text-align:" + css + "\">x</p></body>");
+
+        Str(Child(Root(doc), 0), "align").ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Button_IdIsTheCall_OnclickNamesAnother()
+    {
+        var doc = Translate(Body + "<button id=\"save\">Save</button><button id=\"b\" onclick=\"other\">Go</button><button>Plain</button></body>");
+
+        var save = Child(Root(doc), 0);
+        Str(save, "kind").ShouldBe("button");
+        Str(save, "text").ShouldBe("Save");
+        Str(save, "id").ShouldBe("save");
+        Str(save, "action").ShouldBe("call:save");
+        Str(Child(Root(doc), 1), "action").ShouldBe("call:other");
+        Child(Root(doc), 2).TryGetProperty("action", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Link_IsAButtonStyleLinkWithGoto()
+    {
+        var doc = Translate(Body + "<section data-screen id=\"a\"><a href=\"#b\">To b</a></section><section data-screen id=\"b\"><p>b</p></section></body>");
+
+        var a = Child(Root(doc), 0);
+        Str(a, "kind").ShouldBe("button");
+        Str(a, "style").ShouldBe("link");
+        Str(a, "action").ShouldBe("goto:b");
+    }
+
+    [Fact]
+    public void Image_TakesSourceSizeAndAltAsTooltip()
+    {
+        var doc = Translate(Body + "<img src=\"art/cat.svg\" width=\"96\" height=\"64px\" alt=\"A cat\"></body>");
+
+        var img = Child(Root(doc), 0);
+        Str(img, "kind").ShouldBe("image");
+        Str(img, "source").ShouldBe("art/cat.svg");
+        img.GetProperty("width").GetDouble().ShouldBe(96);
+        img.GetProperty("height").GetDouble().ShouldBe(64);
+        Str(img, "tooltip").ShouldBe("A cat");
+    }
+
+    [Fact]
+    public void Checkbox_LabelFromWrappingLabelOrLabelFor()
+    {
+        var doc = Translate(Body + "<label><input type=\"checkbox\" name=\"dark\"> Dark mode</label>"
+            + "<input type=\"checkbox\" id=\"c2\" name=\"sound\"><label for=\"c2\">Sound</label></body>");
+
+        var root = Root(doc);
+        root.GetProperty("children").GetArrayLength().ShouldBe(2);
+        Str(Child(root, 0), "kind").ShouldBe("checkbox");
+        Str(Child(root, 0), "label").ShouldBe("Dark mode");
+        Str(Child(root, 0), "bind").ShouldBe("dark");
+        Str(Child(root, 1), "label").ShouldBe("Sound");
+        Str(Child(root, 1), "bind").ShouldBe("sound");
+        Str(Child(root, 1), "id").ShouldBe("c2");
+    }
+
+    [Fact]
+    public void TextInput_TakesNameAndPlaceholder()
+    {
+        var doc = Translate(Body + "<input type=\"text\" name=\"email\" placeholder=\"you@example.com\"></body>");
+
+        var input = Child(Root(doc), 0);
+        Str(input, "kind").ShouldBe("textInput");
+        Str(input, "bind").ShouldBe("email");
+        Str(input, "placeholder").ShouldBe("you@example.com");
+    }
+
+    [Fact]
+    public void Flex_GapGrowJustifyAlign()
+    {
+        var doc = Translate(Body + "<div style=\"display:flex;gap:8px;justify-content:space-between;align-items:flex-end\">"
+            + "<span style=\"flex-grow:2\">a</span><span>b</span></div>"
+            + "<div style=\"display:flex;flex-direction:column;justify-content:center;align-items:start\"><p style=\"flex-grow:1\">c</p></div></body>");
+
+        var row = Child(Root(doc), 0);
+        Str(row, "kind").ShouldBe("hstack");
+        row.GetProperty("gap").GetDouble().ShouldBe(8);
+        Str(row, "justify").ShouldBe("spaceBetween");
+        Str(row, "align").ShouldBe("end");
+        Str(Child(row, 0), "width").ShouldBe("star:2");
+        var col = Child(Root(doc), 1);
+        Str(col, "justify").ShouldBe("center");
+        Str(col, "align").ShouldBe("start");
+        Str(Child(col, 0), "height").ShouldBe("star:1");
+    }
+
+    [Fact]
+    public void FlexUndeclared_EmitsNoAlignOrJustify()
+    {
+        var doc = Translate(Body + "<div style=\"display:flex\"><p>a</p></div></body>");
+
+        var row = Child(Root(doc), 0);
+        row.TryGetProperty("align", out _).ShouldBeFalse();
+        row.TryGetProperty("justify", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void WidthHeight_PxAndAuto()
+    {
+        var doc = Translate(Body + "<div style=\"width:120px;height:auto\"><p>x</p></div></body>");
+
+        var d = Child(Root(doc), 0);
+        d.GetProperty("width").GetDouble().ShouldBe(120);
+        Str(d, "height").ShouldBe("auto");
+    }
+
+    [Theory]
+    [InlineData("padding:8px", 8, null)]
+    [InlineData("padding:4px 12px", 12, 4)]
+    [InlineData("padding:6px 6px", 6, null)]
+    [InlineData("padding:4px 12px 4px", 12, 4)]
+    [InlineData("padding:4px 12px 4px 12px", 12, 4)]
+    public void Padding_OneOrTwoValues(string css, double padding, double? paddingY)
+    {
+        var doc = Translate(Body + "<div style=\"" + css + "\"><p>x</p></div></body>");
+
+        var d = Child(Root(doc), 0);
+        d.GetProperty("padding").GetDouble().ShouldBe(padding);
+        if (paddingY is { } y)
+        {
+            d.GetProperty("paddingY").GetDouble().ShouldBe(y);
+        }
+        else
+        {
+            d.TryGetProperty("paddingY", out _).ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public void Box_BackgroundBorderRadiusAndHover()
+    {
+        var doc = Translate(Body + "<style>.card:hover { background-color: rgb(10, 20, 30) }</style>"
+            + "<div class=\"card\" style=\"background:#fff;border:2px solid var(--Accent);border-radius:6px\"><p>x</p></div>"
+            + "<div style=\"background-color:red;border-width:3px;border-color:#00f;border-style:solid\"><p>y</p></div></body>");
+
+        var card = Child(Root(doc), 0);
+        Str(card, "background").ShouldBe("#ffffff");
+        Str(card, "border").ShouldBe("Accent");
+        card.GetProperty("borderWidth").GetDouble().ShouldBe(2);
+        card.GetProperty("borderRadius").GetDouble().ShouldBe(6);
+        Str(card, "hoverBackground").ShouldBe("#0a141e");
+        var second = Child(Root(doc), 1);
+        Str(second, "background").ShouldBe("#ff0000");
+        Str(second, "border").ShouldBe("#0000ff");
+        second.GetProperty("borderWidth").GetDouble().ShouldBe(3);
+    }
+
+    [Fact]
+    public void LinkedStylesheet_GoesThroughTheCallback()
+    {
+        var doc = Translate("<html><head><link rel=\"stylesheet\" href=\"a.css\"></head>" + Body + "<p class=\"x\">x</p></body></html>",
+            href => href == "a.css" ? ".x { color: red }" : null);
+
+        Str(Child(Root(doc), 0), "color").ShouldBe("#ff0000");
+    }
+
+    [Fact]
+    public void Ids_AreEmittedOnAnyElement()
+    {
+        var doc = Translate(Body + "<div id=\"box-1\"><p id=\"t_2\">x</p></div></body>");
+
+        Str(Child(Root(doc), 0), "id").ShouldBe("box-1");
+        Str(Child(Child(Root(doc), 0), 0), "id").ShouldBe("t_2");
+    }
+
+    [Fact]
+    public void JsonStrings_AreEscaped()
+    {
+        var doc = Translate(Body + "<p>a &quot;q&quot; \\ b</p></body>");
+
+        Str(Child(Root(doc), 0), "text").ShouldBe("a \"q\" \\ b");
+    }
+
+    [Fact]
+    public void SourceMap_PathsAnswerByLongestPrefix()
+    {
+        var html = Body + "\n<div style=\"padding:4px\">\n<button id=\"go\">Go</button></div></body>";
+        var t = HtmlPrototype.Translate(html);
+
+        t.Problems.ShouldBeEmpty();
+        t.TryGetSource("$.screens[0].root.children[0]", out var div).ShouldBeTrue();
+        div.Line.ShouldBe(2);
+        div.Column.ShouldBe(1);
+        t.TryGetSource("$.screens[0].root.children[0].padding", out var pad).ShouldBeTrue();
+        pad.Line.ShouldBe(2);
+        pad.Column.ShouldBe(14);
+        t.TryGetSource("$.screens[0].root.children[0].children[0].action", out var action).ShouldBeTrue();
+        action.Line.ShouldBe(3);
+        action.Column.ShouldBe(9);
+        t.TryGetSource("$.screens[0].root.children[0].children[0].noSuchProperty", out var button).ShouldBeTrue();
+        button.Line.ShouldBe(3);
+        button.Column.ShouldBe(1);
+        t.TryGetSource("$.width", out var w).ShouldBeTrue();
+        w.Line.ShouldBe(1);
+        t.TryGetSource("nonsense", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void SourceMap_CoversEveryPathTheLoaderMayReport()
+    {
+        var t = HtmlPrototype.Translate(Body + "<div><p>x</p><button id=\"b\">y</button></div></body>");
+
+        var doc = JsonDocument.Parse(t.Json!).RootElement;
+        void Walk(JsonElement n, string path)
+        {
+            t.TryGetSource(path, out _).ShouldBeTrue(path);
+            foreach (var p in n.EnumerateObject())
+            {
+                t.TryGetSource(path + "." + p.Name, out _).ShouldBeTrue(path + "." + p.Name);
+            }
+
+            if (n.TryGetProperty("children", out var kids))
+            {
+                for (var i = 0; i < kids.GetArrayLength(); i++)
+                {
+                    Walk(kids[i], path + ".children[" + i + "]");
+                }
+            }
+        }
+
+        Walk(Root(doc), "$.screens[0].root");
+    }
+
+    // The hand-kept tables of what the translator can emit are held to the format's own vocabulary.
+
+    [Fact]
+    [Trait("Category", "Invariant")]
+    public void EmittedKindsAndProperties_AreInPrototypeVocabulary()
+    {
+        var common = PrototypeVocabulary.Common.Select(p => p.Name).Concat(new[] { "action", "bind", "children" }).ToHashSet();
+        foreach (var name in HtmlPrototype.CommonProperties)
+        {
+            common.ShouldContain(name);
+        }
+
+        foreach (var (kind, props) in HtmlPrototype.EmittedKinds)
+        {
+            PrototypeVocabulary.Kinds.ShouldContainKey(kind);
+            var own = PrototypeVocabulary.Kinds[kind].Properties.Select(p => p.Name).ToHashSet();
+            foreach (var p in props)
+            {
+                own.ShouldContain(p, kind + "." + p);
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Invariant")]
+    public void ColorRoles_EqualPrototypeVocabulary()
+    {
+        HtmlPrototype.ColorRoles.ShouldBe(PrototypeVocabulary.ColorRoles.ToArray());
+    }
+
+    [Fact]
+    public void EverythingEmittedByARichDocument_IsInTheTables()
+    {
+        var t = Translate(Body + "<style>.k:hover { background-color: #123 }</style>"
+            + "<div class=\"k\" style=\"display:flex;gap:2px;justify-content:center;align-items:center;padding:1px 2px;background:red;border:1px solid #000;border-radius:3px;width:50px;height:20px\">"
+            + "<h1 style=\"color:blue;font-family:monospace;text-align:center\">t</h1><button id=\"x\">b</button><a href=\"#main\">l</a><img src=\"a.png\" alt=\"i\">"
+            + "<label><input type=\"checkbox\" name=\"c\"> L</label><input type=\"text\" name=\"n\" placeholder=\"p\" style=\"font-size:12px\"></div></body>");
+
+        var commonAll = HtmlPrototype.CommonProperties.ToHashSet();
+        void Walk(JsonElement n)
+        {
+            var kind = Str(n, "kind");
+            HtmlPrototype.EmittedKinds.ShouldContainKey(kind);
+            foreach (var p in n.EnumerateObject().Where(p => p.Name != "kind"))
+            {
+                (commonAll.Contains(p.Name) || HtmlPrototype.EmittedKinds[kind].Contains(p.Name)).ShouldBeTrue(kind + "." + p.Name);
+            }
+
+            if (n.TryGetProperty("children", out var kids))
+            {
+                foreach (var c in kids.EnumerateArray())
+                {
+                    Walk(c);
+                }
+            }
+        }
+
+        Walk(Root(t));
+    }
+}
