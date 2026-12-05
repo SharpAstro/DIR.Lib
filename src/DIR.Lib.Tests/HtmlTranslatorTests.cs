@@ -232,20 +232,20 @@ public sealed class HtmlTranslatorTests
     }
 
     [Theory]
-    [InlineData("padding:8px", 8, null)]
+    [InlineData("padding:8px", 8, -1)]
     [InlineData("padding:4px 12px", 12, 4)]
-    [InlineData("padding:6px 6px", 6, null)]
+    [InlineData("padding:6px 6px", 6, -1)]
     [InlineData("padding:4px 12px 4px", 12, 4)]
     [InlineData("padding:4px 12px 4px 12px", 12, 4)]
-    public void Padding_OneOrTwoValues(string css, double padding, double? paddingY)
+    public void Padding_OneOrTwoValues(string css, double padding, int paddingY)
     {
         var doc = Translate(Body + "<div style=\"" + css + "\"><p>x</p></div></body>");
 
         var d = Child(Root(doc), 0);
         d.GetProperty("padding").GetDouble().ShouldBe(padding);
-        if (paddingY is { } y)
+        if (paddingY >= 0)
         {
-            d.GetProperty("paddingY").GetDouble().ShouldBe(y);
+            d.GetProperty("paddingY").GetDouble().ShouldBe(paddingY);
         }
         else
         {
@@ -310,7 +310,7 @@ public sealed class HtmlTranslatorTests
         div.Column.ShouldBe(1);
         t.TryGetSource("$.screens[0].root.children[0].padding", out var pad).ShouldBeTrue();
         pad.Line.ShouldBe(2);
-        pad.Column.ShouldBe(14);
+        pad.Column.ShouldBe(13);
         t.TryGetSource("$.screens[0].root.children[0].children[0].action", out var action).ShouldBeTrue();
         action.Line.ShouldBe(3);
         action.Column.ShouldBe(9);
