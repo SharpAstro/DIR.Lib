@@ -40,6 +40,22 @@ public sealed class HtmlImagingFixtureTests
         => arranged.First(a => ReferenceEquals(a.Node, node)).Bounds;
 
     [Fact]
+    public void PrototypeCheckReportsNoFindingsForTheDesign()
+    {
+        var result = Prototype.LoadHtml(File.ReadAllText(Path.Combine(FixtureDir, "imaging.html")), Sheet);
+        result.Problems.ShouldBeEmpty(string.Join("; ", result.Problems));
+        var fonts = Path.Combine(AppContext.BaseDirectory, "Fonts");
+        var faces = new PrototypeFaces
+        {
+            Regular = Path.Combine(fonts, "DejaVuSans.ttf"),
+            Bold = Path.Combine(fonts, "DejaVuSans-Bold.ttf"),
+            Mono = Path.Combine(fonts, "DejaVuSansMono.ttf"),
+        };
+        var findings = Prototype.Check(result.Document!, faces);
+        findings.ShouldBeEmpty(string.Join("; ", findings));
+    }
+
+    [Fact]
     public void EveryFieldRowAndTheActionRowAreAsWideAsTheContentColumn()
     {
         var (root, arranged) = CameraScreen();
