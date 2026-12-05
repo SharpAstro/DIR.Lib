@@ -1713,8 +1713,9 @@ namespace DIR.Lib
 
                 // The border strokes over the background, in the width the engine reserved (through the same
                 // MapExtent mapping, so stroke and reservation agree to the pixel). Hover, focus and disabled
-                // never change it. A transparent colour reserves room and paints nothing.
-                if (node.BorderStyle is { Color.Alpha: > 0 } border)
+                // never change it. A transparent colour reserves room and paints nothing. A border the arrangement gave
+                // back to the children (a cell grid's one-row ring, never a pixel context) is not drawn.
+                if (node.BorderStyle is { Color.Alpha: > 0 } border && !arrangedNode.BorderDropped)
                 {
                     var inset = Layout.Engine.BorderInsets(ctx, node);
                     var strokeWidth = (int)MathF.Round(MathF.Max(MathF.Max(inset.Left, inset.Right), MathF.Max(inset.Top, inset.Bottom)));
@@ -1772,7 +1773,7 @@ namespace DIR.Lib
                 var viewBounds = bounds;
                 if (node.Scroll is not null && node.BorderStyle is not null)
                 {
-                    var vi = Layout.Engine.BorderInsets(ctx, node);
+                    var vi = Layout.Engine.ArrangedBorderInsets(ctx, node, bounds.Width, bounds.Height, out _);
                     if (vi.Any)
                     {
                         viewBounds = new Rect<float>(bounds.X + vi.Left, bounds.Y + vi.Top,

@@ -953,4 +953,11 @@ public readonly record struct ArrangedNode<T>(Node Node, Rect<T> Bounds) where T
     /// at least one child (ellipsis or not), so a host can add hover text only when something is hidden.
     /// An init-only property, so the constructor and Deconstruct are unchanged.</summary>
     public bool Truncated { get; init; }
+
+    /// <summary>True when the arrangement gave a bordered node's border room to its children because its rect could
+    /// not hold the border around one cell of content on some axis. Only on a character-cell grid
+    /// (<see cref="IMeasureContext{T}.IsCellGrid"/>): a one-row Button or Chip, whose ring would take its only row
+    /// twice over, arranges its label in that row instead. A painter draws no border for such a node, and keeps its
+    /// fill and hover fill. An init-only property, so the constructor and Deconstruct are unchanged.</summary>
+    public bool BorderDropped { get; init; }
 }
