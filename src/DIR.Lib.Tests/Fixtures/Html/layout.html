@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Layout</title>
+</head>
+<body style="width:360px;height:260px">
+  <section data-screen="Grid and wrap" id="main" style="background-color:var(--ContentBg)">
+    <div style="display:flex;flex-direction:column;gap:8px;padding:12px;width:100%">
+      <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px">
+        <button>One</button>
+        <button>Two</button>
+        <button>Three</button>
+        <button>Four</button>
+        <button>Five</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button>Alpha</button>
+        <button>Beta</button>
+        <button>Gamma</button>
+        <button>Delta</button>
+        <button>Epsilon</button>
+        <button>Zeta</button>
+        <button>Eta</button>
+        <button>Theta</button>
+      </div>
+      <div style="display:flex;flex-direction:column;flex-wrap:wrap;gap:6px;height:70px">
+        <span>One</span>
+        <span>Two</span>
+        <span>Three</span>
+        <span>Four</span>
+        <span>Five</span>
+        <span>Six</span>
+        <span>Seven</span>
+      </div>
+      <a data-action="goto:dock">Dock</a>
+    </div>
+  </section>
+  <section data-screen="Dock" id="dock" style="background-color:var(--ContentBg)">
+    <div data-dock style="width:100%;height:100%">
+      <div data-side="top" style="height:32px;padding:6px;background-color:var(--HeaderBg)"><span>Top bar</span></div>
+      <div data-side="left" style="width:90px;padding:6px;background-color:var(--PanelBg)"><span>Side</span></div>
+      <div data-side="bottom" style="height:30px;padding:6px;background-color:var(--HeaderBg)"><a data-action="goto:overlay">Next</a></div>
+      <div style="padding:12px"><span>Fill</span></div>
+    </div>
+  </section>
+  <section data-screen="Overlay" id="overlay" style="background-color:var(--ContentBg)">
+    <div style="position:relative;width:100%;height:100%">
+      <div style="padding:12px;background-color:var(--PanelBg)"><span>The layer</span></div>
+      <div style="position:absolute;inset:0;display:flex;gap:8px;align-items:center;justify-content:center">
+        <span>Over it</span>
+        <a data-action="goto:open">Modal</a>
+      </div>
+    </div>
+  </section>
+  <section data-screen="Modal open" id="open" style="background-color:var(--ContentBg)">
+    <div>
+      <div style="padding:12px"><span>The page</span></div>
+      <dialog open data-dismiss="goto:closed" style="width:240px;height:90px;padding:12px;background-color:var(--PanelBg);border:1px solid var(--Separator)">
+        <span>A dialog</span>
+        <a data-action="goto:closed">Dismiss</a>
+      </dialog>
+    </div>
+  </section>
+  <section data-screen="Modal closed" id="closed" style="background-color:var(--ContentBg)">
+    <div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:12px">
+        <span>The page again</span>
+        <a data-action="goto:main">Back</a>
+      </div>
+      <dialog data-dismiss="goto:main" style="width:240px;height:90px"><span>Hidden</span></dialog>
+    </div>
+  </section>
+</body>
+</html>

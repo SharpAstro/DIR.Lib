@@ -131,7 +131,7 @@ public sealed class HtmlProblemTests
     public void BackgroundThatIsNotAColour() => At("<div style=\"background:url(x.png)\"><p>x</p></div>", 24, "url(x.png)");
 
     [Fact]
-    public void DisplayOutsideBlockAndFlex() => At("<div style=\"display:grid\"><p>x</p></div>", 21, "display");
+    public void DisplayOutsideBlockAndFlex() => At("<div style=\"display:inline\"><p>x</p></div>", 21, "display");
 
     [Fact]
     public void HoverWithAnotherProperty() => At("<style>.a:hover { color: red }</style><p class=\"a\">x</p>", 19, "color");
@@ -193,4 +193,148 @@ public sealed class HtmlProblemTests
         t.Json.ShouldBeNull();
         t.Problems.ShouldContain(p => p.File == "a.css" && p.Line == 1 && p.Column == 6);
     }
+
+    // ---------- containers (#374): grid, wrap, dock, overlay, modal ----------
+
+    /// <summary>As <see cref="At"/>, with the column found as where <paramref name="needle"/> first sits in the snippet.</summary>
+    private static void AtNeedle(string snippet, string needle, string subject)
+    {
+        var index = snippet.IndexOf(needle, StringComparison.Ordinal);
+        index.ShouldBeGreaterThanOrEqualTo(0, needle);
+        At(snippet, index + 1, subject);
+    }
+
+    [Fact]
+    public void OverlayWithThreeChildren()
+        => AtNeedle("<div style=\"position:relative\"><p>a</p><div style=\"position:absolute;inset:0\"><p>b</p></div><p>c</p></div>", "<p>c", "p");
+
+    [Fact]
+    public void OverlayWithOneChild()
+        => AtNeedle("<div style=\"position:relative\"><p>a</p></div>", "<div", "div");
+
+    [Fact]
+    public void OverlaySecondChildNotAbsolute()
+        => AtNeedle("<div style=\"position:relative\"><p>a</p><p>b</p></div>", "<p>b", "p");
+
+    [Fact]
+    public void OverlaySecondChildWithoutInset()
+        => AtNeedle("<div style=\"position:relative\"><p>a</p><div style=\"position:absolute\"><p>b</p></div></div>", "position:absolute", "position");
+
+    [Fact]
+    public void InsetOtherThanZero()
+        => AtNeedle("<div style=\"position:relative\"><p>a</p><div style=\"position:absolute;inset:4px\"><p>b</p></div></div>", "4px", "inset");
+
+    [Fact]
+    public void PositionedElementThatIsNotAnOverlaysSecondChild()
+        => AtNeedle("<div><p style=\"position:absolute\">x</p></div>", "position", "position");
+
+    [Fact]
+    public void InsetOutsideAnOverlay()
+        => AtNeedle("<div><p style=\"inset:0\">x</p></div>", "inset", "inset");
+
+    [Fact]
+    public void PositionOtherThanRelativeOrAbsolute()
+        => AtNeedle("<div style=\"position:fixed\"><p>x</p></div>", "position", "position");
+
+    [Fact]
+    public void DockWithTwoUnsidedChildren()
+        => AtNeedle("<div data-dock><p>a</p><p>b</p></div>", "<p>b", "p");
+
+    [Fact]
+    public void DockWithNoUnsidedChild()
+        => AtNeedle("<div data-dock><p data-side=\"top\" style=\"height:10px\">a</p></div>", "data-dock", "data-dock");
+
+    [Fact]
+    public void DockSideNotOneOfFour()
+        => AtNeedle("<div data-dock><p data-side=\"middle\">a</p><p>b</p></div>", "middle", "data-side");
+
+    [Fact]
+    public void DockedChildWithoutItsExtent()
+        => AtNeedle("<div data-dock><p data-side=\"left\">a</p><p>b</p></div>", "<p data-side", "p");
+
+    [Fact]
+    public void DockedChildWithAHeightWhereAWidthIsNeeded()
+        => AtNeedle("<div data-dock><p data-side=\"left\" style=\"height:10px\">a</p><p>b</p></div>", "<p data-side", "p");
+
+    [Fact]
+    public void DockOnAFlexContainer()
+        => AtNeedle("<div data-dock style=\"display:flex\"><p>a</p></div>", "flex", "display");
+
+    [Fact]
+    public void DockOnALeaf()
+        => AtNeedle("<p data-dock>a</p>", "data-dock", "data-dock");
+
+    [Fact]
+    public void DataSideOutsideADock()
+        => AtNeedle("<div><p data-side=\"left\">x</p></div>", "data-side", "data-side");
+
+    [Fact]
+    public void DialogThatIsNotTheSecondChild()
+        => AtNeedle("<div><dialog><p>x</p></dialog><p>y</p></div>", "<dialog", "dialog");
+
+    [Fact]
+    public void DialogAmongThreeChildren()
+        => AtNeedle("<div><p>a</p><dialog><p>x</p></dialog><p>y</p></div>", "<dialog", "dialog");
+
+    [Fact]
+    public void DialogAlone()
+        => AtNeedle("<dialog><p>x</p></dialog>", "<dialog", "dialog");
+
+    [Fact]
+    public void OpenOutsideADialog()
+        => AtNeedle("<div open><p>x</p></div>", "open", "open");
+
+    [Fact]
+    public void DismissWithAnUnknownAction()
+        => AtNeedle("<div><p>a</p><dialog data-dismiss=\"run:x\"><p>b</p></dialog></div>", "run:x", "data-dismiss");
+
+    [Theory]
+    [InlineData("repeat(3, 2fr)")]
+    [InlineData("100px 1fr")]
+    [InlineData("auto auto")]
+    [InlineData("1fr 2fr")]
+    [InlineData("repeat(2, minmax(0, 1fr))")]
+    [InlineData("repeat(auto-fill, 1fr)")]
+    public void GridTemplateOtherThanEqualColumns(string template)
+        => AtNeedle("<div style=\"display:grid;grid-template-columns:" + template + "\"><p>x</p></div>", template, "grid-template-columns");
+
+    [Fact]
+    public void GridTemplateWithoutDisplayGrid()
+        => AtNeedle("<div style=\"grid-template-columns:1fr 1fr\"><p>x</p></div>", "grid-template-columns", "grid-template-columns");
+
+    [Fact]
+    public void GridWithoutATemplate()
+        => AtNeedle("<div style=\"display:grid\"><p>x</p></div>", "grid", "display");
+
+    [Fact]
+    public void FlexDirectionOnAGrid()
+        => AtNeedle("<div style=\"display:grid;grid-template-columns:1fr;flex-direction:column\"><p>x</p></div>", "flex-direction", "flex-direction");
+
+    [Fact]
+    public void JustifyContentOnAGrid()
+        => AtNeedle("<div style=\"display:grid;grid-template-columns:1fr;justify-content:center\"><p>x</p></div>", "justify-content", "justify-content");
+
+    [Fact]
+    public void FlexWrapWithoutDisplayFlex()
+        => AtNeedle("<div style=\"flex-wrap:wrap\"><p>x</p></div>", "flex-wrap", "flex-wrap");
+
+    [Fact]
+    public void FlexWrapOtherThanWrapOrNowrap()
+        => AtNeedle("<div style=\"display:flex;flex-wrap:wrap-reverse\"><p>x</p></div>", "wrap-reverse", "flex-wrap");
+
+    [Fact]
+    public void JustifyContentOnAWrap()
+        => AtNeedle("<div style=\"display:flex;flex-wrap:wrap;justify-content:center\"><p>x</p></div>", "justify-content", "justify-content");
+
+    [Fact]
+    public void AlignItemsOnAWrap()
+        => AtNeedle("<div style=\"display:flex;flex-wrap:wrap;align-items:center\"><p>x</p></div>", "align-items", "align-items");
+
+    [Fact]
+    public void FlexGrowOnAWrapsChild()
+        => AtNeedle("<div style=\"display:flex;flex-wrap:wrap\"><p style=\"flex-grow:1\">x</p></div>", "flex-grow", "flex-grow");
+
+    [Fact]
+    public void GapNeedsFlexOrGrid()
+        => AtNeedle("<div style=\"gap:4px\"><p>x</p></div>", "gap", "gap");
 }

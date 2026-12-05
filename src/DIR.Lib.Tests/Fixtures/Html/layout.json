@@ -1,0 +1,213 @@
+{
+  "width": 360,
+  "height": 260,
+  "entry": "main",
+  "screens": [
+    {
+      "id": "main",
+      "title": "Grid and wrap",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "vstack",
+            "gap": 8,
+            "padding": 12,
+            "width": "star",
+            "children": [
+              {
+                "kind": "grid",
+                "columns": 3,
+                "gap": 6,
+                "children": [
+                  { "kind": "button", "text": "One" },
+                  { "kind": "button", "text": "Two" },
+                  { "kind": "button", "text": "Three" },
+                  { "kind": "button", "text": "Four" },
+                  { "kind": "button", "text": "Five" }
+                ]
+              },
+              {
+                "kind": "wrap",
+                "gap": 6,
+                "children": [
+                  { "kind": "button", "text": "Alpha" },
+                  { "kind": "button", "text": "Beta" },
+                  { "kind": "button", "text": "Gamma" },
+                  { "kind": "button", "text": "Delta" },
+                  { "kind": "button", "text": "Epsilon" },
+                  { "kind": "button", "text": "Zeta" },
+                  { "kind": "button", "text": "Eta" },
+                  { "kind": "button", "text": "Theta" }
+                ]
+              },
+              {
+                "kind": "wrap",
+                "vertical": true,
+                "gap": 6,
+                "height": 70,
+                "children": [
+                  { "kind": "text", "text": "One" },
+                  { "kind": "text", "text": "Two" },
+                  { "kind": "text", "text": "Three" },
+                  { "kind": "text", "text": "Four" },
+                  { "kind": "text", "text": "Five" },
+                  { "kind": "text", "text": "Six" },
+                  { "kind": "text", "text": "Seven" }
+                ]
+              },
+              { "kind": "button", "text": "Dock", "style": "link", "action": "goto:dock" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "dock",
+      "title": "Dock",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "dock",
+            "width": "star",
+            "height": "star",
+            "children": [
+              {
+                "kind": "vstack",
+                "side": "top",
+                "size": 32,
+                "padding": 6,
+                "background": "HeaderBg",
+                "children": [ { "kind": "text", "text": "Top bar" } ]
+              },
+              {
+                "kind": "vstack",
+                "side": "left",
+                "size": 90,
+                "padding": 6,
+                "background": "PanelBg",
+                "children": [ { "kind": "text", "text": "Side" } ]
+              },
+              {
+                "kind": "vstack",
+                "side": "bottom",
+                "size": 30,
+                "padding": 6,
+                "background": "HeaderBg",
+                "children": [ { "kind": "button", "text": "Next", "style": "link", "action": "goto:overlay" } ]
+              },
+              {
+                "kind": "vstack",
+                "padding": 12,
+                "children": [ { "kind": "text", "text": "Fill" } ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "overlay",
+      "title": "Overlay",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "overlay",
+            "width": "star",
+            "height": "star",
+            "children": [
+              {
+                "kind": "vstack",
+                "padding": 12,
+                "background": "PanelBg",
+                "children": [ { "kind": "text", "text": "The layer" } ]
+              },
+              {
+                "kind": "hstack",
+                "gap": 8,
+                "align": "center",
+                "justify": "center",
+                "children": [
+                  { "kind": "text", "text": "Over it" },
+                  { "kind": "button", "text": "Modal", "style": "link", "action": "goto:open" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "open",
+      "title": "Modal open",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "modal",
+            "open": true,
+            "action": "goto:closed",
+            "children": [
+              {
+                "kind": "vstack",
+                "padding": 12,
+                "children": [ { "kind": "text", "text": "The page" } ]
+              },
+              {
+                "kind": "vstack",
+                "width": 240,
+                "height": 90,
+                "padding": 12,
+                "background": "PanelBg",
+                "border": "Separator",
+                "borderWidth": 1,
+                "children": [
+                  { "kind": "text", "text": "A dialog" },
+                  { "kind": "button", "text": "Dismiss", "style": "link", "action": "goto:closed" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "closed",
+      "title": "Modal closed",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "modal",
+            "open": false,
+            "action": "goto:main",
+            "children": [
+              {
+                "kind": "vstack",
+                "gap": 8,
+                "padding": 12,
+                "children": [
+                  { "kind": "text", "text": "The page again" },
+                  { "kind": "button", "text": "Back", "style": "link", "action": "goto:main" }
+                ]
+              },
+              {
+                "kind": "vstack",
+                "width": 240,
+                "height": 90,
+                "children": [ { "kind": "text", "text": "Hidden" } ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
