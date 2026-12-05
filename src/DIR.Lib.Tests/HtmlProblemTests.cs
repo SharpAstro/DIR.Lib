@@ -29,7 +29,52 @@ public sealed class HtmlProblemTests
     public void OtherInputType() => At("<input type=\"radio\">", 14, "input");
 
     [Fact]
-    public void AttributeTheElementDoesNotRead() => At("<div title=\"x\"></div>", 6, "title");
+    public void AttributeTheElementDoesNotRead() => At("<div data-foo=\"x\"></div>", 6, "data-foo");
+
+    [Fact]
+    public void UnknownIcon() => At("<i data-icon=\"Nope\"></i>", 15, "data-icon");
+
+    [Fact]
+    public void IconWithContent() => At("<i data-icon=\"Pin\">x</i>", 20, "text");
+
+    [Fact]
+    public void IconWithoutAName() => At("<i></i>", 1, "i");
+
+    [Fact]
+    public void TwoActionsOnOneElement() => At("<button onclick=\"x\" data-action=\"call:y\">b</button>", 21, "data-action");
+
+    [Fact]
+    public void TwoActionsOnALink() => At("<a data-action=\"call:y\" href=\"#main\">b</a>", 25, "href");
+
+    [Fact]
+    public void MalformedWhen() => At("<div data-when=\"nope\"><p>x</p></div>", 17, "data-when");
+
+    [Fact]
+    public void WhenOnTargetOtherThanCompactOrRegular() => At("<div data-selected-when=\"target=wide\"><p>x</p></div>", 26, "data-selected-when");
+
+    [Fact]
+    public void SetTheReadOnlyTarget() => At("<button data-action=\"set:target=compact\">b</button>", 22, "data-action");
+
+    [Fact]
+    public void ToggleTheReadOnlyTarget() => At("<button data-double-action=\"toggle:target\">b</button>", 29, "data-double-action");
+
+    [Fact]
+    public void UnknownActionForm() => At("<div data-action=\"run:x\"><p>x</p></div>", 19, "data-action");
+
+    [Fact]
+    public void GotoToNoScreen() => At("<div data-action=\"goto:nowhere\"><p>x</p></div>", 6, "data-action");
+
+    [Fact]
+    public void PercentageOtherThanOneHundred() => At("<div style=\"width:50%\"><p>x</p></div>", 19, "50%");
+
+    [Fact]
+    public void OneHundredPercentAlongAFlexMainAxis() => At("<div style=\"display:flex\"><p style=\"width:100%\">x</p></div>", 43, "width");
+
+    [Fact]
+    public void PreWithoutDataMarkdown() => At("<pre>x</pre>", 1, "pre");
+
+    [Fact]
+    public void CanvasSizeNotANumber() => At("<canvas width=\"big\"></canvas>", 16, "width");
 
     [Fact]
     public void CheckboxAttributeNotRead() => At("<label><input type=\"checkbox\" checked> L</label>", 31, "checked");

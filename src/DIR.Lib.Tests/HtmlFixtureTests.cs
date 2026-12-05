@@ -28,13 +28,14 @@ public sealed class HtmlFixtureTests
         Metrics = Prototype.DefaultTheme.Metrics,
     };
 
-    public static TheoryData<string> Fixtures => ["form", "screens", "toolbar"];
+    public static TheoryData<string> Fixtures => ["form", "screens", "toolbar", "leaves"];
 
     public static TheoryData<string, string> FixtureAndPalette => new()
     {
         { "form", "dark" }, { "form", "light" },
         { "screens", "dark" }, { "screens", "light" },
         { "toolbar", "dark" }, { "toolbar", "light" },
+        { "leaves", "dark" }, { "leaves", "light" },
     };
 
     private static string Read(string name) => File.ReadAllText(Path.Combine(FixtureDir, name));

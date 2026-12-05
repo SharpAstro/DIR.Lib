@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Leaves</title>
+</head>
+<body style="width:360px;height:320px">
+  <section data-screen="Leaves" id="main" style="background-color:var(--ContentBg)">
+    <div style="display:flex;flex-direction:column;gap:8px;padding:12px;width:100%">
+      <div style="display:flex;gap:8px;align-items:center">
+        <i data-icon="Pin" style="font-size:20px;color:var(--Accent)"></i>
+        <span title="Pinned to the top">Pinned</span>
+        <div style="flex-grow:1"></div>
+        <div style="width:24px;height:24px;background-color:var(--Accent);border-radius:4px"></div>
+        <a data-action="goto:other">More</a>
+      </div>
+      <canvas width="200" height="60" style="width:100%"></canvas>
+      <pre data-markdown>**Bold** and a *list*</pre>
+      <div style="display:flex;gap:8px">
+        <button data-action="toggle:flag" title="Flip the flag">Toggle</button>
+        <button data-action="set:mode=edit">Edit</button>
+        <button id="save" data-action="call:saved">Save</button>
+      </div>
+      <p data-when="target=compact">Compact layout</p>
+      <p data-when="target=regular">Regular layout</p>
+      <div data-selected-when="target=compact" data-action="call:pick" data-double-action="call:open"><span>A row</span></div>
+    </div>
+  </section>
+  <section data-screen="Other" id="other" style="background-color:var(--ContentBg)">
+    <div style="display:flex;gap:8px;align-items:center;padding:12px">
+      <i data-icon="CaretLeft"></i>
+      <a data-action="goto:main">Back</a>
+    </div>
+  </section>
+</body>
+</html>

@@ -64,6 +64,20 @@ public sealed class HtmlForUiDocTests
     }
 
     [Fact]
+    public void TheDocListsExactlyTheGlobalAttributesTheTranslatorAccepts()
+    {
+        var listed = Rows("Global attributes").Select(r => Ticked(r[0]).Single()).Order().ToArray();
+        listed.ShouldBe(HtmlPrototype.GlobalAttributes.Order().ToArray());
+    }
+
+    [Fact]
+    public void TheDocNamesTheHundredPercentRule()
+    {
+        var text = string.Join('\n', DocLines());
+        text.ShouldContain("`100%`");
+    }
+
+    [Fact]
     public void TheFurnitureElementsAreNamed()
     {
         var text = string.Join('\n', DocLines());

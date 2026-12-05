@@ -354,7 +354,7 @@ public sealed class HtmlTranslatorTests
     [Trait("Category", "Invariant")]
     public void EmittedKindsAndProperties_AreInPrototypeVocabulary()
     {
-        var common = PrototypeVocabulary.Common.Select(p => p.Name).Concat(new[] { "action", "bind", "children" }).ToHashSet();
+        var common = PrototypeVocabulary.Common.Select(p => p.Name).Concat(new[] { "action", "when", "bind", "children" }).ToHashSet();
         foreach (var name in HtmlPrototype.CommonProperties)
         {
             common.ShouldContain(name);
@@ -532,6 +532,113 @@ public sealed class HtmlTranslatorTests
         t.Screens.Select(s => s.Position.Line).ShouldBe([5, 10]);
         t.Calls.ShouldBeEmpty();
         t.Binds.ShouldBeEmpty();
+    }
+
+    // ---------- leaves and global attributes (#374) ----------
+
+    [Fact]
+    [Trait("Category", "Invariant")]
+    public void IconNames_EqualIconKind()
+    {
+        HtmlPrototype.IconNames.Order().ToArray().ShouldBe(Enum.GetNames<DIR.Lib.Layout.IconKind>().Order().ToArray());
+    }
+
+    [Fact]
+    public void Leaf_EmptyDivIsASpacerAndWithABackgroundABox()
+    {
+        var doc = Translate(Body + "<div style=\"display:flex\"><div style=\"flex-grow:1\"></div><div style=\"width:10px;height:4px\"> </div>"
+            + "<div style=\"width:6px;height:8px;background-color:#102030\"></div></div></body>");
+
+        var row = Child(Root(doc), 0);
+        Str(Child(row, 0), "kind").ShouldBe("spacer");
+        Str(Child(row, 0), "width").ShouldBe("star:1");
+        Str(Child(row, 1), "kind").ShouldBe("spacer");
+        Child(row, 1).GetProperty("width").GetDouble().ShouldBe(10);
+        var box = Child(row, 2);
+        Str(box, "kind").ShouldBe("box");
+        Str(box, "color").ShouldBe("#102030");
+        box.TryGetProperty("background", out _).ShouldBeFalse();
+        box.GetProperty("height").GetDouble().ShouldBe(8);
+    }
+
+    [Fact]
+    public void Leaf_CanvasIsAFillWithItsSizeAsMinimums()
+    {
+        var doc = Translate(Body + "<canvas width=\"120\" height=\"80\"></canvas></body>");
+
+        var fill = Child(Root(doc), 0);
+        Str(fill, "kind").ShouldBe("fill");
+        fill.GetProperty("minWidth").GetDouble().ShouldBe(120);
+        fill.GetProperty("minHeight").GetDouble().ShouldBe(80);
+    }
+
+    [Fact]
+    public void Leaf_IconTakesItsSizeAndColourDeclaredOrInherited()
+    {
+        var doc = Translate(Body + "<div style=\"color:var(--Accent);font-size:20px\"><i data-icon=\"Pin\"></i>"
+            + "<i data-icon=\"Search\" style=\"font-size:12px;color:#ff0000\"></i></div></body>");
+
+        var inherited = Child(Child(Root(doc), 0), 0);
+        Str(inherited, "kind").ShouldBe("icon");
+        Str(inherited, "icon").ShouldBe("Pin");
+        inherited.GetProperty("iconSize").GetDouble().ShouldBe(20);
+        Str(inherited, "color").ShouldBe("Accent");
+        var own = Child(Child(Root(doc), 0), 1);
+        own.GetProperty("iconSize").GetDouble().ShouldBe(12);
+        Str(own, "color").ShouldBe("#ff0000");
+    }
+
+    [Fact]
+    public void Leaf_PreMarkdownKeepsItsTextAsWrittenMinusOneLeadingNewline()
+    {
+        var doc = Translate(Body + "<pre data-markdown>\n# Title\n\n  - one\n  - two &amp; three\n</pre></body>");
+
+        var md = Child(Root(doc), 0);
+        Str(md, "kind").ShouldBe("markdown");
+        Str(md, "source").ShouldBe("# Title\n\n  - one\n  - two & three\n");
+    }
+
+    [Fact]
+    public void Globals_ActionsWhenAndTooltipLowerToTheirProperties()
+    {
+        var doc = Translate(Body + "<div data-when=\"mode=edit\" data-selected-when=\"target=compact\" title=\"The row\" data-action=\"toggle:open\" data-double-action=\"set:mode=view\"><p>x</p></div>"
+            + "<button data-action=\"set:mode=edit\" id=\"save\">S</button><a data-action=\"call:help\">h</a></body>");
+
+        var row = Child(Root(doc), 0);
+        Str(row, "when").ShouldBe("mode=edit");
+        Str(row, "selectedWhen").ShouldBe("target=compact");
+        Str(row, "tooltip").ShouldBe("The row");
+        Str(row, "action").ShouldBe("toggle:open");
+        Str(row, "doubleAction").ShouldBe("set:mode=view");
+        Str(Child(Root(doc), 1), "action").ShouldBe("set:mode=edit");
+        Str(Child(Root(doc), 2), "action").ShouldBe("call:help");
+    }
+
+    [Fact]
+    public void Globals_GotosAndCallsOfBothActionsAreNamed()
+    {
+        var t = Names(Body + "\n<section data-screen id=\"a\"><div data-action=\"goto:b\" data-double-action=\"call:twice\"><p>x</p></div></section>"
+            + "<section data-screen id=\"b\"><p data-action=\"call:back\">y</p></section></body>");
+
+        t.Screens.Select(s => s.Id).ShouldBe(["a", "b"]);
+        t.Calls.Select(c => c.Name).ShouldBe(["twice", "back"]);
+    }
+
+    [Fact]
+    public void Globals_ADoubleActionGotoReachesItsScreen()
+    {
+        Names(Body + "<section data-screen id=\"a\"><p data-double-action=\"goto:b\">x</p></section><section data-screen id=\"b\"><p>y</p></section></body>");
+    }
+
+    [Fact]
+    public void Size_OneHundredPercentIsStarAcrossTheParentsAxis()
+    {
+        var doc = Translate(Body + "<div style=\"width:100%;height:100%\"><p>x</p></div>"
+            + "<div style=\"display:flex;flex-direction:column\"><div style=\"width:100%;height:4px\"></div></div></body>");
+
+        Str(Child(Root(doc), 0), "width").ShouldBe("star");
+        Str(Child(Root(doc), 0), "height").ShouldBe("star");
+        Str(Child(Child(Root(doc), 1), 0), "width").ShouldBe("star");
     }
 
     [Fact]

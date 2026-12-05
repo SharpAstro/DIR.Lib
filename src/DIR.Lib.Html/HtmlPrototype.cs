@@ -115,6 +115,23 @@ namespace DIR.Lib.Html
             ["a"] = new[] { "href" },
             ["img"] = new[] { "src", "width", "height", "alt" },
             ["input"] = new[] { "type", "name", "placeholder" },
+            ["canvas"] = new[] { "width", "height" },
+            ["i"] = new[] { "data-icon" },
+            ["pre"] = new[] { "data-markdown" },
+        };
+
+        /// <summary>The attributes every element takes besides <c>id</c>, <c>class</c> and <c>style</c>. Held to
+        /// <c>html-for-ui.md</c> by a test.</summary>
+        internal static readonly string[] GlobalAttributes = { "data-action", "data-double-action", "data-when", "data-selected-when", "title" };
+
+        /// <summary>The names of <c>IconKind</c> in DIR.Lib, which this assembly cannot reference; held equal by a test.</summary>
+        internal static readonly string[] IconNames =
+        {
+            "Grid", "CaretUp", "CaretDown", "CaretLeft", "CaretRight", "Plus", "Minus", "List", "Auto", "ThemeSystem", "ThemeLight",
+            "ThemeDark", "Search", "Pan", "IBeam", "Check", "Bell", "Info", "Warning", "Error", "Success", "Close", "Pin", "PinFilled",
+            "OpenInPage", "CompareSideBySide", "CompareOverlay", "CompareSlider", "CompareChanges", "Spinner", "Desktop", "Laptop",
+            "Tablet", "Phone", "Terminal", "Rotate", "Pointer", "Copy", "Help", "Refresh", "Link", "OpenInWindow", "Log", "Canvas",
+            "Night", "InPlay", "Everything",
         };
 
         /// <summary>The elements that are document furniture: read, and never a node.</summary>
@@ -131,13 +148,18 @@ namespace DIR.Lib.Html
             ["image"] = new[] { "source" },
             ["checkbox"] = new[] { "label" },
             ["textInput"] = new[] { "placeholder", "fontSize" },
+            ["spacer"] = new string[0],
+            ["box"] = new[] { "color" },
+            ["fill"] = new[] { "minWidth", "minHeight" },
+            ["icon"] = new[] { "icon", "iconSize", "color" },
+            ["markdown"] = new[] { "source" },
         };
 
         /// <summary>The properties any emitted node can carry besides its kind and kind-specific ones, with "action", "bind" and "children".</summary>
         internal static readonly string[] CommonProperties =
         {
             "padding", "paddingY", "background", "border", "borderWidth", "borderRadius", "width", "height", "tooltip",
-            "hoverBackground", "id", "action", "bind", "children",
+            "hoverBackground", "id", "action", "doubleAction", "when", "selectedWhen", "bind", "children",
         };
 
         /// <summary>The colour roles the translator accepts as var(--Role); a copy of the format's, held equal by a test.</summary>
@@ -145,12 +167,16 @@ namespace DIR.Lib.Html
 
         private sealed class TProp
         {
-            public TProp(string name, string raw, Loc pos)
+            public TProp(string name, string raw, Loc pos, string? subject = null)
             {
                 Name = name;
                 Raw = raw;
                 Pos = pos;
+                Subject = subject;
             }
+
+            /// <summary>The attribute a goto problem is reported against ("href" when null).</summary>
+            public string? Subject { get; }
 
             public string Name { get; }
 
@@ -175,10 +201,10 @@ namespace DIR.Lib.Html
 
             public List<TNode> Children { get; } = new List<TNode>();
 
-            public void Set(string name, string raw, Loc pos)
+            public void Set(string name, string raw, Loc pos, string? subject = null)
             {
                 Props.RemoveAll(p => p.Name == name);
-                Props.Add(new TProp(name, raw, pos));
+                Props.Add(new TProp(name, raw, pos, subject));
             }
 
             public bool Has(string name) => Props.Any(p => p.Name == name);
@@ -448,7 +474,7 @@ namespace DIR.Lib.Html
                 var callSeen = new HashSet<string>();
                 var bindSeen = new HashSet<string>();
                 var edges = new Dictionary<string, List<string>>();
-                var gotos = new List<(string target, Loc pos)>();
+                var gotos = new List<(string target, Loc pos, string subject)>();
                 foreach (var (id, _, root) in screens)
                 {
                     var nodeIds = new HashSet<string>();
@@ -472,13 +498,13 @@ namespace DIR.Lib.Html
                                     Problem(p.Pos, "id", "duplicate id '" + raw + "' on this screen");
                                 }
                             }
-                            else if (p.Name == "action" && raw.StartsWith("goto:", StringComparison.Ordinal))
+                            else if ((p.Name == "action" || p.Name == "doubleAction") && raw.StartsWith("goto:", StringComparison.Ordinal))
                             {
                                 var target = raw.Substring(5);
                                 from.Add(target);
-                                gotos.Add((target, p.Pos));
+                                gotos.Add((target, p.Pos, p.Subject ?? "href"));
                             }
-                            else if (p.Name == "action" && raw.StartsWith("call:", StringComparison.Ordinal))
+                            else if ((p.Name == "action" || p.Name == "doubleAction") && raw.StartsWith("call:", StringComparison.Ordinal))
                             {
                                 var name = raw.Substring(5);
                                 if (callSeen.Add(name))
@@ -503,11 +529,11 @@ namespace DIR.Lib.Html
                     }
                 }
 
-                foreach (var (target, pos) in gotos)
+                foreach (var (target, pos, subject) in gotos)
                 {
                     if (!ids.Contains(target))
                     {
-                        Problem(pos, "href", "the link names screen '" + target + "', which does not exist");
+                        Problem(pos, subject, "the link names screen '" + target + "', which does not exist");
                     }
                 }
 
@@ -587,6 +613,12 @@ namespace DIR.Lib.Html
                         return Image(el, parentAxis);
                     case "input":
                         return Input(el, parentAxis);
+                    case "canvas":
+                        return Canvas(el, parentAxis);
+                    case "i":
+                        return Icon(el, parentAxis);
+                    case "pre":
+                        return Markdown(el, parentAxis);
                     default:
                         Problem(el.Pos, el.Name, "element <" + el.Name + "> is not supported");
                         return null;
@@ -596,6 +628,11 @@ namespace DIR.Lib.Html
             private TNode? Container(HtmlElement el, string? parentAxis, bool screenRoot)
             {
                 CheckAttrs(el, screenRoot && el.Name == "section" ? new[] { "data-screen" } : new string[0], screenRoot);
+                if (!screenRoot && el.Name == "div" && el.Children.All(c => c is HtmlText bt && IsBlank(bt.Text)))
+                {
+                    return Spacer(el, parentAxis);
+                }
+
                 if (el.Children.OfType<HtmlText>().Any(t => !IsBlank(t.Text)) && !el.Children.OfType<HtmlElement>().Any(c => !IsFurniture(c.Name)))
                 {
                     var tn = new TNode("text", el.Pos);
@@ -661,7 +698,8 @@ namespace DIR.Lib.Html
                         var cb = Checkbox(wrapped, parentAxis, Collapse(sb.ToString()), FirstTextPos(el));
                         if (cb != null)
                         {
-                            ApplyCommon(cb, el);
+                            ApplyCommon(cb, el, parentAxis);
+                            ApplyGlobals(cb, el);
                         }
 
                         return cb;
@@ -702,7 +740,11 @@ namespace DIR.Lib.Html
                 {
                     tn.Set("style", "\"link\"", el.Pos);
                     var href = el.Attr("href");
-                    if (href == null || !href.HasValue)
+                    if (el.Attr("data-action") != null)
+                    {
+                        // the action comes from data-action (ApplyGlobals); a href beside it is reported there
+                    }
+                    else if (href == null || !href.HasValue)
                     {
                         Problem(el.Pos, "a", "<a> needs an href='#screen'");
                     }
@@ -718,7 +760,11 @@ namespace DIR.Lib.Html
                 else
                 {
                     var onclick = el.Attr("onclick");
-                    if (onclick != null)
+                    if (el.Attr("data-action") != null)
+                    {
+                        // data-action wins over onclick's call and the id's fallback; ApplyGlobals reports the clash with onclick
+                    }
+                    else if (onclick != null)
                     {
                         if (IsNodeId(onclick.Value))
                         {
@@ -785,6 +831,125 @@ namespace DIR.Lib.Html
 
                 Finish(tn, el, parentAxis, false, TextMode.None, true);
                 return tn;
+            }
+
+            private TNode? Spacer(HtmlElement el, string? parentAxis)
+            {
+                var tn = new TNode("spacer", el.Pos);
+                Finish(tn, el, parentAxis, false, TextMode.None, true);
+                var bg = tn.Props.FirstOrDefault(p => p.Name == "background");
+                if (bg != null)
+                {
+                    tn.Kind = "box";
+                    tn.Props.Remove(bg);
+                    tn.Set("color", bg.Raw, bg.Pos);
+                }
+
+                return tn;
+            }
+
+            private TNode? Canvas(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, new[] { "width", "height" });
+                var tn = new TNode("fill", el.Pos);
+                NoContent(el);
+                foreach (var (attr, prop) in new[] { ("width", "minWidth"), ("height", "minHeight") })
+                {
+                    var a = el.Attr(attr);
+                    if (a == null)
+                    {
+                        continue;
+                    }
+
+                    var text = a.Value.Trim();
+                    if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var px) && px >= 0 && !double.IsInfinity(px)
+                        && text.Length > 0 && char.IsDigit(text[text.Length - 1]))
+                    {
+                        tn.Set(prop, Num(px), a.Pos);
+                    }
+                    else
+                    {
+                        Problem(a.ValuePos, attr, "canvas " + attr + " '" + a.Value + "' is not a number of px");
+                    }
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.None, true);
+                return tn;
+            }
+
+            private TNode? Icon(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, new[] { "data-icon" });
+                var tn = new TNode("icon", el.Pos);
+                NoContent(el);
+                var icon = el.Attr("data-icon");
+                if (icon == null || icon.Value.Length == 0)
+                {
+                    Problem(el.Pos, "i", "<i> needs data-icon, an icon name");
+                }
+                else if (Array.IndexOf(IconNames, icon.Value) < 0)
+                {
+                    Problem(icon.ValuePos, "data-icon", "unknown icon '" + icon.Value + "' (an IconKind name)");
+                }
+                else
+                {
+                    tn.Set("icon", Str(icon.Value), icon.Pos);
+                }
+
+                Finish(tn, el, parentAxis, false, TextMode.Icon, true);
+                return tn;
+            }
+
+            private TNode? Markdown(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el, new[] { "data-markdown" });
+                var tn = new TNode("markdown", el.Pos);
+                if (el.Attr("data-markdown") == null)
+                {
+                    Problem(el.Pos, "pre", "<pre> is supported only as <pre data-markdown>");
+                }
+
+                var offending = el.Children.OfType<HtmlElement>().FirstOrDefault();
+                if (offending != null)
+                {
+                    Problem(offending.Pos, offending.Name, "<" + offending.Name + "> inside <pre data-markdown> is not supported, it holds the markdown text only");
+                }
+
+                var source = string.Concat(el.Children.OfType<HtmlText>().Select(t => t.Text));
+                if (source.StartsWith("\r\n", StringComparison.Ordinal))
+                {
+                    source = source.Substring(2);
+                }
+                else if (source.StartsWith("\n", StringComparison.Ordinal))
+                {
+                    source = source.Substring(1);
+                }
+
+                tn.Set("source", Str(source), FirstTextPos(el));
+                Finish(tn, el, parentAxis, false, TextMode.None, true);
+                return tn;
+            }
+
+            /// <summary>An element that is a leaf holds nothing: any text or child is a problem at the first.</summary>
+            private void NoContent(HtmlElement el)
+            {
+                foreach (var child in el.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text))
+                        {
+                            Problem(t.Pos, "text", "<" + el.Name + "> takes no content");
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        var e = (HtmlElement)child;
+                        Problem(e.Pos, e.Name, "<" + el.Name + "> takes no content");
+                        return;
+                    }
+                }
             }
 
             private TNode? Input(HtmlElement el, string? parentAxis)
@@ -887,7 +1052,7 @@ namespace DIR.Lib.Html
 
             // ---------- the shared parts of a node ----------
 
-            private enum TextMode { Emit, Inherit, Themed, None, Input }
+            private enum TextMode { Emit, Inherit, Themed, None, Input, Icon }
 
             private void SetText(TNode tn, HtmlElement el)
             {
@@ -909,7 +1074,8 @@ namespace DIR.Lib.Html
                     Layout(tn, el, false);
                 }
 
-                ApplyCommon(tn, el);
+                ApplyCommon(tn, el, parentAxis);
+                ApplyGlobals(tn, el);
                 Grow(tn, el, parentAxis);
                 TextStyle(tn, el, mode);
                 if (emitId && el.Id != null)
@@ -1046,7 +1212,7 @@ namespace DIR.Lib.Html
                 tn.Set(prop, Str("star:" + Num(n)), sv.Pos);
             }
 
-            private void ApplyCommon(TNode tn, HtmlElement el)
+            private void ApplyCommon(TNode tn, HtmlElement el, string? parentAxis = null)
             {
                 var s = el.Style;
                 foreach (var dim in new[] { "width", "height" })
@@ -1056,6 +1222,17 @@ namespace DIR.Lib.Html
                         if (sv.Text.Trim().ToLowerInvariant() == "auto")
                         {
                             tn.Set(dim, "\"auto\"", sv.Pos);
+                        }
+                        else if (sv.Text.Trim() == "100%")
+                        {
+                            if ((parentAxis == "row" && dim == "width") || (parentAxis == "column" && dim == "height"))
+                            {
+                                Problem(sv.ValuePos, dim, dim + ":100% along a flex parent's main axis would overflow in a browser, use flex-grow:1");
+                            }
+                            else
+                            {
+                                tn.Set(dim, "\"star\"", sv.Pos);
+                            }
                         }
                         else if (Len(sv, out var px))
                         {
@@ -1110,6 +1287,161 @@ namespace DIR.Lib.Html
                         Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' under :hover is not supported, only background-color");
                     }
                 }
+            }
+
+            /// <summary>Reads the attributes every element takes: the actions (mirroring the loader's ReadAction), the
+            /// state conditions (ReadWhen) and the tooltip.</summary>
+            private void ApplyGlobals(TNode tn, HtmlElement el)
+            {
+                var da = el.Attr("data-action");
+                var href = el.Attr("href");
+                var onclick = el.Attr("onclick");
+                var setters = new[] { da, href, onclick }.Where(a => a != null).Select(a => a!)
+                    .OrderBy(a => a.Pos.Line).ThenBy(a => a.Pos.Column).ToList();
+                if (setters.Count > 1)
+                {
+                    var second = setters[1];
+                    Problem(second.Pos, second.Name, "'" + setters[0].Name + "' and '" + second.Name + "' both set the action of this element, use one");
+                }
+
+                if (da != null && CheckAction(da))
+                {
+                    tn.Set("action", Str(da.Value), da.Pos, "data-action");
+                }
+
+                var dd = el.Attr("data-double-action");
+                if (dd != null && CheckAction(dd))
+                {
+                    tn.Set("doubleAction", Str(dd.Value), dd.Pos, "data-double-action");
+                }
+
+                var when = el.Attr("data-when");
+                if (when != null && CheckWhen(when))
+                {
+                    tn.Set("when", Str(when.Value), when.Pos);
+                }
+
+                var sel = el.Attr("data-selected-when");
+                if (sel != null && CheckWhen(sel))
+                {
+                    tn.Set("selectedWhen", Str(sel.Value), sel.Pos);
+                }
+
+                var title = el.Attr("title");
+                if (title != null)
+                {
+                    tn.Set("tooltip", Str(title.Value), title.Pos);
+                }
+            }
+
+            private static bool IsStateName(string s)
+            {
+                if (s.Length == 0 || (s[0] >= '0' && s[0] <= '9'))
+                {
+                    return false;
+                }
+
+                foreach (var c in s)
+                {
+                    if (!(c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            /// <summary>Restates Prototype.Load's ReadAction (this assembly cannot reference DIR.Lib).</summary>
+            private bool CheckAction(HtmlAttribute a)
+            {
+                var v = a.Value;
+                var name = a.Name;
+                if (v.StartsWith("goto:", StringComparison.Ordinal))
+                {
+                    if (v.Length == 5)
+                    {
+                        Problem(a.ValuePos, name, "goto needs a screen id: goto:<screen>");
+                        return false;
+                    }
+
+                    return true;
+                }
+
+                if (v.StartsWith("set:", StringComparison.Ordinal))
+                {
+                    var rest = v.Substring(4);
+                    var eq = rest.IndexOf('=');
+                    if (eq < 0 || !IsStateName(rest.Substring(0, eq)))
+                    {
+                        Problem(a.ValuePos, name, "set needs a state name and a value: set:<name>=<value>");
+                        return false;
+                    }
+
+                    if (rest.Substring(0, eq) == "target")
+                    {
+                        Problem(a.ValuePos, name, "'target' is read-only state (the player sets it from the design width); it cannot be set");
+                        return false;
+                    }
+
+                    return true;
+                }
+
+                if (v.StartsWith("toggle:", StringComparison.Ordinal))
+                {
+                    var n = v.Substring(7);
+                    if (!IsStateName(n))
+                    {
+                        Problem(a.ValuePos, name, "toggle needs a state name: toggle:<name>");
+                        return false;
+                    }
+
+                    if (n == "target")
+                    {
+                        Problem(a.ValuePos, name, "'target' is read-only state (the player sets it from the design width); it cannot be toggled");
+                        return false;
+                    }
+
+                    return true;
+                }
+
+                if (v.StartsWith("call:", StringComparison.Ordinal))
+                {
+                    if (!IsNodeId(v.Substring(5)))
+                    {
+                        Problem(a.ValuePos, name, "call needs a name of letters, digits, '-' and '_': call:<name>");
+                        return false;
+                    }
+
+                    return true;
+                }
+
+                Problem(a.ValuePos, name, "unknown action '" + v + "': use goto:<screen>, set:<name>=<value>, toggle:<name> or call:<name>");
+                return false;
+            }
+
+            /// <summary>Restates Prototype.Load's ReadWhen.</summary>
+            private bool CheckWhen(HtmlAttribute a)
+            {
+                var v = a.Value;
+                var eq = v.IndexOf('=');
+                if (eq < 0 || !IsStateName(v.Substring(0, eq)))
+                {
+                    Problem(a.ValuePos, a.Name, a.Name + " is a state equality: <name>=<value>");
+                    return false;
+                }
+
+                if (v.Substring(0, eq) == "target")
+                {
+                    var value = v.Substring(eq + 1);
+                    if (value != "compact" && value != "regular")
+                    {
+                        Problem(a.ValuePos, a.Name, "'target' is compact or regular, not '" + value + "'");
+                        return false;
+                    }
+                }
+
+                return true;
             }
 
             private void Padding(TNode tn, StyleValue sv)
@@ -1300,6 +1632,30 @@ namespace DIR.Lib.Html
                         continue;
                     }
 
+                    if (mode == TextMode.Icon)
+                    {
+                        if (name == "color")
+                        {
+                            if (Col(sv, out var ic))
+                            {
+                                tn.Set("color", Str(ic), sv.Pos);
+                            }
+                        }
+                        else if (name == "font-size")
+                        {
+                            if (Len(sv, out var ipx))
+                            {
+                                tn.Set("iconSize", Num(ipx), sv.Pos);
+                            }
+                        }
+                        else if (!sv.Inherited)
+                        {
+                            Problem(sv.Pos, name, "property '" + name + "' has no effect on <" + el.Name + ">");
+                        }
+
+                        continue;
+                    }
+
                     if (sv.Inherited)
                     {
                         var heading = el.Name == "h1" || el.Name == "h2" || el.Name == "h3";
@@ -1458,7 +1814,7 @@ namespace DIR.Lib.Html
             {
                 foreach (var a in el.Attributes)
                 {
-                    if (a.Name == "id" || a.Name == "class" || a.Name == "style" || (allowed != null && Array.IndexOf(allowed, a.Name) >= 0))
+                    if (a.Name == "id" || a.Name == "class" || a.Name == "style" || Array.IndexOf(GlobalAttributes, a.Name) >= 0 || (allowed != null && Array.IndexOf(allowed, a.Name) >= 0))
                     {
                         continue;
                     }

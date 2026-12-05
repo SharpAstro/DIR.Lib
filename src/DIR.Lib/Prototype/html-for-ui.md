@@ -1,7 +1,9 @@
 # HTML for UI
 
 `Prototype.LoadHtml(html, stylesheet?)` (namespace `DIR.Lib.Prototyping`) reads a document written as HTML and CSS and
-returns what `Prototype.Load` returns for the prototype JSON it translates to (see `prototype-format.md`). The reading is
+returns what `Prototype.Load` returns for the prototype JSON it translates to (see `prototype-format.md`). Besides stacks, text,
+buttons, links, images and inputs it reads the leaf forms (an empty `div` as a spacer or box, `canvas`, `i data-icon`,
+`pre data-markdown`) and the attributes any element takes (`data-action`, `data-when` and the rest). The reading is
 done by the `DIR.Lib.Html` package: `HtmlPrototype.Translate(html, stylesheet?)` gives the JSON, or the problems, and a
 map from each JSON path to the source position it came from.
 
@@ -22,13 +24,13 @@ This page is held to the translator's tables by `HtmlForUiDocTests`.
 
 ## Elements
 
-Every element also takes `id`, `class` and `style`. An `id` becomes the node's `id`; it may hold letters, digits, `-` and `_`.
+Every element also takes `id`, `class`, `style` and the global attributes below. An `id` becomes the node's `id`; it may hold letters, digits, `-` and `_`.
 `html`, `head`, `title`, `meta`, `style` and `link` are document furniture and make no node.
 
 | Element | Attributes | Becomes |
 |---|---|---|
 | `body` | none | the document: its `width` and `height` in px are required and are the document's size |
-| `div` | none | `vstack`, or `hstack` / `vstack` by `display:flex`; a `div` holding only text is a `text` |
+| `div` | none | `vstack`, or `hstack` / `vstack` by `display:flex`; a `div` holding only text is a `text`; an empty `div` (no children, no text) is a `spacer`, and with a `background-color` a `box` of that colour |
 | `section` | `data-screen` | a screen when the body holds sections (`id` required, `data-screen` is the title); else a `vstack` |
 | `header` | none | as `div` |
 | `footer` | none | as `div` |
@@ -44,6 +46,24 @@ Every element also takes `id`, `class` and `style`. An `id` becomes the node's `
 | `a` | `href` | `button` with style `link`; `href="#screen"` is `goto:screen`, and no other `href` is accepted |
 | `img` | `src`, `width`, `height`, `alt` | `image` |
 | `input` | `type`, `name`, `placeholder` | `type="text"` (the default) is a `textInput`, `type="checkbox"` a `checkbox`; `name` is its `bind` and must be a state name |
+| `canvas` | `width`, `height` | `fill`, the area an app paints itself; `width` and `height` (px) are its `minWidth` and `minHeight`; no content |
+| `i` | `data-icon` | `icon`; `data-icon` is an `IconKind` name (an unknown name is a problem), `font-size` its `iconSize` and `color` its `color`, declared or inherited; no content |
+| `pre` | `data-markdown` | `markdown`, and only as `<pre data-markdown>`; its text is the source as written (no whitespace collapse, one leading newline dropped) |
+
+## Global attributes
+
+Any element takes these, in addition to `id`, `class` and `style`.
+
+| Attribute | Becomes |
+|---|---|
+| `data-action` | `action`: `goto:<screen>`, `set:<name>=<value>`, `toggle:<name>` or `call:<name>`, checked as the loader checks them (`set:target` and `toggle:target` are problems). On a `button` it wins over the `onclick` and `id` calls |
+| `data-double-action` | `doubleAction`, the same forms |
+| `data-when` | `when`: `<name>=<value>`; `target` takes only `compact` or `regular` |
+| `data-selected-when` | `selectedWhen`, the same form |
+| `title` | `tooltip` (over an `img`'s `alt`) |
+
+Two of `href`, `onclick` and `data-action` on one element are a problem at the second. A `goto:` in either action
+counts as a link for the screens and their reachability, and a `call:` as a call.
 
 Text is whitespace-collapsed and entities are decoded. A container may hold text or elements, not both, and a
 button holds text only.
@@ -71,8 +91,8 @@ Any other property is a problem. A value is read as below; anything else is a pr
 | `flex-grow` | a number of zero or more, in a flex parent; the child's width (row) or height (column) becomes `star:<n>` |
 | `justify-content` | `start`, `flex-start`, `center`, `end`, `flex-end`, `space-between`; needs `display:flex` |
 | `align-items` | `start`, `flex-start`, `center`, `end`, `flex-end`; needs `display:flex` |
-| `width` | a length or `auto` |
-| `height` | a length or `auto` |
+| `width` | a length, `auto` or `100%` (`star`: the cross-axis fill; along a flex parent's main axis a problem, use `flex-grow`) |
+| `height` | a length, `auto` or `100%`, as `width` |
 | `padding` | one value, or a vertical and a horizontal one (`paddingY` and `padding`); uneven sides are a problem |
 | `background-color` | a colour |
 | `background` | a colour |
@@ -149,4 +169,6 @@ emits no source:
 - `flex-grow` on a child sets its size along the axis, as the prototype format's star sizes do; `justify-content` has no
   effect where a child grows, as in CSS.
 - A button, link or input is the themed control and draws its own text: its colour, size and weight are not set by CSS.
-- There is no margin, float, position, percentage or `em`: spacing is `gap` and `padding`.
+- There is no margin, float, position, other percentage or `em`: spacing is `gap` and `padding`.
+- An empty `div` is a spacer (or a box with a background): it takes no space of its own unless it has a `width`, `height` or `flex-grow`.
+- `width:100%` or `height:100%` is `star`, so it fills what is left across the parent's axis; along a flex parent's main axis a browser would overflow, so the translator asks for `flex-grow` instead.
