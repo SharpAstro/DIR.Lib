@@ -214,7 +214,7 @@ internal static class HtmlUiEmitter
                 case '\r': sb.Append("\\r"); break;
                 case '\t': sb.Append("\\t"); break;
                 default:
-                    if (ch < ' ' || ch == '\u0085' || ch == ' ' || ch == ' ')
+                    if (ch < ' ' || ch == (char)0x85 || ch == (char)0x2028 || ch == (char)0x2029)
                     {
                         sb.Append("\\u").Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
                     }
