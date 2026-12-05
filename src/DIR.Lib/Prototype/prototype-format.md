@@ -72,6 +72,7 @@ Accepted by every kind.
 | Property | Type | Notes |
 |---|---|---|
 | `padding` | number | `Pad` |
+| `paddingY` | number | `Node.PaddingY`: the vertical inset, overriding `padding` down the vertical; with no `padding` the horizontal inset is 0 |
 | `background` | colour | `Bg` |
 | `border` | colour | `Border` colour |
 | `borderWidth` | number | default 1 |
@@ -110,6 +111,8 @@ Children top to bottom (`Builder.VStack`).
 | Property | Type | Notes |
 |---|---|---|
 | `gap` | number | between children |
+| `align` | `start`, `center`, `end` | `Node.Align`: where a child that is not star across sits across the column (left, centre, right). Omitted: `start` |
+| `justify` | `start`, `center`, `end`, `spaceBetween` | where the children sit down the column, through star spacers. Omitted: `start`. No effect when a child is star in height, which takes the free space as CSS flex-grow does |
 
 ### `hstack`
 
@@ -118,6 +121,8 @@ Children left to right (`Builder.HStack`), centred on the row's vertical middle 
 | Property | Type | Notes |
 |---|---|---|
 | `gap` | number | between children |
+| `align` | `start`, `center`, `end` | `Node.Align`: where a child that is not star across sits across the row (top, middle, bottom). Omitted: `center` |
+| `justify` | `start`, `center`, `end`, `spaceBetween` | where the children sit along the row, through star spacers. Omitted: `start`. No effect when a child is star in width, which takes the free space as CSS flex-grow does |
 
 ### `grid`
 

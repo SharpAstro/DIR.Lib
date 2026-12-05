@@ -147,13 +147,56 @@ public sealed class PrototypeTreeBuilder
         return [.. list];
     }
 
+    private static Node CrossAligned(IReadOnlyDictionary<string, PrototypeValue> p, Node stack, CrossAlign fallback)
+        => stack.Align(Str(p, "align", "") switch
+        {
+            "start" => CrossAlign.Start,
+            "center" => CrossAlign.Center,
+            "end" => CrossAlign.End,
+            _ => fallback,
+        });
+
+    // justify: star spacers among the children take the free space along the stack's axis. A child that is star
+    // along that axis already takes it (CSS flex-grow), so then no spacer is added.
+    private static Node[] Justified(PrototypeNode n, Node[] kids, bool vertical)
+    {
+        var mode = Str(n.Properties, "justify", "start");
+        if (mode == "start" || kids.Length == 0) return kids;
+        foreach (var k in kids)
+            if ((vertical ? k.Height : k.Width).IsStar) return kids;
+        Node Gapper() => vertical ? B.Spacer().HStar() : B.Spacer().WStar();
+        var list = new List<Node>(kids.Length + 2);
+        switch (mode)
+        {
+            case "end":
+                list.Add(Gapper());
+                list.AddRange(kids);
+                break;
+            case "center":
+                list.Add(Gapper());
+                list.AddRange(kids);
+                list.Add(Gapper());
+                break;
+            default:
+                for (var i = 0; i < kids.Length; i++)
+                {
+                    if (i > 0) list.Add(Gapper());
+                    list.Add(kids[i]);
+                }
+                break;
+        }
+        return [.. list];
+    }
+
     private Node BuildKind(PrototypeNode n)
     {
         var p = n.Properties;
         switch (n.Kind)
         {
-            case "vstack": return B.VStack(BuildChildren(n)).WithGap(Num(p, "gap", 0f));
-            case "hstack": return B.HStack(BuildChildren(n)).WithGap(Num(p, "gap", 0f)).CrossCenter();
+            case "vstack":
+                return CrossAligned(p, B.VStack(Justified(n, BuildChildren(n), vertical: true)).WithGap(Num(p, "gap", 0f)), CrossAlign.Start);
+            case "hstack":
+                return CrossAligned(p, B.HStack(Justified(n, BuildChildren(n), vertical: false)).WithGap(Num(p, "gap", 0f)), CrossAlign.Center);
             case "grid":
             {
                 var gap = Num(p, "gap", 0f);
@@ -670,7 +713,9 @@ public sealed class PrototypeTreeBuilder
         var p = n.Properties;
         if (p.TryGetValue("width", out var w)) node = node.W(SizingOf(w));
         if (p.TryGetValue("height", out var h)) node = node.H(SizingOf(h));
-        if (p.TryGetValue("padding", out var pad)) node = node.Pad((float)pad.Number);
+        if (p.TryGetValue("paddingY", out var padY))
+            node = node.Pad(p.TryGetValue("padding", out var padX) ? (float)padX.Number : 0f, (float)padY.Number);
+        else if (p.TryGetValue("padding", out var pad)) node = node.Pad((float)pad.Number);
         if (Col(p, "background") is { } bg) node = node.Bg(bg);
         var radius = Num(p, "borderRadius", 0f);
         if (Col(p, "border") is { } border) node = node.Border(border, Num(p, "borderWidth", 1f), radius);

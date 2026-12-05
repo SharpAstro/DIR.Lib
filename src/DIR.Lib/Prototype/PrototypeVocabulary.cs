@@ -84,6 +84,7 @@ public static class PrototypeVocabulary
     public static ImmutableArray<PrototypeProperty> Common { get; } =
     [
         Extent("padding"),
+        Extent("paddingY"),
         P("background", PrototypePropertyType.Color),
         P("border", PrototypePropertyType.Color),
         Extent("borderWidth"),
@@ -117,14 +118,16 @@ public static class PrototypeVocabulary
         => k with { ChildKind = childKind, ParentKind = parentKind };
 
     private static readonly PrototypeProperty Gap = Extent("gap");
+    private static readonly PrototypeProperty StackAlign = P("align", PrototypePropertyType.Enum, values: W("start", "center", "end"));
+    private static readonly PrototypeProperty StackJustify = P("justify", PrototypePropertyType.Enum, values: W("start", "center", "end", "spaceBetween"));
     private static readonly PrototypeProperty FontSize = Extent("fontSize");
     private static readonly PrototypeProperty Color = P("color", PrototypePropertyType.Color);
 
     /// <summary>The accepted node kinds by name.</summary>
     public static ImmutableDictionary<string, PrototypeKind> Kinds { get; } = new[]
     {
-        K("vstack", 0, -1, false, Gap),
-        K("hstack", 0, -1, false, Gap),
+        K("vstack", 0, -1, false, Gap, StackAlign, StackJustify),
+        K("hstack", 0, -1, false, Gap, StackAlign, StackJustify),
         K("grid", 0, -1, false, P("columns", PrototypePropertyType.Integer, true), Gap),
         K("wrap", 0, -1, false, Gap, P("vertical", PrototypePropertyType.Bool)),
         K("dock", 1, -1, false),
