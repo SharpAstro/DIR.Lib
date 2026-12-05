@@ -92,7 +92,7 @@ Accepted by every kind.
 ## Numbers
 
 A number that measures something drawn may not be below zero, and one that is is a load problem at its path:
-`padding`, `borderWidth`, `borderRadius`, `size`, `gap`, `firstExtent`, `fontSize`, `iconSize`, `minWidth`,
+`padding`, `paddingY`, `borderWidth`, `borderRadius`, `size`, `gap`, `firstExtent`, `fontSize`, `iconSize`, `minWidth`,
 `minHeight`, a `treeRow`'s `depth` (a whole number), and a `width` or `height` given as a number. Zero is accepted. A slider's `min` and `max` and a
 progress `value` are values, not extents, and may be any number.
 
