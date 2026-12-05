@@ -72,8 +72,10 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
 
     private static void Emit(SourceProductionContext spc, System.Collections.Immutable.ImmutableArray<HtmlModel> all)
     {
-        // Two files under one hint name cannot both be added, and which one "wins" would depend on the order the
-        // compiler lists the files in: report both and emit neither.
+        // The hint name is the generated type's full name, so two files clash exactly when they would emit one type
+        // (two files of one name in different folders with their own Namespace or ClassName metadata do not). Two
+        // files under one hint name cannot both be added, and which one "wins" would depend on the order the compiler
+        // lists the files in: report both and emit neither.
         var byHint = new Dictionary<string, List<HtmlModel>>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in all)
         {
@@ -104,8 +106,8 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
                 }
 
                 spc.ReportDiagnostic(new DiagModel(HtmlUiDiagnostics.DuplicateHintName.Id,
-                    "'" + m.Path + "' and '" + string.Join("', '", others) + "' would both be generated as '" + m.HintName
-                    + "'; rename one of the HTML files", m.Path, 0, 0).ToDiagnostic());
+                    "'" + m.Path + "' and '" + string.Join("', '", others) + "' would both generate the type '" + m.TypeName
+                    + "'; rename one of the HTML files or give one its own Namespace or ClassName metadata", m.Path, 0, 0).ToDiagnostic());
                 continue;
             }
 
@@ -119,7 +121,6 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
     private static HtmlModel Translate(HtmlInput input, EquatableArray<CssInput> sheets)
     {
         var file = FileNameWithoutExtension(input.Path);
-        var hintName = file + ".g.cs";
         var diags = new List<DiagModel>();
 
         var className = input.ClassName;
@@ -153,6 +154,9 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
         {
             ns = input.RootNamespace is null ? null : SanitizeNamespace(input.RootNamespace);
         }
+
+        var typeName = ns is null ? className : ns + "." + className;
+        var hintName = HintNameOf(typeName);
 
         var htmlDir = DirectoryOf(input.Path);
         var cssByPath = new Dictionary<string, CssInput>(StringComparer.Ordinal);
@@ -204,7 +208,7 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
             source = HtmlUiEmitter.Build(file, ns, className, translation);
         }
 
-        return new HtmlModel(input.Path, hintName, source, new EquatableArray<DiagModel>(diags));
+        return new HtmlModel(input.Path, typeName, hintName, source, new EquatableArray<DiagModel>(diags));
     }
 
     // The names the generated members take, checked against each other and the fixed members before any source is built.
@@ -324,6 +328,22 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
     }
 
     // The SDK hands RootNamespace over as the project wrote it, so a hyphen or a leading digit reaches here; make each part a name.
+    // The type's full name as a hint name: the verbatim '@' of a keyword dropped, and any character a hint name may
+    // not hold (an invalid metadata value still gets a model, so its diagnostics can be reported) made '_'.
+    private static string HintNameOf(string typeName)
+    {
+        var sb = new StringBuilder(typeName.Length + 5);
+        foreach (var ch in typeName)
+        {
+            if (ch != '@')
+            {
+                sb.Append(char.IsLetterOrDigit(ch) || ch == '_' || ch == '.' ? ch : '_');
+            }
+        }
+
+        return sb.Append(".g.cs").ToString();
+    }
+
     private static string SanitizeNamespace(string root)
     {
         var parts = root.Split('.');
@@ -420,5 +440,5 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
     }
 
     /// <summary>What one HTML file became: its source (null when there is an error) and its diagnostics.</summary>
-    internal sealed record HtmlModel(string Path, string HintName, string? Source, EquatableArray<DiagModel> Diagnostics);
+    internal sealed record HtmlModel(string Path, string TypeName, string HintName, string? Source, EquatableArray<DiagModel> Diagnostics);
 }
