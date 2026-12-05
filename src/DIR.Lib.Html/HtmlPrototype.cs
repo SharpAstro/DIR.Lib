@@ -1902,6 +1902,11 @@ namespace DIR.Lib.Html
                     var width = "\"star\"";
                     foreach (var kv in th.Style.Where(kv => !kv.Value.Inherited))
                     {
+                        if (kv.Key == "box-sizing")
+                        {
+                            continue;
+                        }
+
                         if (kv.Key != "width")
                         {
                             Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' has no effect on <th>: the header row's colours, font and padding are the theme's, and a <th> reads only width");
@@ -2062,7 +2067,8 @@ namespace DIR.Lib.Html
                 TableLayout(el);
                 foreach (var kv in el.Style)
                 {
-                    if (!kv.Value.Inherited && Array.IndexOf(TableLayoutNames, kv.Key) < 0 && !(passesText && CssProperties.IsInherited(kv.Key)))
+                    // box-sizing is not inherited, so the usual `* { box-sizing: border-box }` reset lands on these directly.
+                    if (!kv.Value.Inherited && kv.Key != "box-sizing" && Array.IndexOf(TableLayoutNames, kv.Key) < 0 && !(passesText && CssProperties.IsInherited(kv.Key)))
                     {
                         Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' has no effect on <" + el.Name + ">, which makes no node of its own"
                             + (passesText ? "" : "; the header row's look is the theme's"));
