@@ -135,8 +135,21 @@ public sealed record PrototypeProblem
     /// <summary>What is wrong.</summary>
     public string Message { get; init; } = "";
 
+    /// <summary>1-based line in the source the document came from (the HTML of <c>Prototype.LoadHtml</c>), 0 when the problem has no source position.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Line { get; init; }
+
+    /// <summary>1-based column in the source, 0 when the problem has no source position.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Column { get; init; }
+
+    /// <summary>Null for the HTML document itself, the href of a linked stylesheet when the problem is in one.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? File { get; init; }
+
     /// <inheritdoc/>
-    public override string ToString() => $"{Path}: {Message}";
+    public override string ToString()
+        => Line > 0 ? $"{File ?? "html"}:{Line}:{Column}: {Path}: {Message}" : $"{Path}: {Message}";
 }
 
 /// <summary>The outcome of <see cref="Prototype.Load"/>: the document, or every problem found.</summary>
