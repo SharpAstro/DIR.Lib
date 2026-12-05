@@ -11,7 +11,7 @@ namespace DIR.Lib.Html
         {
             "color", "font-size", "font-weight", "font-family", "text-align", "display", "flex-direction", "gap",
             "flex-grow", "justify-content", "align-items", "width", "height", "padding", "background-color",
-            "background", "border", "border-width", "border-style", "border-color", "border-radius", "grid-template-columns", "flex-wrap", "position", "inset",
+            "background", "border", "border-width", "border-style", "border-color", "border-radius", "grid-template-columns", "flex-wrap", "position", "inset", "box-sizing",
         };
 
         /// <summary>The properties a child takes from its parent when it declares none, as CSS does.</summary>

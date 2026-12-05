@@ -85,6 +85,27 @@ public sealed class CssParserTests
 
     [Theory]
     [InlineData("*")]
+    [InlineData("*.a")]
+    [InlineData("*#x")]
+    [InlineData("*:hover")]
+    [InlineData(".a > *")]
+    [InlineData("* .b")]
+    public void UniversalSelector_Parses_AddingNothingToSpecificity(string selector)
+    {
+        var (rules, problems) = Parse(selector + " { color: red }");
+
+        problems.ShouldBeEmpty();
+        var sel = rules.Single().Selectors[0];
+        sel.Specificity.ShouldBe(selector switch
+        {
+            "*" => 0,
+            "*#x" => 65536,
+            _ => 256,
+        });
+    }
+
+    [Theory]
+    [InlineData("a*")]
     [InlineData("a[href]")]
     [InlineData("a + b")]
     [InlineData("a ~ b")]
@@ -103,9 +124,9 @@ public sealed class CssParserTests
     [Fact]
     public void UnsupportedSelector_InAList_LeavesTheWholeRuleOut()
     {
-        var (rules, problems) = Parse("a, *, b { color: red }");
+        var (rules, problems) = Parse("a, a[x], b { color: red }");
 
-        ShouldBeAt(problems.Single(), 1, 4, "*");
+        ShouldBeAt(problems.Single(), 1, 4, "a[x]");
         rules.ShouldBeEmpty();
     }
 
@@ -160,18 +181,18 @@ public sealed class CssParserTests
     [Fact]
     public void OutOfSubsetProperty_IsReportedEvenWhenItsRuleIsLeftOut()
     {
-        var (rules, problems) = Parse("* { margin: 0 }");
+        var (rules, problems) = Parse("a[x] { margin: 0 }");
 
         problems.Count.ShouldBe(2);
-        ShouldBeAt(problems[0], 1, 1, "*");
-        ShouldBeAt(problems[1], 1, 5, "margin");
+        ShouldBeAt(problems[0], 1, 1, "a[x]");
+        ShouldBeAt(problems[1], 1, 8, "margin");
         rules.ShouldBeEmpty();
     }
 
     [Fact]
     public void EveryPropertyOfTheSubsetIsKnown()
     {
-        CssProperties.Names.Length.ShouldBe(25);
+        CssProperties.Names.Length.ShouldBe(26);
         foreach (var name in CssProperties.Names)
         {
             var (rules, problems) = Parse("p { " + name + ": 1 }");

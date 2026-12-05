@@ -124,4 +124,16 @@ public sealed class HtmlImagingFixtureTests
         // Exposure: the text input is 170 wide.
         BoundsOf(arranged, fields[4].Children[1]).Width.ShouldBe(170f, 0.5f);
     }
+
+    [Fact]
+    public void TheSideBarIsItsWidthPlusItsPaddingAsABrowserDrawsIt()
+    {
+        var (_, arranged) = CameraScreen();
+        var column = arranged.Select(a => a.Node).OfType<Node.Stack>().First(s => s.Axis == Axis.Vertical && s.Children.Length == 7);
+
+        // .side is width:150px with padding:12px, content-box: 174 wide, so the column is at 174 and its content at 190.
+        var columnBounds = BoundsOf(arranged, column);
+        columnBounds.X.ShouldBe(174f, 0.5f);
+        (columnBounds.X + ColumnPadding).ShouldBe(190f, 0.5f);
+    }
 }

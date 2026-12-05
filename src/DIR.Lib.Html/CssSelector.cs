@@ -109,8 +109,15 @@ namespace DIR.Lib.Html
                     c = s[i];
                     if (c == '*')
                     {
-                        Fail("universal selector");
-                        return null;
+                        if (any)
+                        {
+                            Fail("malformed selector");
+                            return null;
+                        }
+
+                        i++;
+                        any = true;
+                        continue;
                     }
 
                     if (c == '[')
