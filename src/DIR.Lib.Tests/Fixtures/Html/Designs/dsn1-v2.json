@@ -1,0 +1,58 @@
+{
+  "width": 640,
+  "height": 240,
+  "entry": "disk-alert",
+  "screens": [
+    {
+      "id": "disk-alert",
+      "title": "Disk alert",
+      "root": {
+        "kind": "vstack",
+        "padding": 24,
+        "gap": 14,
+        "background": "ContentBg",
+        "children": [
+          { "kind": "text", "text": "Disk alert", "fontSize": 22, "color": "HeaderText" },
+          { "kind": "text", "text": "C: has 10.1 GB free of 930.4 GB", "color": "Warn", "key": "free" },
+          {
+            "kind": "hstack",
+            "gap": 10,
+            "width": "star",
+            "children": [
+              { "kind": "text", "text": "Alert when free space is below", "color": "BodyText", "padding": 7 },
+              {
+                "kind": "hstack",
+                "key": "alert-gb",
+                "width": 80,
+                "padding": 6,
+                "border": "SeparatorStrong",
+                "borderRadius": 4,
+                "background": "PanelBg",
+                "children": [
+                  { "kind": "text", "text": "14", "align": "far", "width": "star" }
+                ]
+              },
+              { "kind": "text", "text": "GB", "color": "DimText", "padding": 7 },
+              { "kind": "spacer", "width": "star" },
+              {
+                "kind": "hstack",
+                "key": "save",
+                "width": 72,
+                "padding": 6,
+                "border": "Accent",
+                "borderRadius": 4,
+                "background": "Accent",
+                "action": "set:saved=yes",
+                "children": [
+                  { "kind": "text", "text": "Save", "align": "center", "width": "star", "color": "SelectionText" }
+                ]
+              }
+            ]
+          },
+          { "kind": "text", "text": "The node rings a card when free space falls below this.", "color": "DimText", "key": "hint" },
+          { "kind": "text", "text": "Saved. The node alerts below 14 GB free.", "color": "Success", "when": "saved=yes" }
+        ]
+      }
+    }
+  ]
+}
