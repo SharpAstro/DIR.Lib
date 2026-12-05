@@ -542,7 +542,35 @@ public sealed class PrototypeTreeTests
         // Open it: press the trigger inside the sizer overlay.
         var trigger = PrototypeKit.Walk(closed).First(n => n.OnClick is not null);
         trigger.OnClick!(InputModifier.None);
-        WidthOf(builder.Build(screen)).ShouldBe(expected, 0.5f);
+        var opened = builder.Build(screen);
+        PrototypeKit.Walk(opened).Count(n => n.OnClick is not null).ShouldBeGreaterThan(1);
+        WidthOf(opened).ShouldBe(expected, 0.5f);
+    }
+
+    [Fact]
+    public void AStretchedControlInAContentSizedColumnKeepsItsIntrinsicWidth()
+    {
+        var builder = new PrototypeTreeBuilder(PrototypeKit.Theme, new PrototypeState());
+        var screen = PrototypeKit.Screen("""
+            { "kind": "hstack", "children": [ { "kind": "vstack", "children": [
+              { "kind": "text", "text": "B" },
+              { "kind": "textInput", "width": "star", "minWidth": 170, "bind": "t" },
+              { "kind": "slider", "width": "star", "minWidth": 130, "bind": "s" },
+              { "kind": "progress", "value": 0.5, "width": "star", "minWidth": 160 },
+              { "kind": "dropdown", "options": ["a", "a much longer one"], "width": "star", "bind": "d" } ] } ] }
+            """);
+        var root = (Node.Stack)builder.Build(screen);
+        var column = (Node.Stack)root.Children[0];
+        var arranged = Engine.Arrange(root, new Rect<float>(0, 0, 600, 640), new WideCtx());
+        float W(Node n) => arranged.First(a => ReferenceEquals(a.Node, n)).Bounds.Width;
+        var metrics = PrototypeKit.Theme.Metrics;
+        var dropdown = "a much longer one".Length * 8f + 2 * metrics.Padding + metrics.BaseFontSize;
+        W(column).ShouldBeGreaterThanOrEqualTo(170f);
+        W(column).ShouldBeGreaterThanOrEqualTo(dropdown - 0.5f);
+        for (var i = 1; i < column.Children.Length; i++)
+        {
+            W(column.Children[i]).ShouldBe(W(column), 0.5f);
+        }
     }
 
     [Fact]
