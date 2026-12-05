@@ -99,7 +99,8 @@ namespace DIR.Lib.Html
 
                     var list = sel.Hover ? hover : normal;
                     var subject = sel.Parts[sel.Parts.Count - 1];
-                    var universal = subject.Tag == null && subject.Id == null && subject.Classes.Count == 0;
+                    // Only a selector that is just `*` is a reset that lands on every element; `.x *` is scoped and says something.
+                    var universal = sel.Parts.Count == 1 && subject.Tag == null && subject.Id == null && subject.Classes.Count == 0;
                     foreach (var d in rule.Declarations)
                     {
                         list.Add(new Candidate(sel.Specificity, rule.Order, d) { Universal = universal });
@@ -136,7 +137,7 @@ namespace DIR.Lib.Html
             var hoverStyle = new Dictionary<string, StyleValue>();
             foreach (var c in hover.OrderBy(c => c.Specificity).ThenBy(c => c.Order))
             {
-                hoverStyle[c.Declaration.Name] = new StyleValue(c.Declaration.Value, c.Declaration.Pos, c.Declaration.ValuePos, false);
+                hoverStyle[c.Declaration.Name] = new StyleValue(c.Declaration.Value, c.Declaration.Pos, c.Declaration.ValuePos, false) { Universal = c.Universal };
             }
 
             el.Style = style;
