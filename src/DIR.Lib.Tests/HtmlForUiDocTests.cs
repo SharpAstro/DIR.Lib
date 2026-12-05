@@ -3,7 +3,8 @@ using Shouldly;
 
 namespace DIR.Lib.Tests;
 
-/// <summary>Holds <c>html-for-ui.md</c> to the translator's element, attribute and property tables, both ways.</summary>
+/// <summary>Holds <c>html-for-ui.md</c> to the translator's element, attribute and property tables, both ways, and to
+/// the copy of it <see cref="HtmlGuide"/> ships.</summary>
 [Trait("Category", "Invariant")]
 public sealed class HtmlForUiDocTests
 {
@@ -120,5 +121,19 @@ public sealed class HtmlForUiDocTests
             listed[d.Id].ShouldNotBeNullOrWhiteSpace($"{d.Id} has a meaning in the table");
             d.DefaultSeverity.ShouldBe(Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
         }
+    }
+
+    [Fact]
+    public void TheShippedGuideIsThePage()
+        => HtmlGuide.Text.ShouldBe(string.Join('\n', DocLines()) + "\n");
+
+    [Fact]
+    public void TheBrowserDifferencesAreThatSectionsList()
+    {
+        var list = HtmlGuide.BrowserDifferences;
+        list.ShouldStartWith("- A container is a `vstack`.");
+        list.ShouldNotContain("## ");
+        list.Split('\n').ShouldAllBe(l => l.StartsWith("- ", StringComparison.Ordinal) || l.StartsWith("  ", StringComparison.Ordinal));
+        HtmlGuide.Section("No such heading").ShouldBeNull();
     }
 }

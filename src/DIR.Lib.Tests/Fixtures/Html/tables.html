@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Frames</title>
+</head>
+<body style="width:420px;height:320px">
+  <section data-screen="Frames" id="main" style="background-color:var(--ContentBg)">
+    <div style="display:flex;flex-direction:column;gap:8px;padding:12px">
+      <div role="radiogroup" data-style="tabs">
+        <label><input type="radio" name="tab"> Project</label>
+        <label><input type="radio" name="tab"> Frames</label>
+        <label><input type="radio" name="tab"> Processes</label>
+      </div>
+      <table>
+        <thead>
+          <tr><th style="width:160px">File</th><th>Kind</th><th style="width:80px">Exposure</th></tr>
+        </thead>
+        <tbody>
+          <tr data-selected-when="pick=1" data-action="set:pick=1"><td>frame_0001.fits</td><td>light</td><td>300 s</td></tr>
+          <tr data-action="set:pick=2"><td>dark_0001.fits</td><td>dark</td><td>300 s</td></tr>
+          <tr><td>flat_0001.fits</td><td><i data-icon="Check"></i></td><td style="color:var(--DimText)">2 s</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <tr><th>Target</th><th>Frames</th></tr>
+        <tr><td>M31</td><td>42</td></tr>
+      </table>
+    </div>
+  </section>
+</body>
+</html>

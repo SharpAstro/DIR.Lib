@@ -143,6 +143,12 @@ namespace DIR.Lib.Html
             ["i"] = new[] { "data-icon" },
             ["pre"] = new[] { "data-markdown" },
             ["dialog"] = new[] { "open", "data-dismiss" },
+            ["table"] = new string[0],
+            ["thead"] = new string[0],
+            ["tbody"] = new string[0],
+            ["tr"] = new string[0],
+            ["th"] = new string[0],
+            ["td"] = new string[0],
         };
 
         /// <summary>The attributes every element takes besides <c>id</c>, <c>class</c> and <c>style</c>. Held to
@@ -178,6 +184,9 @@ namespace DIR.Lib.Html
             ["progress"] = new[] { "value", "label", "color", "track" },
             ["buttonGroup"] = new[] { "options" },
             ["segmented"] = new[] { "options" },
+            ["tabs"] = new[] { "options" },
+            ["table"] = new[] { "columns", "columnWidths" },
+            ["tableRow"] = new string[0],
             ["textInput"] = new[] { "placeholder", "fontSize" },
             ["spacer"] = new string[0],
             ["box"] = new[] { "color" },
@@ -631,7 +640,7 @@ namespace DIR.Lib.Html
                                 var kind = n.Kind == "checkbox" ? HtmlBindKind.Checkbox
                                     : n.Kind == "switch" ? HtmlBindKind.Switch
                                     : n.Kind == "slider" ? HtmlBindKind.Number
-                                    : n.Kind == "dropdown" || n.Kind == "buttonGroup" || n.Kind == "segmented" ? HtmlBindKind.Choice
+                                    : n.Kind == "dropdown" || n.Kind == "buttonGroup" || n.Kind == "segmented" || n.Kind == "tabs" ? HtmlBindKind.Choice
                                     : HtmlBindKind.Text;
                                 if (bindSeen.Add(kind + "|" + raw))
                                 {
@@ -744,6 +753,14 @@ namespace DIR.Lib.Html
                     case "dialog":
                         Problem(el.Pos, "dialog", "<dialog> is supported only as the second and last child of a container with one other child (a modal)");
                         return null;
+                    case "table":
+                        return Table(el, parentAxis);
+                    case "thead": case "tbody": case "tr":
+                        Problem(el.Pos, el.Name, "<" + el.Name + "> is supported only inside a <table>");
+                        return null;
+                    case "th": case "td":
+                        Problem(el.Pos, el.Name, "<" + el.Name + "> is supported only inside a table's <tr>");
+                        return null;
                     default:
                         Problem(el.Pos, el.Name, "element <" + el.Name + "> is not supported");
                         return null;
@@ -850,7 +867,7 @@ namespace DIR.Lib.Html
             private const double TextInputWidth = 170;
             private const double ProgressWidth = 160;
 
-            private static readonly HashSet<string> BlockLevel = new HashSet<string> { "div", "section", "header", "footer", "nav", "main", "p", "h1", "h2", "h3", "pre" };
+            private static readonly HashSet<string> BlockLevel = new HashSet<string> { "div", "section", "header", "footer", "nav", "main", "p", "h1", "h2", "h3", "pre", "table" };
 
             /// <summary>CSS stretches a child across a flex column (align-items defaults to stretch) and a block-level child of
             /// block flow; an inline-level child keeps its own width. A wrap, grid, dock, overlay and modal never need it.</summary>
@@ -1512,24 +1529,26 @@ namespace DIR.Lib.Html
                 return role != null && role.Value.Trim() == "radiogroup" && IsContainerName(el.Name) && el.Name != "body" && el.Name != "section";
             }
 
-            /// <summary>A container with role="radiogroup" holding radio inputs, each labelled: a buttonGroup, or a segmented with data-style="segmented".</summary>
+            /// <summary>A container with role="radiogroup" holding radio inputs, each labelled: a buttonGroup, a segmented with
+            /// data-style="segmented", or a tab strip (tabs) with data-style="tabs".</summary>
             private TNode? RadioGroup(HtmlElement el, string? parentAxis)
             {
                 var style = el.Attr("data-style");
-                var segmented = false;
+                var kind = "buttonGroup";
                 if (style != null)
                 {
-                    if (style.Value.Trim() == "segmented")
+                    var look = style.Value.Trim();
+                    if (look == "segmented" || look == "tabs")
                     {
-                        segmented = true;
+                        kind = look;
                     }
                     else
                     {
-                        Problem(style.ValuePos, "data-style", "data-style '" + style.Value + "' is not segmented, the only other look of a radiogroup");
+                        Problem(style.ValuePos, "data-style", "data-style '" + style.Value + "' is not segmented or tabs, the other looks of a radiogroup");
                     }
                 }
 
-                var tn = new TNode(segmented ? "segmented" : "buttonGroup", el.Pos);
+                var tn = new TNode(kind, el.Pos);
                 var dockAttr = el.Attr("data-dock");
                 if (dockAttr != null)
                 {
@@ -1690,6 +1709,372 @@ namespace DIR.Lib.Html
                 return ok && text != null;
             }
 
+            // ---------- tables ----------
+
+            private static readonly string[] TableLayoutNames = { "display", "flex-direction", "gap", "justify-content", "align-items", "flex-wrap", "grid-template-columns" };
+
+            /// <summary>A table: one header row of <c>th</c> cells (in a <c>thead</c>, or the table's first <c>tr</c>), whose
+            /// texts are the columns and whose widths are the column widths, then rows of <c>td</c> cells (in a <c>tbody</c>, or
+            /// directly in the table), each a <c>tableRow</c>.</summary>
+            private TNode? Table(HtmlElement el, string? parentAxis)
+            {
+                CheckAttrs(el);
+                TableLayout(el);
+                var tn = new TNode("table", el.Pos);
+                List<HtmlElement>? header = null;
+                var rows = new List<HtmlElement>();
+                var reported = false;
+                foreach (var child in el.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text) && !reported)
+                        {
+                            reported = true;
+                            Problem(t.Pos, "text", "a table holds rows, not text");
+                        }
+
+                        continue;
+                    }
+
+                    var c = (HtmlElement)child;
+                    if (IsFurniture(c.Name))
+                    {
+                        continue;
+                    }
+
+                    switch (c.Name)
+                    {
+                        case "thead":
+                            NoNode(c, false);
+                            var headRows = TableRows(c);
+                            if (header != null || rows.Count > 0)
+                            {
+                                Problem(c.Pos, "thead", "a table has one header row, before its rows");
+                            }
+                            else if (headRows.Count != 1)
+                            {
+                                Problem(c.Pos, "thead", "a <thead> holds one <tr>, the header row of <th> cells");
+                            }
+
+                            if (header == null && rows.Count == 0 && headRows.Count > 0)
+                            {
+                                header = HeaderCells(headRows[0]);
+                            }
+
+                            break;
+                        case "tbody":
+                            NoNode(c, true);
+                            rows.AddRange(TableRows(c));
+                            break;
+                        case "tr":
+                            if (header == null && rows.Count == 0 && Kids(c).Count > 0 && Kids(c).All(k => k.Name == "th"))
+                            {
+                                header = HeaderCells(c);
+                            }
+                            else
+                            {
+                                rows.Add(c);
+                            }
+
+                            break;
+                        default:
+                            Problem(c.Pos, c.Name, "<" + c.Name + "> is not supported in a table, which holds a header row of <th> cells and rows of <td> cells");
+                            break;
+                    }
+                }
+
+                if (header == null)
+                {
+                    Problem(el.Pos, "table", "a table needs a header row of <th> cells (in a <thead>, or as its first <tr>): their texts are its columns");
+                }
+                else if (header.Count == 0)
+                {
+                    Problem(el.Pos, "table", "the table's header row needs at least one <th> cell");
+                }
+                else
+                {
+                    Columns(tn, header);
+                }
+
+                foreach (var tr in rows)
+                {
+                    var rn = BodyRow(tr, header?.Count ?? -1);
+                    if (rn != null)
+                    {
+                        tn.Children.Add(rn);
+                    }
+                }
+
+                Finish(tn, el, parentAxis, true, TextMode.Inherit, true);
+                return tn;
+            }
+
+            /// <summary>The <c>tr</c> elements of a <c>thead</c> or <c>tbody</c>; anything else in it is a problem.</summary>
+            private List<HtmlElement> TableRows(HtmlElement group)
+            {
+                var rows = new List<HtmlElement>();
+                var reported = false;
+                foreach (var child in group.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text) && !reported)
+                        {
+                            reported = true;
+                            Problem(t.Pos, "text", "a <" + group.Name + "> holds rows, not text");
+                        }
+                    }
+                    else if (child is HtmlElement c && !IsFurniture(c.Name))
+                    {
+                        if (c.Name == "tr")
+                        {
+                            rows.Add(c);
+                        }
+                        else
+                        {
+                            Problem(c.Pos, c.Name, "<" + c.Name + "> is not supported in a <" + group.Name + ">, which holds <tr> rows");
+                        }
+                    }
+                }
+
+                return rows;
+            }
+
+            /// <summary>The <c>th</c> cells of the header row, which makes no node: the table draws it from the titles.</summary>
+            private List<HtmlElement> HeaderCells(HtmlElement tr)
+            {
+                NoNode(tr, false);
+                var cells = new List<HtmlElement>();
+                var reported = false;
+                foreach (var child in tr.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text) && !reported)
+                        {
+                            reported = true;
+                            Problem(t.Pos, "text", "a header row holds <th> cells, not text");
+                        }
+                    }
+                    else if (child is HtmlElement c && !IsFurniture(c.Name))
+                    {
+                        if (c.Name == "th")
+                        {
+                            cells.Add(c);
+                        }
+                        else
+                        {
+                            Problem(c.Pos, c.Name, "<" + c.Name + "> is not supported in the header row, which holds <th> cells");
+                        }
+                    }
+                }
+
+                return cells;
+            }
+
+            /// <summary>Sets <c>columns</c> from the header cells' texts and, when any states a width, <c>columnWidths</c>:
+            /// a px width is that column's, a column with none shares what is left (star), as in a browser's
+            /// <c>table-layout: fixed</c> table.</summary>
+            private void Columns(TNode table, List<HtmlElement> header)
+            {
+                var titles = new List<string>();
+                var widths = new List<string>();
+                var anyWidth = false;
+                var first = header.Count > 0 ? header[0].Pos : table.Pos;
+                Loc widthsPos = first;
+                foreach (var th in header)
+                {
+                    foreach (var a in th.Attributes)
+                    {
+                        if (a.Name != "class" && a.Name != "style")
+                        {
+                            Problem(a.Pos, a.Name, "attribute '" + a.Name + "' is not supported on <th>: a header cell is its column's title, not a node");
+                        }
+                    }
+
+                    foreach (var k in Kids(th))
+                    {
+                        Problem(k.Pos, k.Name, "<" + k.Name + "> inside <th> is not supported, a header cell holds its column's title as text");
+                    }
+
+                    titles.Add(Collapse(string.Concat(th.Children.OfType<HtmlText>().Select(x => x.Text))));
+                    var width = "\"star\"";
+                    foreach (var kv in th.Style.Where(kv => !kv.Value.Inherited))
+                    {
+                        if (kv.Key != "width")
+                        {
+                            Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' has no effect on <th>: the header row's colours, font and padding are the theme's, and a <th> reads only width");
+                            continue;
+                        }
+
+                        var v = kv.Value.Text.Trim().ToLowerInvariant();
+                        if (v == "auto")
+                        {
+                            continue;
+                        }
+
+                        if (v.EndsWith("%", StringComparison.Ordinal))
+                        {
+                            Problem(kv.Value.ValuePos, "width", "a column's width is a px length, or none to share what is left; a percentage is not read");
+                        }
+                        else if (Len(kv.Value, out var px))
+                        {
+                            width = Num(px);
+                            if (!anyWidth)
+                            {
+                                widthsPos = kv.Value.Pos;
+                            }
+
+                            anyWidth = true;
+                        }
+                    }
+
+                    foreach (var kv in th.HoverStyle)
+                    {
+                        Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' under :hover has no effect on <th>, the header row is the theme's");
+                    }
+
+                    widths.Add(width);
+                }
+
+                table.Set("columns", StrList(titles), first);
+                if (anyWidth)
+                {
+                    table.Set("columnWidths", "[" + string.Join(",", widths) + "]", widthsPos);
+                }
+            }
+
+            /// <summary>A row of <c>td</c> cells: a <c>tableRow</c> whose children are the cells in column order.</summary>
+            private TNode? BodyRow(HtmlElement tr, int columns)
+            {
+                CheckAttrs(tr);
+                TableLayout(tr);
+                foreach (var name in new[] { "width", "padding" })
+                {
+                    if (tr.Style.TryGetValue(name, out var sv) && !sv.Inherited)
+                    {
+                        Problem(sv.Pos, name, "property '" + name + "' has no effect on <tr>, as in CSS; size or pad its cells");
+                    }
+                }
+
+                var rn = new TNode("tableRow", tr.Pos);
+                var cells = 0;
+                var reported = false;
+                foreach (var child in tr.Children)
+                {
+                    if (child is HtmlText t)
+                    {
+                        if (!IsBlank(t.Text) && !reported)
+                        {
+                            reported = true;
+                            Problem(t.Pos, "text", "a row holds <td> cells, not text");
+                        }
+
+                        continue;
+                    }
+
+                    var c = (HtmlElement)child;
+                    if (IsFurniture(c.Name))
+                    {
+                        continue;
+                    }
+
+                    if (c.Name == "th")
+                    {
+                        Problem(c.Pos, "th", "a <th> belongs in the header row; a row holds <td> cells");
+                        continue;
+                    }
+
+                    if (c.Name != "td")
+                    {
+                        Problem(c.Pos, c.Name, "<" + c.Name + "> is not supported in a row, which holds <td> cells");
+                        continue;
+                    }
+
+                    cells++;
+                    if (columns >= 0 && cells == columns + 1)
+                    {
+                        Problem(c.Pos, "td", "this row has more cells than the table has columns (" + columns.ToString(CultureInfo.InvariantCulture) + "); a cell past the last column is not drawn");
+                    }
+
+                    var cn = Cell(c);
+                    if (cn != null)
+                    {
+                        rn.Children.Add(cn);
+                    }
+                }
+
+                Finish(rn, tr, null, true, TextMode.Inherit, true);
+                return rn;
+            }
+
+            /// <summary>A cell: read as a <c>div</c> in block flow (text, or elements stacked as a div stacks them). It takes no
+            /// display of its own: a browser takes a cell with one out of the table's columns.</summary>
+            private TNode? Cell(HtmlElement td)
+            {
+                if (td.Style.TryGetValue("display", out var d) && !d.Inherited)
+                {
+                    Problem(d.ValuePos, "display", "a <td> takes no display; put a <div style=\"display:flex\"> inside it to lay its content out in a row");
+                    return null;
+                }
+
+                var sized = false;
+                foreach (var name in new[] { "width", "height" })
+                {
+                    if (td.Style.TryGetValue(name, out var sv) && !sv.Inherited)
+                    {
+                        sized = true;
+                        Problem(sv.Pos, name, name == "width"
+                            ? "a cell is as wide as its column; set the column's width on its <th>"
+                            : "a cell is as high as its row; set the row's height on its <tr>");
+                    }
+                }
+
+                return sized ? null : Container(td, null, false);
+            }
+
+            /// <summary>A layout property on a table, a row group or a row is a problem: the table lays out its own rows and columns.</summary>
+            private void TableLayout(HtmlElement el)
+            {
+                foreach (var name in TableLayoutNames)
+                {
+                    if (el.Style.TryGetValue(name, out var sv) && !sv.Inherited)
+                    {
+                        Problem(sv.Pos, name, "property '" + name + "' has no effect on <" + el.Name + ">: a table lays out its own rows and columns");
+                    }
+                }
+            }
+
+            /// <summary>An element that makes no node of its own (a <c>thead</c>, a <c>tbody</c>, the header row) takes only
+            /// <c>class</c> and <c>style</c>, and a property declared on it has nothing to land on, except the text properties a
+            /// <c>tbody</c> passes down to its cells.</summary>
+            private void NoNode(HtmlElement el, bool passesText)
+            {
+                foreach (var a in el.Attributes)
+                {
+                    if (a.Name != "class" && a.Name != "style")
+                    {
+                        Problem(a.Pos, a.Name, "attribute '" + a.Name + "' is not supported on <" + el.Name + ">, which makes no node of its own");
+                    }
+                }
+
+                TableLayout(el);
+                foreach (var kv in el.Style)
+                {
+                    if (!kv.Value.Inherited && Array.IndexOf(TableLayoutNames, kv.Key) < 0 && !(passesText && CssProperties.IsInherited(kv.Key)))
+                    {
+                        Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' has no effect on <" + el.Name + ">, which makes no node of its own"
+                            + (passesText ? "" : "; the header row's look is the theme's"));
+                    }
+                }
+
+                foreach (var kv in el.HoverStyle)
+                {
+                    Problem(kv.Value.Pos, kv.Key, "property '" + kv.Key + "' under :hover has no effect on <" + el.Name + ">, which makes no node of its own");
+                }
+            }
+
             private static string StrList(List<string> items) => "[" + string.Join(",", items.Select(Str)) + "]";
 
             private void Bind(TNode tn, HtmlAttribute name)
@@ -1698,7 +2083,7 @@ namespace DIR.Lib.Html
                 // Restates PrototypeTargets.StateName in DIR.Lib (this assembly cannot reference it): Prototype.Load
                 // rejects a bind to the read-only 'target' state, so a build-time translation must too.
                 // The loader's other bind rules: the name shape (checked below), and that only kinds with a bind take one
-                // (textInput, checkbox, dropdown, slider, switch, buttonGroup and segmented all bind). The id-equals-key rule cannot fail
+                // (textInput, checkbox, dropdown, slider, switch, buttonGroup, segmented and tabs all bind). The id-equals-key rule cannot fail
                 // because this translator emits no keys.
                 if (v == "target")
                 {

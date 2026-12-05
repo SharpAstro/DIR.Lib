@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.126
+
+Additive. HTML for UI reads tables and tab strips, and the subset's guide ships inside `DIR.Lib.Html`.
+
+- `HtmlGuide` (new, public, in `DIR.Lib.Html`): `Text` is `html-for-ui.md` as it shipped (an embedded resource, LF line ends), `Section(heading)` one of its `##` sections, and `BrowserDifferences` its "Where it differs from a browser" list. A host that quotes the subset to an author reads it from the package it builds with; pilot's designer brief kept a hand copy of that list, which still said 11.124 while pilot built with 11.125 (no content-box rule, no range-bind note). `HtmlForUiDocTests` holds the shipped text equal to the page.
+- Tables: `<table>` translates to the prototype `table` kind. The header row (a `thead` holding one `tr` of `th`, or the table's first `tr` when all its cells are `th`) gives `columns` from the `th` texts and `columnWidths` from their `width` (a px length is fixed, none or `auto` shares the rest as `star`; left out when no `th` states one), as a browser's `table-layout:fixed; width:100%` table lays it out. Every other `tr` (in a `tbody`, or directly) is a `tableRow` taking `data-action`, `data-double-action` and `data-selected-when`; each `td` is read as a `div` in block flow. `thead`, `tbody` and the header row make no node: an attribute or a declared property on one is a problem, except the text properties a `tbody` passes to its cells. A missing header, a `th` with anything but `width`, a percentage column, a cell past the last column, a `th` in a body row, `colspan`/`rowspan`, `display`, `width` or `height` on a `td`, `width` or `padding` on a `tr`, layout properties on the table or its rows, and `caption`/`colgroup`/`col`/`tfoot` are problems at their line and column. A `tr`'s `height` is its row's height. `table` is block-level for the stretch rule.
+- Tabs: a radiogroup with `data-style="tabs"` translates to the prototype `tabs` kind (`options` from the labels, `bind` the shared name, a `Choice` bind for the generator). A `data-style` other than `segmented` or `tabs` stays a problem.
+- `html-for-ui.md`: new Elements rows (`table`, `thead`, `tbody`, `tr`, `th`, `td`), a Tables section, the tabs control, two "Where it differs from a browser" bullets (a table's fixed layout and theme look; a tab strip's state is its label), and "Still out" now names `tree`, `split`, `busyButton` and content-sized or weighted table columns.
+- New fixture `tables` (`Fixtures/Html/tables.html` and the hand-written `tables.json`, pixel-identical); new baselines `html_tables_main_dark.png` and `html_tables_main_light.png`. No existing baseline changed.
+- Consumer effect: none until a host writes tables or tabs in HTML. pilot's designer brief moves its browser-differences list to `HtmlGuide.BrowserDifferences` and drops `table` and `tabs` from the kinds that still need a JSON screen.
+
 ## 11.125
 
 Additive in the API; HTML translated by `DIR.Lib.Html` lays out larger where a width or height meets padding or a border, and a range with no value starts halfway, as a browser draws them. #378.

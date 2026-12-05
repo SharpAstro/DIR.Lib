@@ -28,6 +28,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The subset's guide ships inside the dll (HtmlGuide), so a host that quotes it (pilot's designer brief) reads the
+         text of the version it builds with instead of keeping a copy that falls behind. -->
+    <EmbeddedResource Include="../DIR.Lib/Prototype/html-for-ui.md" LogicalName="DIR.Lib.Html.html-for-ui.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
