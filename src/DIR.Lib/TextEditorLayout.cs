@@ -47,27 +47,88 @@ public readonly record struct VisualLine(int Start, int End, bool IsSoftWrapped)
 /// A <see cref="Width"/> that is not positive or not finite turns soft wrapping off: lines break at
 /// <c>'\n'</c> only.
 /// </para>
+/// <para>
+/// <b>A large document is laid out only where it is looked at.</b> A layout of a <see cref="TextBuffer"/> past
+/// <see cref="EagerLineLimit"/> lines or <see cref="EagerLengthLimit"/> units wraps a logical line the first time a
+/// question touches it (the caret's line, the rows a paint draws, a line a motion lands on) and counts every line
+/// not yet wrapped as one row; only the lines that wrap to more than one row are kept beside it. Its
+/// <see cref="LineCount"/> and <see cref="ContentHeight"/> are then exact for what has been seen and grow as more is,
+/// so a document of a million lines scrolls and takes a keystroke without being laid out whole. A layout of a string,
+/// and of a small buffer, wraps every line when it is made, so everything it answers is exact. A layout of a buffer
+/// is of the version it was made for: after an edit ask <see cref="TextEditorState.VisualLayout"/> for the current one.
+/// </para>
 /// </remarks>
 public sealed class TextEditorLayout
 {
+    /// <summary>A buffer of at most this many lines (and <see cref="EagerLengthLimit"/> units) is wrapped whole when laid out.</summary>
+    public const int EagerLineLimit = 512;
+
+    /// <summary>A buffer of at most this many UTF-16 units (and <see cref="EagerLineLimit"/> lines) is wrapped whole when laid out.</summary>
+    public const int EagerLengthLimit = 32 * 1024;
+
     private static readonly char[] Separators = ['/', '\\', '.', '-', '_', ':'];
 
+    /// <summary>One logical line wrapped: its grapheme boundaries (absolute, first the line's start, last its end) and its rows.</summary>
+    private sealed record LineWrap(int[] Bounds, VisualLine[] Rows);
+
     private readonly TextMeasure _measure;
-    private readonly List<VisualLine> _lines = [];
-    private readonly List<int> _bounds = [0];
+    private readonly ITextLines _source;
+    private readonly bool _wrap;
+    private readonly TextBuffer? _buffer;
+    private readonly long _bufferVersion;
+
+    private readonly Dictionary<int, LineWrap> _wraps = [];
+
+    // The logical lines that wrap to more than one row, sorted, with the rows each adds and a running total, so the row
+    // a logical line starts on is its index plus the rows the taller lines before it add.
+    private readonly List<int> _tallLines = [];
+    private readonly List<int> _tallExtra = [];
+    private readonly List<int> _extraBefore = [0];
+
+    private string? _text;
+    private List<VisualLine>? _all;
+    private char[] _scratch = new char[256];
 
     /// <summary>Wraps <paramref name="text"/> to <paramref name="width"/>, one <paramref name="lineHeight"/> per line.</summary>
     public TextEditorLayout(string text, float width, TextMeasure measure, float lineHeight)
+        : this(new StringLines(text ?? ""), width, measure, lineHeight, eager: true, null)
     {
-        Text = text ?? "";
+        _text = text ?? "";
+    }
+
+    /// <summary>
+    /// Lays out <paramref name="buffer"/> as it is now, wrapped to <paramref name="width"/>, one
+    /// <paramref name="lineHeight"/> per line: whole when it is small, line by line as it is asked about when it is not.
+    /// </summary>
+    public TextEditorLayout(TextBuffer buffer, float width, TextMeasure measure, float lineHeight)
+        : this(new BufferLines(buffer ?? throw new ArgumentNullException(nameof(buffer))), width, measure, lineHeight,
+            IsSmall(buffer.LineCount, buffer.Length), buffer)
+    {
+    }
+
+    private TextEditorLayout(ITextLines source, float width, TextMeasure measure, float lineHeight, bool eager, TextBuffer? buffer)
+    {
+        _source = source;
         Width = width;
         LineHeight = lineHeight;
         _measure = measure ?? throw new ArgumentNullException(nameof(measure));
-        Build();
+        _wrap = width > 0f && float.IsFinite(width);
+        _buffer = buffer;
+        _bufferVersion = buffer?.Version ?? 0;
+        IsComplete = eager;
+        if (eager)
+        {
+            for (var line = 0; line < source.LineCount; line++)
+            {
+                Wrap(line);
+            }
+        }
     }
 
-    /// <summary>The text this layout is of.</summary>
-    public string Text { get; }
+    private static bool IsSmall(int lines, int length) => lines <= EagerLineLimit && length <= EagerLengthLimit;
+
+    /// <summary>The text this layout is of. A layout of a buffer reads it whole on first use: ask by line or range where you can.</summary>
+    public string Text => _text ??= GetText(0, _source.Length);
 
     /// <summary>The width lines wrap to, in the units of the measure.</summary>
     public float Width { get; }
@@ -75,44 +136,106 @@ public sealed class TextEditorLayout
     /// <summary>The height of one visual line.</summary>
     public float LineHeight { get; }
 
-    /// <summary>The visual lines in order; there is always at least one, an empty text being one empty line.</summary>
-    public IReadOnlyList<VisualLine> Lines => _lines;
+    /// <summary>True when every logical line has been wrapped, so <see cref="LineCount"/> and <see cref="ContentHeight"/> are exact.</summary>
+    public bool IsComplete { get; private set; }
 
-    /// <summary>The number of visual lines.</summary>
-    public int LineCount => _lines.Count;
+    /// <summary>The buffer this is a layout of, or null for a layout of a string.</summary>
+    internal TextBuffer? Buffer => _buffer;
 
-    /// <summary>The height of every line together.</summary>
-    public float ContentHeight => _lines.Count * LineHeight;
+    /// <summary>The <see cref="TextBuffer.Version"/> this layout was made for.</summary>
+    internal long BufferVersion => _bufferVersion;
+
+    /// <summary>The number of UTF-16 units in the text laid out.</summary>
+    public int TextLength => _source.Length;
+
+    /// <summary>
+    /// The visual lines in order; there is always at least one, an empty text being one empty line. Wraps every line:
+    /// a paint of a large document asks <see cref="LineAt"/> for the rows it draws instead.
+    /// </summary>
+    public IReadOnlyList<VisualLine> Lines
+    {
+        get
+        {
+            if (_all is null)
+            {
+                Complete();
+                var all = new List<VisualLine>(LineCount);
+                for (var line = 0; line < _source.LineCount; line++)
+                {
+                    all.AddRange(_wraps[line].Rows);
+                }
+
+                _all = all;
+            }
+
+            return _all;
+        }
+    }
+
+    /// <summary>The number of visual lines: exact once <see cref="IsComplete"/>, otherwise every line not yet wrapped counted as one.</summary>
+    public int LineCount => _source.LineCount + _extraBefore[^1];
+
+    /// <summary>The height of every line together (see <see cref="LineCount"/>).</summary>
+    public float ContentHeight => LineCount * LineHeight;
 
     /// <summary>The same wrap, measure and line height over <paramref name="text"/>.</summary>
     public TextEditorLayout WithText(string text) => new(text, Width, _measure, LineHeight);
+
+    /// <summary>The same wrap, measure and line height over <paramref name="buffer"/> as it is now.</summary>
+    public TextEditorLayout WithBuffer(TextBuffer buffer) => new(buffer, Width, _measure, LineHeight);
+
+    /// <summary>
+    /// This layout's text with <paramref name="run"/> (which holds no line break) drawn in at <paramref name="at"/>: the
+    /// input method's preedit, which is not part of the text until it commits.
+    /// </summary>
+    internal TextEditorLayout Splice(int at, string run)
+    {
+        var spliced = new SplicedLines(_source, at, run);
+        return new TextEditorLayout(spliced, Width, _measure, LineHeight,
+            _buffer is null || IsSmall(spliced.LineCount, spliced.Length), _buffer);
+    }
+
+    /// <summary>The <paramref name="end"/> - <paramref name="start"/> units of the text from <paramref name="start"/>.</summary>
+    public string GetText(int start, int end) => end <= start ? "" : new string(Read(start, end));
+
+    /// <summary>The units <c>[start, end)</c> without a copy of their own: valid until the layout next reads, so measure it at once.</summary>
+    internal ReadOnlySpan<char> ReadRange(int start, int end) => Read(start, end);
 
     // ---- Geometry --------------------------------------------------------------------------------
 
     /// <summary>The visual line the caret at <paramref name="index"/> is drawn on (a soft break's index is the next line's).</summary>
     public int LineOf(int index)
     {
-        index = Math.Clamp(index, 0, Text.Length);
+        index = Math.Clamp(index, 0, _source.Length);
+        var logical = _source.LineOf(index);
+        var rows = Wrap(logical).Rows;
         var lo = 0;
-        var hi = _lines.Count - 1;
+        var hi = rows.Length - 1;
         while (lo < hi)
         {
             var mid = (lo + hi + 1) / 2;
-            if (_lines[mid].Start <= index) lo = mid; else hi = mid - 1;
+            if (rows[mid].Start <= index) lo = mid; else hi = mid - 1;
         }
 
-        return lo;
+        return RowOfLine(logical) + lo;
+    }
+
+    /// <summary>The visual line <paramref name="line"/> (clamped into the layout), wrapping its logical line if it was not yet.</summary>
+    public VisualLine LineAt(int line)
+    {
+        var (logical, row) = Locate(line);
+        return _wraps[logical].Rows[row];
     }
 
     /// <summary>The top of <paramref name="line"/>, in content coordinates (before any scroll).</summary>
-    public float YOf(int line) => Math.Clamp(line, 0, _lines.Count - 1) * LineHeight;
+    public float YOf(int line) => Math.Clamp(line, 0, LineCount - 1) * LineHeight;
 
     /// <summary>How far right of its line's start the caret at <paramref name="index"/> is drawn.</summary>
     public float XOf(int index)
     {
-        index = Math.Clamp(index, 0, Text.Length);
-        var line = _lines[LineOf(index)];
-        return _measure(Text.AsSpan(line.Start, index - line.Start));
+        index = Math.Clamp(index, 0, _source.Length);
+        var line = LineAt(LineOf(index));
+        return _measure(Read(line.Start, index));
     }
 
     /// <summary>
@@ -121,12 +244,14 @@ public sealed class TextEditorLayout
     /// </summary>
     public int LastCaretIndex(int line)
     {
-        var l = _lines[Math.Clamp(line, 0, _lines.Count - 1)];
-        return l.IsSoftWrapped ? Math.Max(l.Start, PreviousBoundary(l.End)) : l.End;
+        var (logical, row) = Locate(line);
+        var wrap = _wraps[logical];
+        var l = wrap.Rows[row];
+        return l.IsSoftWrapped ? Math.Max(l.Start, PreviousBoundary(wrap.Bounds, l.End)) : l.End;
     }
 
     /// <summary>Home on a visual line: the start of the line the caret at <paramref name="index"/> is on.</summary>
-    public int Home(int index) => _lines[LineOf(index)].Start;
+    public int Home(int index) => LineAt(LineOf(index)).Start;
 
     /// <summary>End on a visual line: the last caret position of the line the caret at <paramref name="index"/> is on.</summary>
     public int End(int index) => LastCaretIndex(LineOf(index));
@@ -137,8 +262,9 @@ public sealed class TextEditorLayout
     /// </summary>
     public int IndexAtX(int line, float x)
     {
-        line = Math.Clamp(line, 0, _lines.Count - 1);
-        var l = _lines[line];
+        var (logical, row) = Locate(line);
+        var bounds = _wraps[logical].Bounds;
+        var l = _wraps[logical].Rows[row];
         var last = LastCaretIndex(line);
         if (x <= 0f || last <= l.Start)
         {
@@ -147,9 +273,11 @@ public sealed class TextEditorLayout
 
         // Prefix widths are monotonic in the boundary, which is what lets this search them; the nearer of the two
         // boundaries around x wins, so the right half of a character means "after it".
-        var lo = BoundaryAtOrAfter(l.Start);
-        var hi = BoundaryAtOrAfter(last);
-        float WidthTo(int b) => _measure(Text.AsSpan(l.Start, _bounds[b] - l.Start));
+        var lo = BoundaryAtOrAfter(bounds, l.Start);
+        var hi = BoundaryAtOrAfter(bounds, last);
+        // The row is read into the scratch array once; nothing below reads again, so every prefix is a slice of it.
+        Read(l.Start, l.End);
+        float WidthTo(int b) => _measure(_scratch.AsSpan(0, bounds[b] - l.Start));
 
         var first = lo;
         var limit = hi;
@@ -165,7 +293,7 @@ public sealed class TextEditorLayout
             pick = lo + 1;
         }
 
-        return _bounds[Math.Max(first, pick)];
+        return bounds[Math.Max(first, pick)];
     }
 
     /// <summary>
@@ -181,7 +309,7 @@ public sealed class TextEditorLayout
         }
 
         var line = (int)(y / LineHeight);
-        return line >= _lines.Count ? Text.Length : IndexAtX(line, x);
+        return line >= LineCount ? _source.Length : IndexAtX(line, x);
     }
 
     /// <summary>
@@ -197,19 +325,29 @@ public sealed class TextEditorLayout
             return 0;
         }
 
-        return target >= _lines.Count ? Text.Length : IndexAtX(target, preferredX);
+        return target >= LineCount ? _source.Length : IndexAtX(target, preferredX);
     }
 
     // ---- Growth and scroll -----------------------------------------------------------------------
 
     /// <summary>
     /// The lines the box shows: as many as there are, but at least <paramref name="minLines"/> and at most
-    /// <paramref name="maxLines"/> (a max below the min is the min).
+    /// <paramref name="maxLines"/> (a max below the min is the min). A layout not yet complete wraps from the top only
+    /// until it knows there are <paramref name="maxLines"/>, so a bounded box over a large document costs that many lines.
     /// </summary>
     public int VisibleLines(int minLines, int maxLines)
     {
         minLines = Math.Max(1, minLines);
-        return Math.Max(minLines, Math.Min(_lines.Count, Math.Max(1, maxLines)));
+        maxLines = Math.Max(1, maxLines);
+
+        // Every unwrapped line counts as one row and is at least one, so the count only grows as lines are wrapped:
+        // once it reaches the max, the max is the answer, however much of the text is still unseen.
+        for (var line = 0; !IsComplete && LineCount < maxLines && line < _source.LineCount; line++)
+        {
+            Wrap(line);
+        }
+
+        return Math.Max(minLines, Math.Min(LineCount, maxLines));
     }
 
     /// <summary>The height of the box: <see cref="VisibleLines"/> lines, so it grows with the text up to the max and then stops.</summary>
@@ -239,53 +377,147 @@ public sealed class TextEditorLayout
         return Math.Clamp(offset, 0f, MaxScroll(viewportHeight));
     }
 
+    // ---- Rows of logical lines -------------------------------------------------------------------
+
+    /// <summary>The visual row logical line <paramref name="logical"/> starts on.</summary>
+    private int RowOfLine(int logical)
+    {
+        var i = _tallLines.BinarySearch(logical);
+        return logical + _extraBefore[i >= 0 ? i : ~i];
+    }
+
+    /// <summary>The logical line and the row within it of visual line <paramref name="line"/>, clamped into the layout, wrapping that logical line.</summary>
+    private (int Logical, int Row) Locate(int line)
+    {
+        line = Math.Clamp(line, 0, LineCount - 1);
+        var lo = 0;
+        var hi = _source.LineCount - 1;
+        while (lo < hi)
+        {
+            var mid = (lo + hi + 1) >>> 1;
+            if (RowOfLine(mid) <= line) lo = mid; else hi = mid - 1;
+        }
+
+        // Wrapping it changes no row before it, so where it starts is still right.
+        var rows = Wrap(lo).Rows;
+        return (lo, Math.Clamp(line - RowOfLine(lo), 0, rows.Length - 1));
+    }
+
+    private void Complete()
+    {
+        if (IsComplete)
+        {
+            return;
+        }
+
+        for (var line = 0; line < _source.LineCount; line++)
+        {
+            Wrap(line);
+        }
+
+        IsComplete = true;
+    }
+
     // ---- Wrapping --------------------------------------------------------------------------------
 
-    private void Build()
+    /// <summary>The units <c>[start, end)</c> of the text, read into a scratch array valid until the next read.</summary>
+    private ReadOnlySpan<char> Read(int start, int end)
     {
-        var wrap = Width > 0f && float.IsFinite(Width);
-        var lineStart = 0;
-        while (true)
+        var length = Math.Max(0, end - start);
+        if (_scratch.Length < length)
         {
-            var nl = Text.IndexOf('\n', lineStart);
-            var lineEnd = nl < 0 ? Text.Length : nl;
+            _scratch = new char[Math.Max(length, _scratch.Length * 2)];
+        }
 
-            var firstBound = _bounds.Count - 1;
-            for (var pos = lineStart; pos < lineEnd;)
-            {
-                pos += Math.Max(1, StringInfo.GetNextTextElementLength(Text.AsSpan(pos, lineEnd - pos)));
-                _bounds.Add(pos);
-            }
+        var span = _scratch.AsSpan(0, length);
+        if (_text is not null)
+        {
+            _text.AsSpan(start, length).CopyTo(span);
+        }
+        else
+        {
+            CheckFresh();
+            _source.CopyTo(start, span);
+        }
 
-            WrapSegment(firstBound, _bounds.Count - 1, wrap);
-            if (nl < 0)
-            {
-                break;
-            }
+        return span;
+    }
 
-            _bounds.Add(nl + 1);
-            lineStart = nl + 1;
+    private void CheckFresh()
+    {
+        if (_buffer is not null && _buffer.Version != _bufferVersion)
+        {
+            throw new InvalidOperationException(
+                "The buffer changed since this layout was made; TextEditorState.VisualLayout gives the current one.");
         }
     }
 
-    /// <summary>Wraps the logical line between bound indexes <paramref name="first"/> and <paramref name="last"/>.</summary>
-    private void WrapSegment(int first, int last, bool wrap)
+    private LineWrap Wrap(int logical)
     {
-        var end = _bounds[last];
-        var p = first;
+        if (_wraps.TryGetValue(logical, out var known))
+        {
+            return known;
+        }
+
+        var start = _source.LineStart(logical);
+        var end = _source.LineEnd(logical);
+        var text = Read(start, end);
+
+        var bounds = new List<int> { start };
+        for (var pos = 0; pos < text.Length;)
+        {
+            pos += Math.Max(1, StringInfo.GetNextTextElementLength(text[pos..]));
+            bounds.Add(start + pos);
+        }
+
+        var rows = new List<VisualLine>(1);
+        WrapSegment(bounds, text, start, rows);
+        var wrap = new LineWrap([.. bounds], [.. rows]);
+        _wraps[logical] = wrap;
+        if (rows.Count > 1)
+        {
+            AddTall(logical, rows.Count - 1);
+        }
+
+        if (_wraps.Count == _source.LineCount)
+        {
+            IsComplete = true;
+        }
+
+        return wrap;
+    }
+
+    private void AddTall(int logical, int extra)
+    {
+        var i = ~_tallLines.BinarySearch(logical);
+        _tallLines.Insert(i, logical);
+        _tallExtra.Insert(i, extra);
+        _extraBefore.Insert(i + 1, 0);
+        for (var k = i; k < _tallLines.Count; k++)
+        {
+            _extraBefore[k + 1] = _extraBefore[k] + _tallExtra[k];
+        }
+    }
+
+    /// <summary>Wraps one logical line, whose text (from <paramref name="lineStart"/>) is <paramref name="text"/> and whose grapheme boundaries are <paramref name="bounds"/>.</summary>
+    private void WrapSegment(List<int> bounds, ReadOnlySpan<char> text, int lineStart, List<VisualLine> rows)
+    {
+        var last = bounds.Count - 1;
+        var end = bounds[last];
+        var p = 0;
         while (true)
         {
-            var start = _bounds[p];
-            if (!wrap || Fits(start, end))
+            var start = bounds[p];
+            if (!_wrap || Fits(text, lineStart, start, end))
             {
-                _lines.Add(new VisualLine(start, end, false));
+                rows.Add(new VisualLine(start, end, false));
                 return;
             }
 
             if (p + 1 >= last)
             {
                 // A single cluster wider than the box: nothing to break.
-                _lines.Add(new VisualLine(start, end, false));
+                rows.Add(new VisualLine(start, end, false));
                 return;
             }
 
@@ -295,30 +527,31 @@ public sealed class TextEditorLayout
             while (lo < hi)
             {
                 var mid = (lo + hi + 1) / 2;
-                if (Fits(start, _bounds[mid])) lo = mid; else hi = mid - 1;
+                if (Fits(text, lineStart, start, bounds[mid])) lo = mid; else hi = mid - 1;
             }
 
-            var next = ChooseBreak(start, _bounds[lo], end);
-            _lines.Add(new VisualLine(start, next, true));
-            p = BoundaryAtOrAfter(next);
+            var next = ChooseBreak(text, lineStart, bounds, start, bounds[lo]);
+            rows.Add(new VisualLine(start, next, true));
+            var at = bounds.BinarySearch(next);
+            p = at >= 0 ? at : ~at;
         }
     }
 
-    /// <summary>Where the line starting at <paramref name="start"/> ends, given that <c>Text[start..fit)</c> is the most that fits.</summary>
-    private int ChooseBreak(int start, int fit, int lineEnd)
+    /// <summary>Where the row starting at <paramref name="start"/> ends, given that <c>[start, fit)</c> is the most that fits.</summary>
+    private static int ChooseBreak(ReadOnlySpan<char> text, int lineStart, List<int> bounds, int start, int fit)
     {
         // The last word boundary, so the word that did not fit moves down whole. <fit> already runs over the
         // spaces after a word (they do not count against the width), so a word ending exactly at the edge
         // breaks here too. Spaces that only indent do not count: breaking after them would leave a line of nothing.
         var firstInk = start;
-        while (firstInk < fit && IsBlank(Text[firstInk]))
+        while (firstInk < fit && IsBlank(text[firstInk - lineStart]))
         {
             firstInk++;
         }
 
         for (var j = fit; j > firstInk; j--)
         {
-            if (IsBlank(Text[j - 1]) && !IsBlank(Text[j]) && IsBoundary(j))
+            if (IsBlank(text[j - 1 - lineStart]) && !IsBlank(text[j - lineStart]) && bounds.BinarySearch(j) >= 0)
             {
                 return j;
             }
@@ -327,14 +560,14 @@ public sealed class TextEditorLayout
         // One long word: after its last separator that fits. A break that leaves only separators on the row
         // ("/" of "/abcdefghij") would waste the row, so the leading run of separators is not a break point.
         var firstWord = firstInk;
-        while (firstWord < fit && Array.IndexOf(Separators, Text[firstWord]) >= 0)
+        while (firstWord < fit && Array.IndexOf(Separators, text[firstWord - lineStart]) >= 0)
         {
             firstWord++;
         }
 
         for (var j = fit; j > firstWord; j--)
         {
-            if (Array.IndexOf(Separators, Text[j - 1]) >= 0 && IsBoundary(j))
+            if (Array.IndexOf(Separators, text[j - 1 - lineStart]) >= 0 && bounds.BinarySearch(j) >= 0)
             {
                 return j;
             }
@@ -343,30 +576,28 @@ public sealed class TextEditorLayout
         return fit;
     }
 
-    /// <summary>Whether <c>Text[from..to)</c> fits the width, not counting the spaces it ends in.</summary>
-    private bool Fits(int from, int to)
+    /// <summary>Whether <c>[from, to)</c> fits the width, not counting the spaces it ends in.</summary>
+    private bool Fits(ReadOnlySpan<char> text, int lineStart, int from, int to)
     {
-        while (to > from && IsBlank(Text[to - 1]))
+        while (to > from && IsBlank(text[to - 1 - lineStart]))
         {
             to--;
         }
 
-        return _measure(Text.AsSpan(from, to - from)) <= Width;
+        return _measure(text.Slice(from - lineStart, to - from)) <= Width;
     }
 
     private static bool IsBlank(char c) => c is ' ' or '\t';
 
-    private int BoundaryAtOrAfter(int index)
+    private static int BoundaryAtOrAfter(int[] bounds, int index)
     {
-        var i = _bounds.BinarySearch(index);
+        var i = Array.BinarySearch(bounds, index);
         return i >= 0 ? i : ~i;
     }
 
-    private bool IsBoundary(int index) => _bounds.BinarySearch(index) >= 0;
-
-    private int PreviousBoundary(int index)
+    private static int PreviousBoundary(int[] bounds, int index)
     {
-        var i = BoundaryAtOrAfter(index);
-        return _bounds[Math.Max(0, i - 1)];
+        var i = BoundaryAtOrAfter(bounds, index);
+        return bounds[Math.Max(0, i - 1)];
     }
 }

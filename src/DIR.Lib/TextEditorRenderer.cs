@@ -109,7 +109,7 @@ public static class TextEditorRenderer
         var layout = state.VisualLayout;
         if (layout is null || layout.Width != textW || layout.LineHeight != lineHeight || state.PaintKey != key)
         {
-            layout = new TextEditorLayout(state.Text, textW, Measure, lineHeight);
+            layout = new TextEditorLayout(state.Buffer, textW, Measure, lineHeight);
             state.PaintKey = key;
         }
 
@@ -126,22 +126,21 @@ public static class TextEditorRenderer
         // The IME's preedit is drawn INSIDE the text at the caret, where it will land on commit, and is not part of
         // state.Text -- the input method owns those characters until it commits them. So the lines drawn while
         // composing are a wrap of the text with the preedit in it, and the state's own layout is left alone.
+        // The preedit is spliced into what the layout reads rather than into a copy of the text, so composing in a large
+        // document wraps only the rows drawn. A preedit with a line break in it (none is expected) is drawn as one line.
         var composing = active && state.IsComposing;
         var caretChars = composing ? state.CursorPos + state.CompositionCursor : state.CursorPos;
         var drawn = layout;
-        var drawnText = state.Text;
         if (composing)
         {
-            drawnText = string.Concat(state.Text.AsSpan(0, state.CursorPos), state.Composition, state.Text.AsSpan(state.CursorPos));
-            drawn = new TextEditorLayout(drawnText, textW, Measure, lineHeight);
+            drawn = layout.Splice(Math.Clamp(state.CursorPos, 0, layout.TextLength), state.Composition.Replace('\n', ' '));
             state.ScrollOffsetY = drawn.RevealLine(drawn.LineOf(caretChars), state.ScrollOffsetY, viewH);
         }
 
-        var placeholder = drawnText.Length == 0 && !active && state.Placeholder.Length > 0;
+        var placeholder = drawn.TextLength == 0 && !active && state.Placeholder.Length > 0;
         if (placeholder)
         {
             drawn = new TextEditorLayout(state.Placeholder, textW, Measure, lineHeight);
-            drawnText = state.Placeholder;
         }
 
         var scroll = placeholder ? 0 : (int)MathF.Round(state.ScrollOffsetY);
@@ -164,7 +163,7 @@ public static class TextEditorRenderer
         {
             for (var i = first; i <= last; i++)
             {
-                var line = drawn.Lines[i];
+                var line = drawn.LineAt(i);
                 var a = Math.Max(from, line.Start);
                 var b = Math.Min(to, line.End);
                 var carriesBreak = !line.IsSoftWrapped && to > line.End && from <= line.End;
@@ -173,8 +172,8 @@ public static class TextEditorRenderer
                     continue;
                 }
 
-                var x0 = textX + (int)Measure(drawnText.AsSpan(line.Start, a - line.Start));
-                var x1 = textX + (int)Measure(drawnText.AsSpan(line.Start, b - line.Start));
+                var x0 = textX + (int)Measure(drawn.ReadRange(line.Start, a));
+                var x1 = textX + (int)Measure(drawn.ReadRange(line.Start, b));
 
                 // A selection that runs on past a hard line break shows the break as a space's width, so an empty
                 // line inside a selection is not a gap in it.
@@ -196,14 +195,14 @@ public static class TextEditorRenderer
 
         for (var i = first; i <= last; i++)
         {
-            var line = drawn.Lines[i];
+            var line = drawn.LineAt(i);
             if (line.End <= line.Start)
             {
                 continue;
             }
 
             var top = LineTop(i);
-            var run = drawnText.Substring(line.Start, line.End - line.Start);
+            var run = drawn.GetText(line.Start, line.End);
             var rect = new RectInt(new PointInt(textX + textW + hp, top + lineH), new PointInt(textX, top));
             if (fallback is not null)
             {

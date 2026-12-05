@@ -157,8 +157,7 @@ public static class TextInputInteraction
         {
             if (activeInput.HasSelection && !activeInput.IsMasked)
             {
-                ctx.SetClipboardText?.Invoke(
-                    activeInput.Text[activeInput.SelectionStart..activeInput.SelectionEnd]);
+                ctx.SetClipboardText?.Invoke(activeInput.SelectedText);
             }
             return true;
         }
@@ -171,8 +170,7 @@ public static class TextInputInteraction
         {
             if (activeInput.HasSelection && !activeInput.IsMasked)
             {
-                ctx.SetClipboardText?.Invoke(
-                    activeInput.Text[activeInput.SelectionStart..activeInput.SelectionEnd]);
+                ctx.SetClipboardText?.Invoke(activeInput.SelectedText);
                 activeInput.HandleKey(TextInputKey.Delete);
                 activeInput.OnTextChanged?.Invoke(activeInput.Text);
                 ctx.RequestRedraw();
@@ -184,13 +182,15 @@ public static class TextInputInteraction
         // following, not a different motion. See TextInputState.HandleKey for which keys honour it.
         var extend = (modifiers & InputModifier.Shift) != 0;
 
-        var textBefore = activeInput.Text;
+        // Compared by version, not by string: an editor builds its string only when asked, and asking on every key would
+        // copy a large document per keystroke.
+        var versionBefore = activeInput.TextVersion;
         if (textKey.HasValue && activeInput.HandleKey(textKey.Value, extend))
         {
             // The three delete keys always reported, even at the edge of the text where nothing was removed;
             // a multi-line field also changes its text on Enter, undo and redo, so any change reports.
             if (textKey.Value is TextInputKey.Backspace or TextInputKey.Delete or TextInputKey.WordBackspace
-                || !ReferenceEquals(activeInput.Text, textBefore))
+                || activeInput.TextVersion != versionBefore)
             {
                 activeInput.OnTextChanged?.Invoke(activeInput.Text);
             }

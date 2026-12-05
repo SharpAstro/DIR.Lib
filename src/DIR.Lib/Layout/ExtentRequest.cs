@@ -60,7 +60,7 @@ internal sealed class ExtentFacts
     public int Lines { get; private init; }
     public bool HasFill { get; private init; }
 
-    /// <summary>True when the facts read mutable caller-owned state: only a text editor's <c>State.Text</c> (its line count)
+    /// <summary>True when the facts read mutable caller-owned state: only a text editor's <c>State.LineCount</c>
     /// does. A text input's placeholder is never read here, so a subtree holding one is still cached.</summary>
     private bool ReadsMutable { get; init; }
 
@@ -91,7 +91,8 @@ internal sealed class ExtentFacts
                 break;
             case Node.Leaf { Content: Content.TextEditor e }:
                 has = true;
-                lines = CountLines(e.State.Text);
+                // The buffer counts its line breaks; building the editor's string to count them would copy the document.
+                lines = e.State.LineCount;
                 mutable = true;
                 break;
             case Node.Leaf { Content: Content.TextInput or Content.Icon or Content.Slider or Content.Image }:
