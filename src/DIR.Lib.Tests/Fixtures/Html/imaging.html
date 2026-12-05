@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Imaging</title>
+  <link rel="stylesheet" href="imaging.css">
+</head>
+<body style="width: 720px; height: 460px">
+  <section data-screen="Camera" id="camera">
+    <div class="app" data-dock>
+      <header class="topbar" data-side="top" style="height: 48px">
+        <i data-icon="Night"></i>
+        <h3>Imaging</h3>
+        <div class="grow"></div>
+        <span class="status">Mount tracking</span>
+        <i data-icon="Bell" title="Notifications"></i>
+        <i data-icon="Help" title="Help"></i>
+      </header>
+      <nav class="side" data-side="left" style="width: 150px">
+        <a href="#camera">Camera</a>
+        <a href="#session">Session</a>
+      </nav>
+      <main class="content">
+        <h2>Camera</h2>
+        <div class="field">
+          <label for="cam">Camera</label>
+          <select id="cam" name="camera">
+            <option>ZWO ASI2600MM</option>
+            <option>QHY268M</option>
+          </select>
+        </div>
+        <div class="field">
+          <span class="name">Gain</span>
+          <input type="range" name="gain" min="0" max="300">
+          <span class="value">120</span>
+        </div>
+        <div class="field">
+          <span class="name">Cooling</span>
+          <input type="checkbox" role="switch" name="cooling">
+          <label for="cool">Sensor at -10 of -15</label>
+          <progress id="cool" value="10" max="15"></progress>
+        </div>
+        <div class="field">
+          <span class="name">Binning</span>
+          <div role="radiogroup" data-style="segmented">
+            <label><input type="radio" name="binning" value="1x1">1x1</label>
+            <label><input type="radio" name="binning" value="2x2">2x2</label>
+            <label><input type="radio" name="binning" value="3x3">3x3</label>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">Exposure</span>
+          <input type="text" name="exposure" placeholder="Seconds">
+        </div>
+        <div class="actions">
+          <button onclick="cancel">Cancel</button>
+          <button id="start" data-action="set:confirm=open">Start capture</button>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <section data-screen="Session" id="session">
+    <div class="app" data-dock>
+      <header class="topbar" data-side="top" style="height: 48px">
+        <i data-icon="Night"></i>
+        <h3>Imaging</h3>
+        <div class="grow"></div>
+        <span class="status">3 targets tonight</span>
+      </header>
+      <nav class="side" data-side="left" style="width: 150px">
+        <a href="#camera">Camera</a>
+        <a href="#session">Session</a>
+      </nav>
+      <main class="content">
+        <h2>Tonight</h2>
+        <div class="filters">
+          <button class="chip" data-action="set:filter=all">All</button>
+          <button class="chip" data-action="set:filter=galaxies">Galaxies</button>
+          <button class="chip" data-action="set:filter=nebulae">Nebulae</button>
+          <button class="chip" data-action="set:filter=clusters">Clusters</button>
+        </div>
+        <div class="cards">
+          <div class="card">
+            <h3>M31</h3>
+            <span class="dim">Andromeda Galaxy</span>
+            <progress value="0.8"></progress>
+            <span class="dim">48 of 60 frames</span>
+          </div>
+          <div class="card">
+            <h3>NGC 7000</h3>
+            <span class="dim">North America Nebula</span>
+            <progress value="0.35"></progress>
+            <span class="dim">21 of 60 frames</span>
+          </div>
+          <div class="card">
+            <h3>M45</h3>
+            <span class="dim">Pleiades</span>
+            <progress value="0"></progress>
+            <span class="dim">Not started</span>
+          </div>
+        </div>
+        <pre data-markdown>
+**Notes:** guiding RMS was *0.6"* at dusk; refocus after the meridian flip.
+</pre>
+      </main>
+    </div>
+  </section>
+</body>
+</html>
