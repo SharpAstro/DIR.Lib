@@ -165,6 +165,27 @@ line and column. The format keeps one string per option and no initial value, so
 - The bind kinds, and the C# type each gets at build time: checkbox and switch are a flag (`bool`), text input, select and
   radio group a string (`string`), range a number (`double`).
 
+## One screen per file
+
+`HtmlPrototype.TranslateScreen(html, id, stylesheet?)` translates a document whose body is ONE screen, for a host that keeps
+the document's header (`width`, `height`, `entry`, `targets`) in one file and each screen in its own, as pilot does. It
+returns an `HtmlTranslation` whose `Json` is that screen's object, `{"id", "title", "root"}`, and whose source map is keyed
+from `$` as that object (`$.root.children[0]`). A host that places the object at `$.screens[i]` strips that prefix from a
+loader problem's path before `TryGetSource`.
+
+- The body is the screen's root. It needs no `width` or `height`; one on the body is a problem saying the host's header
+  holds the size. A `<section data-screen>` in the body is a problem.
+- `id` must follow the id rule (letters, digits, `-` and `_`). The title is the head's `<title>` text when there is one, else the id.
+- `Screens` holds the one id; `Calls` and `Binds` are as `Translate` gives them.
+- A `goto:` cannot be checked against screens in other files, so the translator does not. The host's `Prototype.Load` of the
+  assembled document checks it, and the host places the problem back at the screen's HTML through the map.
+- A problem in a linked stylesheet carries the `File` (the `href`), line and column, as in `Translate`. `Translate` itself is unchanged.
+
+## Still out
+
+Each is a problem at its line and column, not dropped: the prototype kinds `tabs`, `tree`, `treeRow`, `table`, `tableRow`,
+`split` and `busyButton`; margins, floats, positioning other than the overlay form, media queries and animation.
+
 ## Selectors
 
 Type, class and id selectors, compounds of them (`button.tool`), the descendant (space) and child (`>`) combinators,

@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.123
+
+Additive. #374: HTML for UI widens the subset to the vocabulary the designs use.
+
+- `DIR.Lib.Html` reads the leaf forms (`spacer`, `box`, `fill`, `icon`, `markdown`), the attributes any element takes (`data-action`, `data-double-action`, `data-when`, `data-selected-when`, `title`), the container forms (`grid`, `wrap`, `dock`, `overlay`, `modal`) and the controls (`select` as dropdown, range as slider, `progress`, a radiogroup as buttonGroup or segmented, a `role=switch` checkbox as switch), each lowering to existing prototype JSON with its misuse a problem at its line and column. `width` and `height` of `100%` are `star`.
+- `HtmlPrototype.TranslateScreen(html, id, stylesheet?)`: one screen per file. It returns the screen's `{id, title, root}` with a source map keyed from `$`, needs no body width or height, and leaves a `goto:` to the host's `Prototype.Load`.
+- `HtmlBindKind` gains the kinds for a choice (select, radio group) and a number (range) beside the checkbox, text and switch kinds, and the #370 generator types each bind: `bool` for a switch, `string` for a select and a radio group, `double` for a range.
+- Tests: `HtmlScreenTests`, and `HtmlDesignTests` over DSN-1 v2 and DSN-5 v1 (JSON copied unchanged from the designs folder), each screen rendering pixel-identically from HTML and JSON in dark and light.
+- Docs: `html-for-ui.md` lists every form and what is still out (tabs, tree, treeRow, table, tableRow, split, busyButton, margins, floats, other positioning, media queries, animation).
+- Nothing existing changed shape.
+
 ## 11.122
 
 Additive. #370: HTML for UI at build time. A `*.html` file listed as an AdditionalFile becomes a typed partial class.
