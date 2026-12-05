@@ -55,15 +55,24 @@ public sealed class HtmlScreenTests
         t.Calls.Select(c => c.Name).ShouldBe(["back"]);
     }
 
+    private const string WidthBody = "<body style=\"width:640px;height:200px\"><p>x</p></body>";
+
+    private static int Col(string line, string needle)
+    {
+        var i = line.IndexOf(needle, StringComparison.Ordinal);
+        i.ShouldBeGreaterThanOrEqualTo(0, needle);
+        return i + 1;
+    }
+
     [Fact]
     public void ABodyWidthOrHeightIsAProblemSayingTheHeaderHoldsTheSize()
     {
-        var t = HtmlPrototype.TranslateScreen("<body style=\"width:640px;height:200px\"><p>x</p></body>", "a");
+        var t = HtmlPrototype.TranslateScreen(WidthBody, "a");
 
         t.Json.ShouldBeNull();
         t.Problems.Count.ShouldBe(2);
-        t.Problems.ShouldAllBe(p => p.Message.Contains("header"));
-        t.Problems[0].Line.ShouldBe(1);
+        t.Problems.ShouldAllBe(p => p.Message.Contains("header") && p.Line == 1);
+        t.Problems.Select(p => p.Column).ShouldBe([Col(WidthBody, "width"), Col(WidthBody, "height")], ignoreOrder: true);
     }
 
     [Fact]
@@ -72,7 +81,7 @@ public sealed class HtmlScreenTests
         var t = HtmlPrototype.TranslateScreen("<body>\n<section id=\"s\" data-screen=\"S\"><p>x</p></section>\n</body>", "a");
 
         t.Json.ShouldBeNull();
-        t.Problems.ShouldContain(p => p.Subject == "section" && p.Line == 2);
+        t.Problems.ShouldContain(p => p.Subject == "section" && p.Line == 2 && p.Column == 1, Problems(t));
     }
 
     [Theory]
@@ -84,7 +93,9 @@ public sealed class HtmlScreenTests
         var t = HtmlPrototype.TranslateScreen("<body><p>x</p></body>", id);
 
         t.Json.ShouldBeNull();
-        t.Problems.ShouldContain(p => p.Subject == "id");
+        var p = t.Problems.ShouldHaveSingleItem();
+        p.Subject.ShouldBe("id");
+        p.Message.ShouldContain("'" + id + "'");
     }
 
     [Fact]
@@ -151,5 +162,17 @@ public sealed class HtmlScreenTests
         var stripped = "$" + problem.Path.Substring("$.screens[1]".Length);
         lost.TryGetSource(stripped, out var at).ShouldBeTrue(problem.Path);
         at.Line.ShouldBe(3);
+        at.Column.ShouldBe(4);
+    }
+
+    [Fact]
+    public void AModalWhoseFirstChildIsAConsumedLabelIsAProblemAtTheDialogNotAnException()
+    {
+        const string html = "<body>\n<div><label for=\"s\">Dark</label>\n<dialog open><p>x</p></dialog><input type=\"checkbox\" role=\"switch\" id=\"s\" name=\"dark\"></div>\n</body>";
+
+        var t = HtmlPrototype.TranslateScreen(html, "a");
+
+        t.Json.ShouldBeNull();
+        t.Problems.ShouldContain(p => p.Subject == "dialog" && p.Line == 3 && p.Column == 1, Problems(t));
     }
 }

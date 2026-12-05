@@ -513,14 +513,23 @@ public sealed class HtmlTranslatorTests
         closed.TryGetProperty("action", out _).ShouldBeFalse();
     }
 
+    /// <summary>The 1-based column where <paramref name="needle"/> first sits in <paramref name="line"/>.</summary>
+    private static int Col(string line, string needle)
+    {
+        var i = line.IndexOf(needle, StringComparison.Ordinal);
+        i.ShouldBeGreaterThanOrEqualTo(0, needle);
+        return i + 1;
+    }
+
     [Fact]
     public void Containers_DismissGotoCountsAsALink()
     {
-        var t = HtmlPrototype.Translate("<body style=\"width:360px;height:640px\"><section data-screen id=\"a\"><div><p>page</p>"
+        var html = ("<body style=\"width:360px;height:640px\"><section data-screen id=\"a\"><div><p>page</p>"
             + "<dialog open data-dismiss=\"goto:nowhere\"><p>card</p></dialog></div></section></body>");
+        var t = HtmlPrototype.Translate(html);
 
         t.Json.ShouldBeNull();
-        t.Problems.ShouldContain(p => p.Subject == "data-dismiss");
+        t.Problems.ShouldContain(p => p.Subject == "data-dismiss" && p.Line == 1 && p.Column == Col(html, "data-dismiss"), string.Join("; ", t.Problems));
     }
 
     private static HtmlTranslation Names(string html)
@@ -576,6 +585,7 @@ public sealed class HtmlTranslatorTests
         var p = t.Problems.ShouldHaveSingleItem();
         p.Message.ShouldContain("gone");
         p.Line.ShouldBe(3);
+        p.Column.ShouldBe(Col("<a href=\"#gone\">x</a></section></body>", "href"));
     }
 
     [Fact]
@@ -586,6 +596,7 @@ public sealed class HtmlTranslatorTests
         var p = t.Problems.ShouldHaveSingleItem();
         p.Message.ShouldContain("duplicate screen id 'a'");
         p.Line.ShouldBe(3);
+        p.Column.ShouldBe(Col("<section data-screen id=\"a\"><p>2</p></section></body>", "id="));
     }
 
     [Fact]
@@ -596,6 +607,7 @@ public sealed class HtmlTranslatorTests
         var p = t.Problems.ShouldHaveSingleItem();
         p.Message.ShouldContain("duplicate id 'x'");
         p.Line.ShouldBe(3);
+        p.Column.ShouldBe(Col("<p id=\"x\">2</p></body>", "id="));
     }
 
     [Fact]
@@ -607,6 +619,7 @@ public sealed class HtmlTranslatorTests
         var p = t.Problems.ShouldHaveSingleItem();
         p.Message.ShouldContain("screen 'b' cannot be reached");
         p.Line.ShouldBe(3);
+        p.Column.ShouldBe(Col("<section data-screen id=\"b\"><p>2</p></section></body>", "id="));
     }
 
     [Fact]
@@ -618,6 +631,7 @@ public sealed class HtmlTranslatorTests
         var p = t.Problems.ShouldHaveSingleItem();
         p.Message.ShouldContain("'target' is read-only");
         p.Line.ShouldBe(2);
+        p.Column.ShouldBe(Col("<input type=\"text\" name=\"target\"></body>", "target\""));
     }
 
     private static string FixtureHtml(string name) =>
@@ -869,9 +883,41 @@ public sealed class HtmlTranslatorTests
     [Fact]
     public void RadioGroup_WithDataStyleSegmentedIsASegmented()
     {
-        var n = Child(Root(Translate(Body + "<div role=\"radiogroup\" data-style=\"segmented\"><label><input type=\"radio\" name=\"v\"> A</label><label><input type=\"radio\" name=\"v\"> B</label></div></body>")), 0);
+        var html = Body + "<div role=\"radiogroup\" data-style=\"segmented\"><label><input type=\"radio\" name=\"v\"> A</label><label><input type=\"radio\" name=\"v\"> B</label></div></body>";
+        var n = Child(Root(Translate(html)), 0);
 
         Str(n, "kind").ShouldBe("segmented");
+        Str(n, "bind").ShouldBe("v");
         n.GetProperty("options").GetArrayLength().ShouldBe(2);
+        BindKinds(html).ShouldBe([HtmlBindKind.Choice]);
+    }
+
+    [Theory]
+    [InlineData("display:flex", "hstack")]
+    [InlineData("display:FLEX", "hstack")]
+    [InlineData("display:flex;flex-direction:column;gap:8px", "vstack")]
+    [InlineData("display:grid;grid-template-columns:1fr 1fr", "grid")]
+    [InlineData("display:Grid;grid-template-columns:1fr 1fr", "grid")]
+    public void EmptyFlexOrGridDiv_StaysAContainer(string style, string kind)
+    {
+        var n = Child(Root(Translate(Body + "<div style=\"" + style + "\"></div></body>")), 0);
+
+        Str(n, "kind").ShouldBe(kind);
+        n.TryGetProperty("children", out var children).ShouldBe(children.ValueKind == JsonValueKind.Array);
+        if (children.ValueKind == JsonValueKind.Array)
+        {
+            children.GetArrayLength().ShouldBe(0);
+        }
+
+        if (style.Contains("gap"))
+        {
+            n.GetProperty("gap").GetDouble().ShouldBe(8);
+        }
+    }
+
+    [Fact]
+    public void EmptyBlockDiv_IsASpacer()
+    {
+        Str(Child(Root(Translate(Body + "<div style=\"height:8px\"></div></body>")), 0), "kind").ShouldBe("spacer");
     }
 }

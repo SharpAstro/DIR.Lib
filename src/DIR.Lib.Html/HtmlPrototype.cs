@@ -768,7 +768,7 @@ namespace DIR.Lib.Html
                 }
 
                 if (!screenRoot && el.Name == "div" && el.Children.All(c => c is HtmlText bt && IsBlank(bt.Text))
-                    && !(el.Style.TryGetValue("display", out var dsp) && (dsp.Text.Trim() == "flex" || dsp.Text.Trim() == "grid")))
+                    && !(el.Style.TryGetValue("display", out var dsp) && (dsp.Text.Trim().ToLowerInvariant() == "flex" || dsp.Text.Trim().ToLowerInvariant() == "grid")))
                 {
                     return Spacer(el, parentAxis);
                 }
@@ -2120,7 +2120,11 @@ namespace DIR.Lib.Html
                         }
                         else if (sv.Text.Trim() == "100%")
                         {
-                            if ((parentAxis == "row" && dim == "width") || (parentAxis == "column" && dim == "height"))
+                            if (parentAxis == "wrap")
+                            {
+                                Problem(sv.ValuePos, dim, dim + ":100% has no effect in a wrapping container (the wrap kind takes no stretch)");
+                            }
+                            else if ((parentAxis == "row" && dim == "width") || (parentAxis == "column" && dim == "height"))
                             {
                                 Problem(sv.ValuePos, dim, dim + ":100% along a flex parent's main axis would overflow in a browser, use flex-grow:1");
                             }

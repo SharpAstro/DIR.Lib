@@ -335,6 +335,30 @@ public sealed class HtmlProblemTests
         => AtNeedle("<div style=\"display:flex;flex-wrap:wrap\"><p style=\"flex-grow:1\">x</p></div>", "flex-grow", "flex-grow");
 
     [Fact]
+    public void WidthOneHundredPercentOnARowWrapsChild()
+        => AtNeedle("<div style=\"display:flex;flex-wrap:wrap\"><p style=\"width:100%\">x</p></div>", "100%", "width");
+
+    [Fact]
+    public void HeightOneHundredPercentOnARowWrapsChild()
+        => AtNeedle("<div style=\"display:flex;flex-wrap:wrap\"><p style=\"height:100%\">x</p></div>", "100%", "height");
+
+    [Fact]
+    public void HeightOneHundredPercentOnAColumnWrapsChild()
+        => AtNeedle("<div style=\"display:flex;flex-direction:column;flex-wrap:wrap\"><p style=\"height:100%\">x</p></div>", "100%", "height");
+
+    [Fact]
+    public void ModalWhoseFirstChildIsALabelConsumedByASwitch()
+        => AtNeedle("<div><label for=\"s\">Dark</label><dialog open><p>x</p></dialog><input type=\"checkbox\" role=\"switch\" id=\"s\" name=\"dark\"></div>", "<dialog", "dialog");
+
+    [Fact]
+    public void DismissBesideADataActionOnTheModal()
+        => AtNeedle("<div data-action=\"call:x\"><p>a</p><dialog data-dismiss=\"call:y\"><p>b</p></dialog></div>", "data-dismiss", "data-dismiss");
+
+    [Fact]
+    public void RadioGroupThatIsAlsoADock()
+        => AtNeedle("<div role=\"radiogroup\" data-dock><label><input type=\"radio\" name=\"a\"> A</label></div>", "data-dock", "data-dock");
+
+    [Fact]
     public void GapNeedsFlexOrGrid()
         => AtNeedle("<div style=\"gap:4px\"><p>x</p></div>", "gap", "gap");
 

@@ -30,7 +30,7 @@ Every element also takes `id`, `class`, `style` and the global attributes below.
 | Element | Attributes | Becomes |
 |---|---|---|
 | `body` | none | the document: for `Translate`, its `width` and `height` in px are required and are the document's size (`TranslateScreen` takes none, see One screen per file) |
-| `div` | `role`, `data-style` | `vstack`, or `hstack` / `vstack` by `display:flex`, `grid` by `display:grid`, `wrap` by `flex-wrap:wrap`, and a dock, overlay or modal by the rules in Containers; a `div` holding only text is a `text`; an empty `div` (no children, no text) is a `spacer`, and with a `background-color` a `box` of that colour; with `role="radiogroup"` a `buttonGroup` or `segmented`, see Controls (`role` and `data-style` are read on that form only) |
+| `div` | `role`, `data-style` | `vstack`, or `hstack` / `vstack` by `display:flex`, `grid` by `display:grid`, `wrap` by `flex-wrap:wrap`, and a dock, overlay or modal by the rules in Containers; a `div` holding only text is a `text`; an empty `div` (no children, no text) is a `spacer`, and with a `background-color` a `box` of that colour, unless it declares `display:flex` or `display:grid`, when it stays that (empty) container; with `role="radiogroup"` a `buttonGroup` or `segmented`, see Controls (`role` and `data-style` are read on that form only) |
 | `section` | `data-screen` | a screen when the body holds sections (`id` required, `data-screen` is the title); else a `vstack` |
 | `header` | none | as `div` |
 | `footer` | none | as `div` |
@@ -127,7 +127,7 @@ Each container form lowers to an existing prototype kind. A misuse is a problem 
 | modal | a container whose second and last child is a `dialog`, the first child being the layer | `modal`: `open` is true with the `open` attribute, else false; `data-dismiss` on the dialog is the modal's `action` |
 
 - A grid takes no `flex-direction`, `justify-content` or `align-items`; a wrap takes no `justify-content` or `align-items`,
-  and a child of a wrap takes no `flex-grow`. `grid-template-columns` needs `display:grid` and `flex-wrap` needs `display:flex`.
+  and a child of a wrap takes no `flex-grow`, `width:100%` or `height:100%` (the wrap kind takes no stretch). `grid-template-columns` needs `display:grid` and `flex-wrap` needs `display:flex`.
 - A dock needs exactly one child without `data-side` (the fill) and every pinned child needs its extent in px. `data-dock`
   is a block container, never one with `display:flex` or `display:grid`. `data-side` outside a dock is a problem.
 - An overlay with any other child count, a second child without `position:absolute` and `inset:0`, an `inset` other than 0,
@@ -255,8 +255,8 @@ emits no source:
 - An overlay's second child fills the first (`inset:0`) in a browser as well, but only because the first is its positioned parent's in-flow content; the translator reads the two children, not the cascade of positions.
 - A modal's `dialog` is drawn as the card of an always-modal layer, not as the browser's top-layer `<dialog>` with its own backdrop.
 - There is no margin, float, other position, other percentage or `em`: spacing is `gap` and `padding`.
-- An empty `div` is a spacer (or a box with a background): it takes no space of its own unless it has a `width`, `height` or `flex-grow`.
-- `width:100%` or `height:100%` is `star`, so it fills what is left across the parent's axis; along a flex parent's main axis a browser would overflow, so the translator asks for `flex-grow` instead.
+- An empty `div` is a spacer (or a box with a background): it takes no space of its own unless it has a `width`, `height` or `flex-grow`. An empty `div` that declares `display:flex` or `display:grid` stays that container, with no children.
+- `width:100%` or `height:100%` is `star`, so it fills what is left across the parent's axis; along a flex parent's main axis a browser would overflow, so the translator asks for `flex-grow` instead, and in a wrap, which takes no stretch, either is a problem.
 
 ## Two more rules the translator enforces
 
