@@ -61,7 +61,7 @@ A node is an object with `kind` (required), the kind's properties, the common pr
 - `doubleAction`: an action in the form of `action`, run on a double-click. A node with a `doubleAction` and no `action` is still clickable, so the double-click reaches it. **Enter** reaches only the rows of a `tree` and a `table`: each is a declared list (Up and Down move a cursor that shows a focus ring, Enter runs the row's `doubleAction`, else its `action`). Enter does nothing on any other node, because no other kind is a list the keyboard can be in. A `tableRow` with neither an `action` nor a `doubleAction` is not clickable and the cursor steps over it.
 - `bind`: a state name, for `textInput`, `checkbox`, `switch`, `slider`, `buttonGroup`, `segmented` and `dropdown`.
 
-State names are letters, digits and underscores, not starting with a digit. A `key` is unique within its screen.
+State names are letters, digits and underscores, not starting with a digit. A `key` is unique within its screen. An `id` is letters, digits, '-' and '_' (a leading digit is allowed), unique within its screen; ids and keys share one namespace per screen, so an id may not equal the key of another node (one node may use the same word for both).
 
 ## Common properties
 
@@ -77,6 +77,7 @@ Accepted by every kind.
 | `width` | size | `W`: a number, `"auto"`, `"star"` or `"star:<weight>"` |
 | `height` | size | `H`, same forms |
 | `key` | string | names the node |
+| `id` | string | names the node; letters, digits, '-' and '_', unique within its screen; carried as `Layout.Node.Id`. A clickable node's hit is `ButtonHit(id)`, ahead of `key`; a `tree` or `table` row keeps its list hit |
 | `tooltip` | string | `WithTooltip` |
 | `side` | enum | `left`, `right`, `top`, `bottom`: pins a child of a `dock` |
 | `size` | number | extent of a docked child along its dock axis |

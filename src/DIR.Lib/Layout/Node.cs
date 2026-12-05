@@ -513,6 +513,9 @@ public abstract partial record Node
     /// </summary>
     public Node? CellForm { get; init; }
 
+    /// <summary>A name a host or a test finds the built node by, or null. It takes no part in measure, arrange, paint, damage or hit testing. Set with <see cref="WithId"/>; init-only on purpose (the 9.1 binary-break rule).</summary>
+    public string? Id { get; init; }
+
     /// <summary>
     /// True when this node is what the engine arranged for <paramref name="declared"/>: the declared node itself, or its
     /// <see cref="NarrowForm"/> (which <see cref="Engine.Arrange{T}"/> puts in the arranged list in its place). By

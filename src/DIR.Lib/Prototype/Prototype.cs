@@ -45,6 +45,8 @@ public static partial class Prototype
         // (target screen id, path of the action) per screen index.
         private readonly List<List<(string Target, string Path)>> _gotos = [];
         private HashSet<string> _keys = [];
+        private Dictionary<string, string> _keyOwners = new(StringComparer.Ordinal);
+        private Dictionary<string, string> _idOwners = new(StringComparer.Ordinal);
         private List<(string Target, string Path)> _currentGotos = [];
 
         private void Add(string path, string message) => Problems.Add(new PrototypeProblem { Path = path, Message = message });
@@ -221,6 +223,8 @@ public static partial class Prototype
         private PrototypeScreen? ReadScreen(JsonElement s, string path, Dictionary<string, int> ids, int index)
         {
             _keys = new HashSet<string>(StringComparer.Ordinal);
+            _keyOwners = new Dictionary<string, string>(StringComparer.Ordinal);
+            _idOwners = new Dictionary<string, string>(StringComparer.Ordinal);
             _currentGotos = [];
             _gotos.Add(_currentGotos);
 
@@ -303,7 +307,8 @@ public static partial class Prototype
 
             var props = ImmutableDictionary.CreateBuilder<string, PrototypeValue>();
             var children = ImmutableArray.CreateBuilder<PrototypeNode>();
-            string? action = null, when = null, bind = null, selectedWhen = null, doubleAction = null;
+            string? action = null, when = null, bind = null, selectedWhen = null, doubleAction = null, nodeId = null, nodeKey = null;
+            string? keyPath = null;
             int childCount = 0;
 
             foreach (var p in el.EnumerateObject())
@@ -336,6 +341,9 @@ public static partial class Prototype
                     case "doubleAction":
                         doubleAction = ReadAction(p.Value, pp);
                         break;
+                    case "id":
+                        nodeId = ReadNodeId(p.Value, pp, path);
+                        break;
                     case "bind":
                         bind = ReadBind(p.Value, pp, kind, kindName);
                         break;
@@ -358,7 +366,7 @@ public static partial class Prototype
                                 Add(pp, badSource);
                             if (kindName == "treeRow" && p.Name == "trailingAction") ReadAction(p.Value, pp);
                             props[p.Name] = value;
-                            if (p.Name == "key") CheckKey(value.Text, pp);
+                            if (p.Name == "key") { CheckKey(value.Text, pp); nodeKey = value.Text; keyPath = pp; }
                         }
                         break;
                 }
@@ -385,8 +393,16 @@ public static partial class Prototype
                     Add(path + ".columnWidths", $"needs one size per column: {cols.List.Length} columns, {widths.List.Length} sizes");
             }
 
+            if (nodeKey is { Length: > 0 })
+            {
+                _keyOwners.TryAdd(nodeKey, path);
+                if (_idOwners.TryGetValue(nodeKey, out var idOwner) && idOwner != path)
+                    Add(keyPath!, $"key '{nodeKey}' is also the id of another node on this screen");
+            }
+
             return new PrototypeNode
             {
+                Id = nodeId,
                 Kind = kindName,
                 Path = path,
                 Properties = props.ToImmutable(),
@@ -421,6 +437,17 @@ public static partial class Prototype
         {
             if (key.Length == 0) Add(path, "expected a non-empty key");
             else if (!_keys.Add(key)) Add(path, $"duplicate key '{key}' on this screen");
+        }
+
+        private string? ReadNodeId(JsonElement v, string pp, string nodePath)
+        {
+            if (v.ValueKind != JsonValueKind.String) { Add(pp, "expected a string"); return null; }
+            var id = v.GetString()!;
+            if (!PrototypeVocabulary.IsNodeId(id)) { Add(pp, $"invalid id '{id}': an id is letters, digits, '-' and '_'"); return null; }
+            if (!_idOwners.TryAdd(id, nodePath)) Add(pp, $"duplicate id '{id}' on this screen");
+            else if (_keyOwners.TryGetValue(id, out var keyOwner) && keyOwner != nodePath)
+                Add(pp, $"id '{id}' is also the key of another node on this screen");
+            return id;
         }
 
         private string? ReadAction(JsonElement v, string path)

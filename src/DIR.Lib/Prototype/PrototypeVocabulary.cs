@@ -98,7 +98,17 @@ public static class PrototypeVocabulary
         P("revealOnHover", PrototypePropertyType.Bool),
         P("selectedWhen", PrototypePropertyType.String),
         P("doubleAction", PrototypePropertyType.String),
+        P("id", PrototypePropertyType.String),
     ];
+
+    /// <summary>True for a node id or call name: non-empty, ASCII letters, ASCII digits, '-' and '_' only.</summary>
+    public static bool IsNodeId(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return false;
+        foreach (var c in value)
+            if (!(c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_')) return false;
+        return true;
+    }
 
     private static PrototypeKind K(string name, int min, int max, bool bind, params PrototypeProperty[] props)
         => new(name, [.. props]) { MinChildren = min, MaxChildren = max, SupportsBind = bind };

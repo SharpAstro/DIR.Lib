@@ -58,6 +58,10 @@ public sealed record PrototypeNode
     /// <summary>A state equality, <c>name=value</c>, while which the node is drawn selected; null for never.</summary>
     public string? SelectedWhen { get; init; }
 
+    /// <summary>A name for the node: letters, digits, '-' and '_', unique within its screen; null when it has none.
+    /// The built <c>Layout.Node</c> carries it as <c>Id</c>, and a clickable node's hit is <c>ButtonHit(Id)</c>.</summary>
+    public string? Id { get; init; }
+
     /// <summary>What a double-click and Enter do, in the form of <see cref="Action"/>; null for none.</summary>
     public string? DoubleAction { get; init; }
 
