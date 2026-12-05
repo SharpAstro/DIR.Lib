@@ -9,6 +9,18 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.121
+
+Additive. #369: HTML for UI. A prototype can be written as HTML and CSS.
+
+- New package `DIR.Lib.Html` (netstandard2.0 and net10.0, no dependencies, AOT safe): an HTML tokenizer, a CSS parser, selectors with specificity, the cascade (style elements, linked sheets through a callback, `style` attributes, inheritance) and `HtmlPrototype.Translate(html, stylesheet?)`, which turns the subset of `html-for-ui.md` into prototype JSON, or problems at their line and column, with a map from JSON paths back to the source. `DIR.Lib` and `DIR.Lib.Debug` depend on it at the same version.
+- `Prototype.LoadHtml(html, stylesheet?)` returns what `Prototype.Load` returns; the translator's problems and the loader's are both placed at their HTML line and column.
+- `PrototypeProblem` gains init-only `Line`, `Column` (1-based, 0 when there is no source position) and `File` (null for the HTML, the href of a linked sheet). `ToString` prefixes `file:line:col` only when `Line` is above 0, and `ProblemsToJson` leaves the new fields out when they are unset, so `Load`'s problems print and serialise as before.
+- Prototype format: `paddingY` (common), and `align` and `justify` on `vstack` and `hstack`, lowered from existing builder pieces with no engine change.
+- New page `html-for-ui.md` listing the subset, linked from `prototype-format.md` and held to the translator's tables by `HtmlForUiDocTests`.
+- Tests: `HtmlFixtureTests` (a form, two linked screens and a flex toolbar with a linked sheet translate and load clean, render against eight new `html_*` baselines in a dark and a light palette, and render the same pixels as their hand-written JSON), `PrototypeLoadHtmlTests`, `HtmlForUiDocTests`.
+- CI: the DIR.Lib.Debug twin check restores `DIR.Lib.Html` from the Release build's output folder, since nuget.org does not hold the stamped version until the publish step.
+
 ## 11.120
 
 Additive. Closes #368; #369 and #370 build on it.
