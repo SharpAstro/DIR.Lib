@@ -9,6 +9,19 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.124
+
+Additive in the API; HTML translated by `DIR.Lib.Html` lays out differently from 11.123 (a form in a column now draws as a browser draws it). #376: a designer's form draws as a browser does.
+
+- Stretch: a child of a flex column, and a block-level child of block flow, with no `width` and no `align-items` saying otherwise, stretches across its parent (`width: star`), as CSS does. A field row is as wide as its column, so `justify-content:end` right-aligns its children. Links, icons, images, switches, checkboxes, button groups and segmented controls keep their own width.
+- Intrinsic control widths: a control with no CSS width and no `flex-grow` gets Edge's default at 14 px: 130 for a range, 170 for a text input, 160 for a progress, `auto` for a select (widest option plus the caret).
+- A `<label for>` at a `select` or a `progress` stays visible text where it is written, instead of becoming the control's caption.
+- A dropdown with no state value shows its first option, and its width is `auto` unless stated.
+- An icon with no declared or inherited font-size is drawn at 14, the inherited text size.
+- Fixture: `Fixtures/Html/imaging.html`, `imaging.css` and the hand-written `imaging.json` (a Camera form and a Session grid of cards), with `html_imaging_camera_dark.png`, `html_imaging_camera_light.png`, `html_imaging_session_dark.png` and `html_imaging_session_light.png`; `HtmlImagingFixtureTests` asserts the arrangement and that `Prototype.Check` reports no findings.
+- Twins and baselines changed by the stretch rule: `layout.json`, `leaves.json`, `form.json`, `controls.json`; `html_layout_main_*`, `html_leaves_main_*`, `html_leaves_other_*`, `html_form_main_*` and `html_controls_main_*` (dark and light).
+- Docs: `html-for-ui.md` states the stretch, intrinsic width, label and icon rules and the "Where it differs from a browser" list.
+
 ## 11.123
 
 Additive. #374: HTML for UI widens the subset to the vocabulary the designs use.

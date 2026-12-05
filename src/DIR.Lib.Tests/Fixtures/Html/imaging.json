@@ -1,0 +1,242 @@
+{
+  "width": 720,
+  "height": 460,
+  "entry": "camera",
+  "screens": [
+    {
+      "id": "camera",
+      "title": "Camera",
+      "root": {
+        "kind": "vstack",
+        "children": [
+          {
+            "kind": "dock",
+            "background": "ContentBg",
+            "children": [
+              {
+                "kind": "hstack",
+                "gap": 10,
+                "align": "center",
+                "padding": 16,
+                "paddingY": 0,
+                "background": "HeaderBg",
+                "side": "top",
+                "size": 48,
+                "children": [
+                  { "kind": "icon", "icon": "Night", "color": "HeaderText", "iconSize": 14 },
+                  { "kind": "text", "text": "Imaging", "fontSize": 18, "weight": "bold", "color": "HeaderText" },
+                  { "kind": "spacer", "width": "star:1" },
+                  { "kind": "text", "text": "Mount tracking", "color": "Success", "fontSize": 12 },
+                  { "kind": "icon", "icon": "Bell", "tooltip": "Notifications", "color": "HeaderText", "iconSize": 14 },
+                  { "kind": "icon", "icon": "Help", "tooltip": "Help", "color": "HeaderText", "iconSize": 14 }
+                ]
+              },
+              {
+                "kind": "vstack",
+                "gap": 4,
+                "padding": 12,
+                "background": "PanelBg",
+                "side": "left",
+                "size": 150,
+                "children": [
+                  { "kind": "button", "text": "Camera", "style": "link", "action": "goto:camera" },
+                  { "kind": "button", "text": "Session", "style": "link", "action": "goto:session" }
+                ]
+              },
+              {
+                "kind": "vstack",
+                "gap": 12,
+                "padding": 16,
+                "children": [
+                  { "kind": "text", "text": "Camera", "fontSize": 22, "weight": "bold", "color": "BodyText", "width": "star" },
+                  {
+                    "kind": "hstack",
+                    "gap": 12,
+                    "align": "center",
+                    "width": "star",
+                    "children": [
+                      { "kind": "text", "text": "Camera", "color": "DimText" },
+                      { "kind": "dropdown", "bind": "camera", "options": ["ZWO ASI2600MM", "QHY268M"], "id": "cam", "width": "auto" }
+                    ]
+                  },
+                  {
+                    "kind": "hstack",
+                    "gap": 12,
+                    "align": "center",
+                    "width": "star",
+                    "children": [
+                      { "kind": "text", "text": "Gain", "width": 90, "color": "DimText" },
+                      { "kind": "slider", "bind": "gain", "min": 0, "max": 300, "width": 130 },
+                      { "kind": "text", "text": "120", "color": "BodyText", "face": "mono" }
+                    ]
+                  },
+                  {
+                    "kind": "hstack",
+                    "gap": 12,
+                    "align": "center",
+                    "width": "star",
+                    "children": [
+                      { "kind": "text", "text": "Cooling", "width": 90, "color": "DimText" },
+                      { "kind": "switch", "bind": "cooling" },
+                      { "kind": "text", "text": "Sensor at -10 of -15", "color": "DimText" },
+                      { "kind": "progress", "value": 0.6666666666666666, "id": "cool", "width": 160 }
+                    ]
+                  },
+                  {
+                    "kind": "hstack",
+                    "gap": 12,
+                    "align": "center",
+                    "width": "star",
+                    "children": [
+                      { "kind": "text", "text": "Binning", "width": 90, "color": "DimText" },
+                      { "kind": "segmented", "bind": "binning", "options": ["1x1", "2x2", "3x3"] }
+                    ]
+                  },
+                  {
+                    "kind": "hstack",
+                    "gap": 12,
+                    "align": "center",
+                    "width": "star",
+                    "children": [
+                      { "kind": "text", "text": "Exposure", "width": 90, "color": "DimText" },
+                      { "kind": "textInput", "bind": "exposure", "placeholder": "Seconds", "width": 170 }
+                    ]
+                  },
+                  {
+                    "kind": "hstack",
+                    "gap": 8,
+                    "justify": "end",
+                    "width": "star",
+                    "children": [
+                      { "kind": "button", "text": "Cancel", "action": "call:cancel" },
+                      { "kind": "button", "text": "Start capture", "action": "set:confirm=open", "id": "start" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "session",
+      "title": "Session",
+      "root": {
+        "kind": "vstack",
+        "children": [
+          {
+            "kind": "dock",
+            "background": "ContentBg",
+            "children": [
+              {
+                "kind": "hstack",
+                "gap": 10,
+                "align": "center",
+                "padding": 16,
+                "paddingY": 0,
+                "background": "HeaderBg",
+                "side": "top",
+                "size": 48,
+                "children": [
+                  { "kind": "icon", "icon": "Night", "color": "HeaderText", "iconSize": 14 },
+                  { "kind": "text", "text": "Imaging", "fontSize": 18, "weight": "bold", "color": "HeaderText" },
+                  { "kind": "spacer", "width": "star:1" },
+                  { "kind": "text", "text": "3 targets tonight", "color": "Success", "fontSize": 12 }
+                ]
+              },
+              {
+                "kind": "vstack",
+                "gap": 4,
+                "padding": 12,
+                "background": "PanelBg",
+                "side": "left",
+                "size": 150,
+                "children": [
+                  { "kind": "button", "text": "Camera", "style": "link", "action": "goto:camera" },
+                  { "kind": "button", "text": "Session", "style": "link", "action": "goto:session" }
+                ]
+              },
+              {
+                "kind": "vstack",
+                "gap": 12,
+                "padding": 16,
+                "children": [
+                  { "kind": "text", "text": "Tonight", "fontSize": 22, "weight": "bold", "color": "BodyText", "width": "star" },
+                  {
+                    "kind": "hstack",
+                    "gap": 6,
+                    "width": "star",
+                    "children": [
+                      { "kind": "button", "text": "All", "action": "set:filter=all" },
+                      { "kind": "button", "text": "Galaxies", "action": "set:filter=galaxies" },
+                      { "kind": "button", "text": "Nebulae", "action": "set:filter=nebulae" },
+                      { "kind": "button", "text": "Clusters", "action": "set:filter=clusters" }
+                    ]
+                  },
+                  {
+                    "kind": "grid",
+                    "columns": 3,
+                    "gap": 12,
+                    "width": "star",
+                    "children": [
+                      {
+                        "kind": "vstack",
+                        "gap": 6,
+                        "padding": 12,
+                        "background": "PanelBg",
+                        "border": "Separator",
+                        "borderWidth": 1,
+                        "borderRadius": 8,
+                        "hoverBackground": "HeaderBg",
+                        "children": [
+                          { "kind": "text", "text": "M31", "fontSize": 18, "weight": "bold", "color": "BodyText", "width": "star" },
+                          { "kind": "text", "text": "Andromeda Galaxy", "color": "DimText", "fontSize": 12, "width": "star" },
+                          { "kind": "progress", "value": 0.8, "width": "star" },
+                          { "kind": "text", "text": "48 of 60 frames", "color": "DimText", "fontSize": 12, "width": "star" }
+                        ]
+                      },
+                      {
+                        "kind": "vstack",
+                        "gap": 6,
+                        "padding": 12,
+                        "background": "PanelBg",
+                        "border": "Separator",
+                        "borderWidth": 1,
+                        "borderRadius": 8,
+                        "hoverBackground": "HeaderBg",
+                        "children": [
+                          { "kind": "text", "text": "NGC 7000", "fontSize": 18, "weight": "bold", "color": "BodyText", "width": "star" },
+                          { "kind": "text", "text": "North America Nebula", "color": "DimText", "fontSize": 12, "width": "star" },
+                          { "kind": "progress", "value": 0.35, "width": "star" },
+                          { "kind": "text", "text": "21 of 60 frames", "color": "DimText", "fontSize": 12, "width": "star" }
+                        ]
+                      },
+                      {
+                        "kind": "vstack",
+                        "gap": 6,
+                        "padding": 12,
+                        "background": "PanelBg",
+                        "border": "Separator",
+                        "borderWidth": 1,
+                        "borderRadius": 8,
+                        "hoverBackground": "HeaderBg",
+                        "children": [
+                          { "kind": "text", "text": "M45", "fontSize": 18, "weight": "bold", "color": "BodyText", "width": "star" },
+                          { "kind": "text", "text": "Pleiades", "color": "DimText", "fontSize": 12, "width": "star" },
+                          { "kind": "progress", "value": 0, "width": "star" },
+                          { "kind": "text", "text": "Not started", "color": "DimText", "fontSize": 12, "width": "star" }
+                        ]
+                      }
+                    ]
+                  },
+                  { "kind": "markdown", "source": "**Notes:** guiding RMS was *0.6\"* at dusk; refocus after the meridian flip.\n", "width": "star" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
