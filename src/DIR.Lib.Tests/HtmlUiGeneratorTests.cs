@@ -7,7 +7,9 @@ using DIR.Lib.Prototyping;
 using DIR.Lib.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
+using SourceText = Microsoft.CodeAnalysis.Text.SourceText;
 using Shouldly;
 using Xunit;
 
@@ -777,7 +779,7 @@ public sealed class HtmlUiGeneratorTests
         var driver = NewDriver(SettingsFiles(), Config()).RunGenerators(compilation, TestContext.Current.CancellationToken);
         Steps(driver, HtmlUiGenerator.TranslateStep).SelectMany(s => s.Outputs).ShouldAllBe(o => o.Reason == IncrementalStepRunReason.New);
 
-        var edited = compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText("namespace Other; public class B { }", ParseOptions));
+        var edited = compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText("namespace Other; public class B { }", ParseOptions, cancellationToken: TestContext.Current.CancellationToken));
         driver = driver.RunGenerators(edited, TestContext.Current.CancellationToken);
 
         EveryHtmlStepReused(driver);
