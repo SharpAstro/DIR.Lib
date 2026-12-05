@@ -35,7 +35,7 @@ public sealed class PrototypeLoadHtmlTests
     }
 
     [Fact]
-    public void ALoaderProblemComesBackAtTheLinkInTheHtml()
+    public void AMissingScreenComesBackAtTheLinkInTheHtml()
     {
         var html = "<html>\n" + Body + "\n<section data-screen id=\"home\">\n  <p>Home</p>\n  <a href=\"#nowhere\">Lost</a>\n</section>\n</body></html>";
 
@@ -46,7 +46,6 @@ public sealed class PrototypeLoadHtmlTests
         var p = result.Problems.First(x => x.Message.Contains("nowhere"));
         p.Line.ShouldBe(5);
         p.Column.ShouldBeGreaterThanOrEqualTo(3);
-        p.Path.ShouldContain(".action");
         p.File.ShouldBeNull();
     }
 

@@ -10,7 +10,13 @@ by its `href` (`<link rel="stylesheet" href="x.css">`), or null.
 
 **Everything outside this page is a problem, reported with its line and column** (`PrototypeProblem.Line`, `Column`,
 and `File` for a problem inside a linked stylesheet, null for the HTML). Nothing is dropped silently, and a problem the
-loader finds in the translated document (a `goto` to a screen that is not there) is placed at the HTML that made it.
+loader finds in the translated document is placed at the HTML that made it. The translator itself reports the loader checks
+its output could fail, so a build-time translation that passes cannot be rejected by `Prototype.Load` at run time: a link
+to a screen that is not there, a screen id used twice, a screen no link reaches from the entry, and an `id` used twice on
+one screen.
+
+`HtmlTranslation` also lists the names generated code is typed from, each with its source position: `Screens` (entry
+first), `Calls` (from `onclick`, or the button `id`) and `Binds` (an input `name`, with its kind, checkbox or text).
 
 This page is held to the translator's tables by `HtmlForUiDocTests`.
 

@@ -64,6 +64,9 @@ public sealed class PrototypeState
     /// <summary>Raised after any value changes.</summary>
     public event System.Action? Changed;
 
+    /// <summary>Raised with the name of the value, after <see cref="Set(string, string)"/> changes it (before <see cref="Changed"/>).</summary>
+    public event System.Action<string>? ValueChanged;
+
     /// <summary>True when <paramref name="name"/> has been set.</summary>
     public bool Has(string name) => _values.ContainsKey(name);
 
@@ -82,6 +85,7 @@ public sealed class PrototypeState
     {
         if (_values.TryGetValue(name, out var old) && old == value) return;
         _values[name] = value;
+        ValueChanged?.Invoke(name);
         Changed?.Invoke();
     }
 
