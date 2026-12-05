@@ -500,6 +500,52 @@ public sealed class PrototypeTreeTests
     }
 
     [Fact]
+    public void ADropdownCaptionIsItsValueThenItsLabelThenItsFirstOption()
+    {
+        var state = new PrototypeState();
+        var builder = new PrototypeTreeBuilder(PrototypeKit.Theme, state);
+        var withLabel = PrototypeKit.Screen("""{ "kind": "dropdown", "options": ["one", "two"], "label": "Pick", "bind": "d" }""");
+        var noLabel = PrototypeKit.Screen("""{ "kind": "dropdown", "options": ["one", "two"], "bind": "d" }""");
+
+        PrototypeKit.Texts(builder.Build(noLabel)).ShouldBe(["one"], "first option, as a select shows");
+        PrototypeKit.Texts(builder.Build(withLabel)).ShouldBe(["Pick"]);
+        state.Set("d", "two");
+        PrototypeKit.Texts(builder.Build(withLabel)).ShouldBe(["two"]);
+    }
+
+    private sealed class WideCtx : IMeasureContext<float>
+    {
+        public Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length * 8f, 14f);
+        public float ToSurface(float designUnits) => designUnits;
+        public float ToSurfaceX(float designUnits) => designUnits;
+        public float ToSurfaceY(float designUnits) => designUnits;
+    }
+
+    [Fact]
+    public void ADropdownAtWidthAutoIsAsWideAsItsWidestOptionOpenAndClosed()
+    {
+        var state = new PrototypeState();
+        var builder = new PrototypeTreeBuilder(PrototypeKit.Theme, state);
+        var screen = PrototypeKit.Screen("""{ "kind": "hstack", "children": [ { "kind": "dropdown", "options": ["a", "a much longer one"], "width": "auto", "bind": "d" } ] }""");
+        var metrics = PrototypeKit.Theme.Metrics;
+        var expected = "a much longer one".Length * 8f + 2 * metrics.Padding + metrics.BaseFontSize;
+
+        float WidthOf(Node root)
+        {
+            var arranged = Engine.Arrange(root, new Rect<float>(0, 0, 360, 640), new WideCtx());
+            return arranged.First(a => ReferenceEquals(a.Node, ((Node.Stack)root).Children[0])).Bounds.Width;
+        }
+
+        WidthOf(builder.Build(screen)).ShouldBe(expected, 0.5f);
+        var closed = builder.Build(screen);
+        ((Node.Stack)closed).Children[0].ShouldNotBeNull();
+        // Open it: press the trigger inside the sizer overlay.
+        var trigger = PrototypeKit.Walk(closed).First(n => n.OnClick is not null);
+        trigger.OnClick!(InputModifier.None);
+        WidthOf(builder.Build(screen)).ShouldBe(expected, 0.5f);
+    }
+
+    [Fact]
     public void TheSampleBuildsEveryScreenWithNoProblems()
     {
         var doc = PrototypeKit.Sample();

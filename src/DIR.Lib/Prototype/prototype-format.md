@@ -380,7 +380,9 @@ Takes `bind`: the state holds the chosen option.
 | Property | Type | Notes |
 |---|---|---|
 | `options` | string array | required |
-| `label` | string | |
+| `label` | string | the caption while the state holds no value; with no `label` the first option is shown, as a select shows |
+
+With `width` `auto` the dropdown is as wide as its widest option (and its caption) plus its padding and the caret, measured by the engine, and the same width open and closed.
 
 ### `slider`
 

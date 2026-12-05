@@ -38,7 +38,7 @@ Every element also takes `id`, `class`, `style` and the global attributes below.
 | `main` | none | as `div` |
 | `p` | none | `text` |
 | `span` | none | `text` |
-| `label` | `for` | `text`; around a checkbox, or pointed at one by `for`, its words are the checkbox's `label`; the same for a switch, a radio (its option), a `select` and a `progress` (their `label`), see Controls |
+| `label` | `for` | `text`; around a checkbox, or pointed at one by `for`, its words are the checkbox's `label`; the same for a switch and a radio (its option), see Controls; a `<label for>` at a `select`, a `progress` or a range stays an ordinary text element where it is written |
 | `h1` | none | bold `text`, 28 px |
 | `h2` | none | bold `text`, 22 px |
 | `h3` | none | bold `text`, 18 px |
@@ -46,11 +46,11 @@ Every element also takes `id`, `class`, `style` and the global attributes below.
 | `a` | `href` | `button` with style `link`; `href="#screen"` is `goto:screen`, and no other `href` is accepted |
 | `img` | `src`, `width`, `height`, `alt` | `image` |
 | `input` | `type`, `name`, `placeholder`, `role`, `min`, `max`, `value` | `type="text"` (the default) is a `textInput`, `type="checkbox"` a `checkbox` (a `switch` with `role="switch"`), `type="range"` a `slider` (`min`, `max`), `type="radio"` only inside a radiogroup (`value` is read there only); `name` is its `bind` and must be a state name; any other `type` is a problem |
-| `select` | `name` | `dropdown`: its `<option>` texts are `options`; `name` is its `bind` |
+| `select` | `name` | `dropdown`: its `<option>` texts are `options`; `name` is its `bind`; with no `width` it is `auto`, as wide as its widest option plus the caret, and it shows its first option |
 | `option` | `value` | one entry of a `dropdown`'s `options`, and only inside a `select`; `value`, if written, must equal the text |
-| `progress` | `value`, `max` | `progress` with `value` as value over `max` (default 1); no content |
+| `progress` | `value`, `max` | `progress` with `value` as value over `max` (default 1); no content; 160 wide when not stretched |
 | `canvas` | `width`, `height` | `fill`, the area an app paints itself; `width` and `height` (px) are its `minWidth` and `minHeight`; no content |
-| `i` | `data-icon` | `icon`; `data-icon` is an `IconKind` name (an unknown name is a problem), `font-size` its `iconSize` and `color` its `color`, declared or inherited; no content |
+| `i` | `data-icon` | `icon`; `data-icon` is an `IconKind` name (an unknown name is a problem), `font-size` its `iconSize` (14, the default text size, when none is declared or inherited) and `color` its `color`, declared or inherited; no content |
 | `dialog` | `open`, `data-dismiss` | the card of a modal, and only as the second and last child of a container with one other child; see Containers |
 | `pre` | `data-markdown` | `markdown`, and only as `<pre data-markdown>`; its text is the source as written (no whitespace collapse, one leading newline dropped) |
 
@@ -145,9 +145,9 @@ line and column. The format keeps one string per option and no initial value, so
 
 | Control | Written as | Becomes |
 |---|---|---|
-| dropdown | `<select name>` of `<option>` elements; a `<label for>` pointed at it is its `label` (the caption before a choice) | `dropdown`: `options` are the option texts, `bind` the `name` |
-| slider | `<input type="range" name min max>`; `min` and `max` are numbers, `max` above `min`; `color` is its fill | `slider` with `min`, `max`, `bind` and `color` |
-| progress | `<progress value max>`; `value` from 0 to `max`, `max` above 0 and 1 when absent; a `<label for>` is its `label`; `color` is its fill | `progress`: `value` is `value / max`; `track` below |
+| dropdown | `<select name>` of `<option>` elements; a `<label for>` at it stays visible text where it is written; `width` is `auto` unless stated or stretched | `dropdown`: `options` are the option texts, `bind` the `name` |
+| slider | `<input type="range" name min max>`; `min` and `max` are numbers, `max` above `min`; `color` is its fill | `slider` with `min`, `max`, `bind` and `color`; 130 wide unless stated or stretched |
+| progress | `<progress value max>`; `value` from 0 to `max`, `max` above 0 and 1 when absent; a `<label for>` at it stays visible text; 160 wide unless stated or stretched; `color` is its fill | `progress`: `value` is `value / max`; `track` below |
 | button group | a container with `role="radiogroup"` holding `<input type="radio" name value>`, each labelled by a wrapping `<label>` or a `<label for>` | `buttonGroup`: `options` are the label texts in order, `bind` the shared `name`; the container's own width, height and box properties go on the node |
 | segmented | the same radiogroup with `data-style="segmented"` | `segmented`, as the button group |
 | switch | `<input type="checkbox" role="switch" name>`; the label is optional, from a wrapping `<label>` or a `<label for>` | `switch` with `label` and `bind` |
@@ -247,6 +247,7 @@ emits no source:
 ## Where it differs from a browser
 
 - A container is a `vstack`. A child of a flex column with no `width`, and no `align-items` saying otherwise, stretches across it, as CSS does (`align-items` defaults to `stretch`): the translator emits `width: star` on it, so a field row in a column is as wide as the column and `justify-content:end` on that row right-aligns its children. `align-items` `start`, `flex-start`, `center`, `end` or `flex-end` on the column turns that off, and a `width`, `width:100%` or `flex-grow` on the child is kept as written. In block flow (no `display:flex` or `grid`), block-level children (`div`, `section`, `header`, `footer`, `nav`, `main`, `p`, `h1` to `h3`, `pre`) stretch the same way, and inline-level ones (`span`, `label`, `a`, `button`, `img`, `i`, `input`, `select`, `progress`, `canvas`) keep their own width, as in a line of text. A wrap's children never stretch, and a dock, overlay and modal already fill theirs.
+- A control that is not stretched (a row's child, an inline child of block flow, a child of a column with `align-items` other than `stretch`) and has no `width` and no `flex-grow` gets Edge's default width at 14 px: 130 for a range, 170 for a text input, 160 for a progress, and `auto` for a select (as wide as its widest option plus the caret). In a stretching column the stretch wins, so a progress fills the column where a browser keeps it at 10em.
 - A link, an icon, an image, a switch, a checkbox, a button group and a segmented control keep their own width in a column even though a browser would stretch the element: the themed control draws its text or track at its left edge, so a stretched link's text would not sit where the browser's does, and an image would distort.
 - A flex row (`hstack`) centres its children across the row, so `align-items` omitted is `center`; a browser's default is `stretch`.
 - `flex-grow` on a child sets its size along the axis, as the prototype format's star sizes do; `justify-content` has no

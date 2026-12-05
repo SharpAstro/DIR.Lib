@@ -791,13 +791,17 @@ public sealed class HtmlTranslatorTests
     {
         var html = Body + "<label for=\"f\">Flavor</label><select id=\"f\" name=\"flavor\"><option>Vanilla</option><option value=\"Dark choc\">Dark  choc</option></select></body>";
         var root = Root(Translate(html));
-        var n = Child(root, 0);
+        var n = Child(root, 1);
 
         Str(n, "kind").ShouldBe("dropdown");
         Str(n, "bind").ShouldBe("flavor");
-        Str(n, "label").ShouldBe("Flavor");
+        n.TryGetProperty("label", out _).ShouldBeFalse();
+        Str(n, "width").ShouldBe("auto");
         n.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ShouldBe(["Vanilla", "Dark choc"]);
-        root.GetProperty("children").GetArrayLength().ShouldBe(1);
+        // The label stays visible text where it is written.
+        root.GetProperty("children").GetArrayLength().ShouldBe(2);
+        Str(Child(root, 0), "kind").ShouldBe("text");
+        Str(Child(root, 0), "text").ShouldBe("Flavor");
         BindKinds(html).ShouldBe([HtmlBindKind.Choice]);
     }
 
@@ -828,12 +832,14 @@ public sealed class HtmlTranslatorTests
     public void Progress_ValueIsValueOverMaxAndMaxDefaultsToOne()
     {
         var doc = Translate(Body + "<label for=\"p\">Load</label><progress id=\"p\" value=\"30\" max=\"120\" style=\"color:var(--Accent)\"></progress><progress value=\"0.25\"></progress></body>");
-        var a = Child(Root(doc), 0);
-        var b = Child(Root(doc), 1);
+        Str(Child(Root(doc), 0), "text").ShouldBe("Load");
+        var a = Child(Root(doc), 1);
+        var b = Child(Root(doc), 2);
 
         Str(a, "kind").ShouldBe("progress");
         a.GetProperty("value").GetDouble().ShouldBe(0.25);
-        Str(a, "label").ShouldBe("Load");
+        a.TryGetProperty("label", out _).ShouldBeFalse();
+        a.GetProperty("width").GetDouble().ShouldBe(160);
         Str(a, "color").ShouldBe("Accent");
         b.GetProperty("value").GetDouble().ShouldBe(0.25);
         b.TryGetProperty("label", out _).ShouldBeFalse();
@@ -986,5 +992,42 @@ public sealed class HtmlTranslatorTests
         {
             Stretched(Child(col, i)).ShouldBeFalse();
         }
+    }
+
+    [Fact]
+    public void Controls_InARowKeepBrowserWidthsAndASelectIsAuto()
+    {
+        var root = Root(Translate(Body + "<div style=\"display:flex\"><input type=\"range\" name=\"a\"><input type=\"text\" name=\"b\"><progress value=\"1\"></progress><select name=\"c\"><option>x</option></select></div></body>"));
+        var row = Child(root, 0);
+
+        Child(row, 0).GetProperty("width").GetDouble().ShouldBe(130);
+        Child(row, 1).GetProperty("width").GetDouble().ShouldBe(170);
+        Child(row, 2).GetProperty("width").GetDouble().ShouldBe(160);
+        Str(Child(row, 3), "width").ShouldBe("auto");
+    }
+
+    [Fact]
+    public void Controls_InAStretchingColumnFillAndFlexGrowAndWidthStillWin()
+    {
+        var root = Root(Translate(Body + "<div style=\"display:flex;flex-direction:column\"><input type=\"text\" name=\"b\"><progress value=\"1\"></progress></div>"
+            + "<div style=\"display:flex\"><input type=\"text\" name=\"c\" style=\"flex-grow:1\"><input type=\"range\" name=\"d\" style=\"width:50px\"></div></body>"));
+        var column = Child(root, 0);
+        var row = Child(root, 1);
+
+        Str(Child(column, 0), "width").ShouldBe("star");
+        Str(Child(column, 1), "width").ShouldBe("star");
+        Str(Child(row, 0), "width").ShouldBe("star:1");
+        Child(row, 1).GetProperty("width").GetDouble().ShouldBe(50);
+    }
+
+    [Fact]
+    public void Label_ForACheckboxStillLabelsItAndAnIconWithoutFontSizeDraws14()
+    {
+        var root = Root(Translate(Body + "<input type=\"checkbox\" id=\"k\" name=\"k\"><label for=\"k\">Keep</label><i data-icon=\"Pin\"></i><i data-icon=\"Pin\" style=\"font-size:20px\"></i></body>"));
+
+        root.GetProperty("children").GetArrayLength().ShouldBe(3);
+        Str(Child(root, 0), "label").ShouldBe("Keep");
+        Child(root, 1).GetProperty("iconSize").GetDouble().ShouldBe(14);
+        Child(root, 2).GetProperty("iconSize").GetDouble().ShouldBe(20);
     }
 }

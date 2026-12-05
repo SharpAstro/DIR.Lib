@@ -69,7 +69,7 @@
             "align": "center",
             "padding": 12,
             "children": [
-              { "kind": "icon", "icon": "CaretLeft" },
+              { "kind": "icon", "icon": "CaretLeft", "iconSize": 14 },
               { "kind": "button", "text": "Back", "style": "link", "action": "goto:main" }
             ]
           }

@@ -377,8 +377,7 @@ namespace DIR.Lib.Html
             /// <summary>The controls a <c>label for</c> can name: a checkbox or radio input, a select and a progress. A range
             /// has no label in the format, so a label pointed at one stays an ordinary text element.</summary>
             private static bool TakesLabel(HtmlElement e)
-                => e.Name == "select" || e.Name == "progress"
-                    || (e.Name == "input" && (InputType(e) == "checkbox" || InputType(e) == "radio"));
+                => e.Name == "input" && (InputType(e) == "checkbox" || InputType(e) == "radio");
 
             private HtmlElement? FindBody()
             {
@@ -810,6 +809,21 @@ namespace DIR.Lib.Html
                         {
                             cn.Set("width", "\"star\"", c.Pos);
                         }
+                        else if (node.Kind != "grid" && !cn.Has("width"))
+                        {
+                            var intrinsic = cn.Kind switch
+                            {
+                                "slider" => Num(RangeWidth),
+                                "textInput" => Num(TextInputWidth),
+                                "progress" => Num(ProgressWidth),
+                                "dropdown" => "\"auto\"",
+                                _ => null,
+                            };
+                            if (intrinsic != null)
+                            {
+                                cn.Set("width", intrinsic, c.Pos);
+                            }
+                        }
 
                         node.Children.Add(cn);
                     }
@@ -818,6 +832,11 @@ namespace DIR.Lib.Html
                 Finish(node, el, parentAxis, true, TextMode.Inherit, !screenRoot || el.Name == "body");
                 return node;
             }
+
+            // Edge's default widths at 14 px, in design units: a control not stretched across its parent keeps these.
+            private const double RangeWidth = 130;
+            private const double TextInputWidth = 170;
+            private const double ProgressWidth = 160;
 
             private static readonly HashSet<string> BlockLevel = new HashSet<string> { "div", "section", "header", "footer", "nav", "main", "p", "h1", "h2", "h3", "pre" };
 
@@ -1082,6 +1101,12 @@ namespace DIR.Lib.Html
                 }
 
                 Finish(tn, el, parentAxis, false, TextMode.Icon, true);
+                if (!tn.Has("iconSize"))
+                {
+                    // No declared or inherited font-size: the format's default text size, as the text beside it draws.
+                    tn.Set("iconSize", Num(14), el.Pos);
+                }
+
                 return tn;
             }
 
@@ -1360,12 +1385,6 @@ namespace DIR.Lib.Html
                     tn.Set("options", StrList(options), first);
                 }
 
-                var (label, lpos) = LabelFor(el);
-                if (label != null)
-                {
-                    tn.Set("label", Str(label), lpos);
-                }
-
                 Finish(tn, el, parentAxis, false, TextMode.None, true);
                 return tn;
             }
@@ -1424,12 +1443,6 @@ namespace DIR.Lib.Html
                     {
                         tn.Set("value", Num(value / max), valueAttr.Pos);
                     }
-                }
-
-                var (label, lpos) = LabelFor(el);
-                if (label != null)
-                {
-                    tn.Set("label", Str(label), lpos);
                 }
 
                 Finish(tn, el, parentAxis, false, TextMode.Fill, true);

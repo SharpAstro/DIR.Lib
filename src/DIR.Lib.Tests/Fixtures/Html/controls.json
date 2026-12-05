@@ -16,9 +16,11 @@
             "padding": 12,
             "width": "star",
             "children": [
-              { "kind": "dropdown", "bind": "flavor", "options": ["Vanilla", "Chocolate", "Mint"], "label": "Flavor", "id": "flavor" },
+              { "kind": "text", "text": "Flavor" },
+              { "kind": "dropdown", "bind": "flavor", "options": ["Vanilla", "Chocolate", "Mint"], "id": "flavor" },
               { "kind": "slider", "bind": "level", "min": 0, "max": 10, "color": "Success" },
-              { "kind": "progress", "value": 0.3, "label": "Loading", "width": "star", "color": "Accent", "track": "Separator", "id": "load" },
+              { "kind": "text", "text": "Loading" },
+              { "kind": "progress", "value": 0.3, "width": "star", "color": "Accent", "track": "Separator", "id": "load" },
               { "kind": "switch", "label": "Notifications", "bind": "notify" },
               { "kind": "switch", "bind": "airplane" },
               { "kind": "buttonGroup", "bind": "size", "options": ["Small", "Medium", "Large"], "width": "star" },
