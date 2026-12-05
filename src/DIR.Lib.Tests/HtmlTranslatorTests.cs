@@ -1179,7 +1179,18 @@ public sealed class HtmlTranslatorTests
     public void FormControls_AreBorderBox_AsBrowsersDrawThem()
     {
         Control("<button style=\"width:100px;padding:4px 8px\">go</button>").GetProperty("width").GetDouble().ShouldBe(100);
-        Control("<input type=\"text\" style=\"width:200px;border:1px solid #888888\">").GetProperty("width").GetDouble().ShouldBe(200);
+        Control("<select name=\"s\" style=\"width:120px;padding:4px 8px\"><option>one</option></select>").GetProperty("width").GetDouble().ShouldBe(120);
+        Control("<progress value=\"1\" max=\"2\" style=\"width:120px;padding:4px 8px\"></progress>").GetProperty("width").GetDouble().ShouldBe(120);
+    }
+
+    [Fact]
+    public void TextInputAndRange_AreContentBox_AsBrowsersDrawThem()
+    {
+        // Headless Edge draws both 218 wide (offsetWidth) with this style.
+        const string style = "width:200px;padding:4px 8px;border:1px solid #888888";
+        Control("<input type=\"text\" name=\"t\" style=\"" + style + "\">").GetProperty("width").GetDouble().ShouldBe(218);
+        Control("<input type=\"range\" name=\"r\" style=\"" + style + "\">").GetProperty("width").GetDouble().ShouldBe(218);
+        Control("<input type=\"text\" name=\"t\" style=\"width:200px;border:1px solid #888888\">").GetProperty("width").GetDouble().ShouldBe(202);
     }
 
     [Fact]
