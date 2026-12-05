@@ -89,6 +89,55 @@ public sealed class HtmlDesignTests
         => Load(AssembledFromJson(design)).Screens.Select(s => s.Id)
             .ShouldBe(Load(AssembledFromHtml(design)).Screens.Select(s => s.Id));
 
+    /// <summary>What a render cannot show: every action, double action, tooltip, bind, condition and option list,
+    /// with the JSON path of the node that carries it, in document order.</summary>
+    private static List<string> Behaviour(string json)
+    {
+        var names = new[] { "action", "doubleAction", "tooltip", "bind", "when", "selectedWhen", "options" };
+        var found = new List<string>();
+        Walk(JsonNode.Parse(json)!, "$");
+        return found;
+
+        void Walk(JsonNode? node, string path)
+        {
+            if (node is JsonObject obj)
+            {
+                foreach (var name in names)
+                {
+                    if (obj[name] is { } value)
+                    {
+                        found.Add(path + "." + name + "=" + value.ToJsonString());
+                    }
+                }
+
+                foreach (var (key, child) in obj)
+                {
+                    if (child is JsonObject or JsonArray)
+                    {
+                        Walk(child, path + "." + key);
+                    }
+                }
+            }
+            else if (node is JsonArray arr)
+            {
+                for (var i = 0; i < arr.Count; i++)
+                {
+                    Walk(arr[i], path + "[" + i + "]");
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Designs))]
+    public void TheHtmlCarriesTheSameActionsTooltipsAndBindsAsTheJson(string design)
+    {
+        var fromJson = Behaviour(AssembledFromJson(design));
+
+        fromJson.ShouldNotBeEmpty();
+        Behaviour(AssembledFromHtml(design)).ShouldBe(fromJson);
+    }
+
     [Theory]
     [MemberData(nameof(DesignAndPalette))]
     public void EachScreenRendersTheSamePixelsFromHtmlAndJson(string design, string palette)

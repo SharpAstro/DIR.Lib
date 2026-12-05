@@ -18,7 +18,7 @@ Additive. #374: HTML for UI widens the subset to the vocabulary the designs use.
 - `HtmlBindKind` gains the kinds for a choice (select, radio group) and a number (range) beside the checkbox, text and switch kinds, and the #370 generator types each bind: `bool` for a switch, `string` for a select and a radio group, `double` for a range.
 - Tests: `HtmlScreenTests`, and `HtmlDesignTests` over DSN-1 v2 and DSN-5 v1 (JSON copied unchanged from the designs folder), each screen rendering pixel-identically from HTML and JSON in dark and light.
 - Docs: `html-for-ui.md` lists every form and what is still out (tabs, tree, treeRow, table, tableRow, split, busyButton, margins, floats, other positioning, media queries, animation).
-- Nothing existing changed shape.
+- One output changed shape, with rendering unchanged: an empty `div` was a `vstack` with no children in 11.122 and is now a `spacer` (a `box` with a `background-color`); an empty `div` that declares `display:flex` or `display:grid` stays that container. Nothing else existing changed shape.
 
 ## 11.122
 
