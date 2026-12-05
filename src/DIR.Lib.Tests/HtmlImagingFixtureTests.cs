@@ -75,4 +75,37 @@ public sealed class HtmlImagingFixtureTests
         (cancel.X + cancel.Width).ShouldBeLessThanOrEqualTo(start.X);
         cancel.X.ShouldBeGreaterThan(columnBounds.X + ColumnPadding + 50f);
     }
+
+    [Fact]
+    public void ControlsKeepTheirBrowserWidthsAndTheirLabelsStayVisibleLeftOfThem()
+    {
+        var (_, arranged) = CameraScreen();
+        var column = arranged.Select(a => a.Node).OfType<Node.Stack>().First(s => s.Axis == Axis.Vertical && s.Children.Length == 7);
+        var fields = column.Children.Skip(1).Cast<Node.Stack>().ToList();
+
+        // Camera: the label is text, then a dropdown as wide as its widest option plus its padding and the caret.
+        var camera = fields[0];
+        camera.Children.Length.ShouldBe(2);
+        var cameraLabel = BoundsOf(arranged, camera.Children[0]);
+        var dropdown = BoundsOf(arranged, camera.Children[1]);
+        var metrics = PrototypeKit.Theme.Metrics;
+        dropdown.Width.ShouldBe("ZWO ASI2600MM".Length * 8f + 2 * metrics.Padding + metrics.BaseFontSize, 0.5f);
+        (cameraLabel.X + cameraLabel.Width).ShouldBeLessThanOrEqualTo(dropdown.X + 0.5f);
+        arranged.Any(a => a.Node is Node.Leaf { Content: Content.Text t } && t.Value == "ZWO ASI2600MM").ShouldBeTrue();
+        arranged.Any(a => a.Node is Node.Leaf { Content: Content.Text t } && t.Value == "Camera").ShouldBeTrue();
+
+        // Gain: the range is 130 wide.
+        BoundsOf(arranged, fields[1].Children[1]).Width.ShouldBe(130f, 0.5f);
+
+        // Cooling: the label is text left of the 160 wide progress, not on top of it.
+        var cooling = fields[2];
+        var label = BoundsOf(arranged, cooling.Children[2]);
+        var progress = BoundsOf(arranged, cooling.Children[3]);
+        progress.Width.ShouldBe(160f, 0.5f);
+        (label.X + label.Width).ShouldBeLessThanOrEqualTo(progress.X + 0.5f);
+        arranged.Any(a => a.Node is Node.Leaf { Content: Content.Text t } && t.Value == "Sensor at -10 of -15").ShouldBeTrue();
+
+        // Exposure: the text input is 170 wide.
+        BoundsOf(arranged, fields[4].Children[1]).Width.ShouldBe(170f, 0.5f);
+    }
 }

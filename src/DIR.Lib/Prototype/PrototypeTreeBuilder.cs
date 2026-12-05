@@ -666,9 +666,32 @@ public sealed class PrototypeTreeBuilder
         var p = n.Properties;
         var name = n.Bind ?? n.Path;
         var current = n.Bind is null ? "" : _state.Get(n.Bind);
-        var caption = current.Length > 0 ? current : Str(p, "label", "");
+        var options = p.TryGetValue("options", out var optionValues) ? optionValues.List : [];
+        // With no value the label when there is one, else the first option, as a select shows.
+        var caption = current.Length > 0 ? current : p.TryGetValue("label", out var labelValue) && labelValue.Text.Length > 0
+            ? labelValue.Text : options.Length > 0 ? options[0] : "";
         var open = _openDropdowns.Contains(name);
         var fontSize = _theme.Metrics.BaseFontSize;
+        // Width auto: as wide as the widest option (and the caption) plus the padding and the caret, open or closed. Every
+        // text is laid over one sizer, measured by the engine; its text is empty and carries the measure in WidthSample.
+        var autoWidth = p.TryGetValue("width", out var widthValue) && widthValue.Kind != PrototypeValueKind.Number && widthValue.Text == "auto";
+        Node Sized(Node visual)
+        {
+            if (!autoWidth) return visual;
+            var texts = new List<string>(options);
+            if (!texts.Contains(caption)) texts.Add(caption);
+            Node sizer = B.Spacer();
+            foreach (var t in texts)
+            {
+                var part = B.HStack(
+                        B.Text("", fontSize, null, TextAlign.Near, TextAlign.Center, widthSample: t),
+                        B.Spacer().WFixed(fontSize))
+                    .Pad(_theme.Metrics.Padding, 0f).HFixed(_theme.Metrics.ItemHeight);
+                sizer = B.Overlay(sizer, part);
+            }
+
+            return B.Overlay(sizer, visual.WStar());
+        }
 
         var trigger = B.HStack(
                 B.Text(caption, fontSize, Palette.BodyText).WStar().HStar(),
@@ -676,10 +699,10 @@ public sealed class PrototypeTreeBuilder
             .CrossCenter().Pad(_theme.Metrics.Padding, 0f)
             .Bg(Palette.HeaderBg).HFixed(_theme.Metrics.ItemHeight)
             .Clickable(new HitResult.ButtonHit("dropdown:" + name), _ => { if (!_openDropdowns.Remove(name)) _openDropdowns.Add(name); });
-        if (!open) return trigger.WStar();
+        if (!open) return Sized(trigger.WStar());
 
         var rows = new List<Node> { trigger };
-        foreach (var option in p.TryGetValue("options", out var o) ? o.List : [])
+        foreach (var option in options)
         {
             var value = option;
             rows.Add(B.Text(option, fontSize, value == current ? Palette.SelectionText : Palette.BodyText)
@@ -692,7 +715,7 @@ public sealed class PrototypeTreeBuilder
                     _openDropdowns.Remove(name);
                 }));
         }
-        return B.VStack([.. rows]).WStar();
+        return Sized(B.VStack([.. rows]).WStar());
     }
 
     private Node BuildSlider(PrototypeNode n)
