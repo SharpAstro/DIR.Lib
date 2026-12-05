@@ -1031,7 +1031,7 @@ public sealed class HtmlUiGeneratorTests
             probe.Size.ShouldBe("Large");
             probe.SizeChanges.ShouldBe(1);
 
-            rig.Press(h => h is HitResult.ButtonHit { Action: "switch:airplane" });
+            rig.Press(h => h is HitResult.ButtonHit { Action: "Airplane" });
             probe.Airplane.ShouldBeTrue();
             probe.AirplaneChanges.ShouldBe(1);
         }
