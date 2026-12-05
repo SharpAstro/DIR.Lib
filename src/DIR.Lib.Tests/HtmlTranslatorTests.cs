@@ -497,8 +497,7 @@ public sealed class HtmlTranslatorTests
     [Fact]
     public void Problem_ABindToTheReadOnlyTargetStateIsReportedAtTheNameValue()
     {
-        var t = HtmlPrototype.Translate(Body + "
-<input type=\"text\" name=\"target\"></body>");
+        var t = HtmlPrototype.Translate(Body + "\n<input type=\"text\" name=\"target\"></body>");
 
         t.Json.ShouldBeNull();
         var p = t.Problems.ShouldHaveSingleItem();
