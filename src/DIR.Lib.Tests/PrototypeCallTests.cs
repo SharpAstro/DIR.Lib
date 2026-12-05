@@ -84,7 +84,7 @@ public sealed class PrototypeCallTests
     public void AClickedButtonCallsWithItsIdAndScreen()
     {
         var rig = new Rig();
-        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Id: "save" }), 1);
+        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Action: "save" }), 1);
         var call = rig.Calls.ShouldHaveSingleItem();
         call.Name.ShouldBe("save");
         call.NodeId.ShouldBe("save");
@@ -96,7 +96,7 @@ public sealed class PrototypeCallTests
     public void ADoubleClickRunsADoubleActionCall()
     {
         var rig = new Rig();
-        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Id: "label" }), 2);
+        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Action: "label" }), 2);
         var call = rig.Calls.ShouldHaveSingleItem();
         (call.Name, call.NodeId, call.ScreenId).ShouldBe(("open", "label", "home"));
         rig.AssertNothingMoved();
@@ -117,7 +117,7 @@ public sealed class PrototypeCallTests
     public void ACallOnANodeWithNoIdHasNoNodeId()
     {
         var rig = new Rig();
-        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Id: "anon" }), 1);
+        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Action: "anon" }), 1);
         var call = rig.Calls.ShouldHaveSingleItem();
         call.Name.ShouldBe("anon");
         call.NodeId.ShouldBeNull();
@@ -128,7 +128,7 @@ public sealed class PrototypeCallTests
     public void ATrailingActionCallCarriesTheRowsId()
     {
         var rig = new Rig();
-        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Id: var id } && id.StartsWith("tree-trailing:", StringComparison.Ordinal)), 1);
+        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Action: var id } && id.StartsWith("tree-trailing:", StringComparison.Ordinal)), 1);
         var call = rig.Calls.ShouldHaveSingleItem();
         (call.Name, call.NodeId, call.ScreenId).ShouldBe(("pin", "row2", "home"));
         rig.AssertNothingMoved();
@@ -138,7 +138,7 @@ public sealed class PrototypeCallTests
     public void AButtonWithAnIdAndNoActionCallsNothing()
     {
         var rig = new Rig();
-        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Id: "quiet" }), 1);
+        rig.Press(rig.Region(h => h is HitResult.ButtonHit { Action: "quiet" }), 1);
         rig.Calls.ShouldBeEmpty();
         rig.AssertNothingMoved();
     }
@@ -151,7 +151,7 @@ public sealed class PrototypeCallTests
         var json = "{ \"width\": 100, \"height\": 100, \"entry\": \"s\", \"screens\": [ { \"id\": \"s\", \"root\": "
             + "{ \"kind\": \"text\", \"text\": \"x\", \"action\": \"" + action + "\" } } ] }";
         var problems = Prototype.Load(json).Problems;
-        problems.ShouldHaveSingleItem().ShouldStartWith(path + ": call needs a name");
+        problems.ShouldHaveSingleItem().ToString().ShouldStartWith(path + ": call needs a name");
     }
 
     [Fact]
