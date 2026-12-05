@@ -272,10 +272,11 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
         {
             if (bound.TryGetValue(b.Name, out var kind))
             {
-                if (kind != b.Kind)
+                if (TypeWord(kind) != TypeWord(b.Kind))
                 {
                     diags.Add(Located(HtmlUiDiagnostics.ConflictingBind.Id, path, b.Position,
-                        "The name '" + b.Name + "' is bound as both a checkbox and a text input; a bound name is one flag or one string"));
+                        "The name '" + b.Name + "' is bound by " + Article(ControlWord(kind)) + " (" + Article(TypeWord(kind)) + ") and by "
+                        + Article(ControlWord(b.Kind)) + " (" + Article(TypeWord(b.Kind)) + "); a bound name has one type"));
                 }
 
                 continue;
@@ -287,6 +288,33 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
             Claim(Pascal(b.Name) + "Changed", what, b.Position, members);
         }
     }
+
+    /// <summary>True for a kind held as a flag: a checkbox and a switch.</summary>
+    internal static bool IsFlag(HtmlBindKind kind) => kind == HtmlBindKind.Checkbox || kind == HtmlBindKind.Switch;
+
+    /// <summary>The C# type word of a bind kind: flag (bool), number (double) or string.</summary>
+    private static string TypeWord(HtmlBindKind kind) => IsFlag(kind) ? "flag" : kind == HtmlBindKind.Number ? "number" : "string";
+
+    /// <summary>What the property holds, for its doc comment.</summary>
+    internal static string ValueWord(HtmlBindKind kind) => kind switch
+    {
+        HtmlBindKind.Checkbox or HtmlBindKind.Switch => "flag",
+        HtmlBindKind.Number => "number",
+        HtmlBindKind.Choice => "chosen option",
+        _ => "text",
+    };
+
+    /// <summary>The control a bind kind comes from, for messages and doc comments.</summary>
+    internal static string ControlWord(HtmlBindKind kind) => kind switch
+    {
+        HtmlBindKind.Checkbox => "checkbox",
+        HtmlBindKind.Switch => "switch",
+        HtmlBindKind.Number => "range input",
+        HtmlBindKind.Choice => "select or radio group",
+        _ => "text input",
+    };
+
+    private static string Article(string word) => (word[0] == 'a' || word[0] == 'e' || word[0] == 'i' || word[0] == 'o' || word[0] == 'u' ? "an " : "a ") + word;
 
     private static DiagModel Located(string id, string path, HtmlSourcePosition pos, string message)
         => new(id, message, path, pos.Line, pos.Column);

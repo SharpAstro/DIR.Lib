@@ -767,4 +767,111 @@ public sealed class HtmlTranslatorTests
         t.Calls.ShouldBeEmpty();
         t.Binds.ShouldBeEmpty();
     }
+
+    // ---- controls (#374) ----
+
+    private static HtmlBindKind[] BindKinds(string html) => Names(html).Binds.Select(b => b.Kind).ToArray();
+
+    [Fact]
+    public void Select_IsADropdownWithItsOptionTextsAndLabelAndAChoiceBind()
+    {
+        var html = Body + "<label for=\"f\">Flavor</label><select id=\"f\" name=\"flavor\"><option>Vanilla</option><option value=\"Dark choc\">Dark  choc</option></select></body>";
+        var root = Root(Translate(html));
+        var n = Child(root, 0);
+
+        Str(n, "kind").ShouldBe("dropdown");
+        Str(n, "bind").ShouldBe("flavor");
+        Str(n, "label").ShouldBe("Flavor");
+        n.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ShouldBe(["Vanilla", "Dark choc"]);
+        root.GetProperty("children").GetArrayLength().ShouldBe(1);
+        BindKinds(html).ShouldBe([HtmlBindKind.Choice]);
+    }
+
+    [Fact]
+    public void Range_IsASliderWithMinMaxColorAndANumberBind()
+    {
+        var html = Body + "<input type=\"range\" name=\"level\" min=\"-2\" max=\"10.5\" style=\"color:var(--Success)\"></body>";
+        var n = Child(Root(Translate(html)), 0);
+
+        Str(n, "kind").ShouldBe("slider");
+        Str(n, "bind").ShouldBe("level");
+        n.GetProperty("min").GetDouble().ShouldBe(-2);
+        n.GetProperty("max").GetDouble().ShouldBe(10.5);
+        Str(n, "color").ShouldBe("Success");
+        BindKinds(html).ShouldBe([HtmlBindKind.Number]);
+    }
+
+    [Fact]
+    public void Range_WithNoBoundsTakesTheFormatsDefaults()
+    {
+        var n = Child(Root(Translate(Body + "<input type=\"range\" name=\"v\"></body>")), 0);
+
+        n.TryGetProperty("min", out _).ShouldBeFalse();
+        n.TryGetProperty("max", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Progress_ValueIsValueOverMaxAndMaxDefaultsToOne()
+    {
+        var doc = Translate(Body + "<label for=\"p\">Load</label><progress id=\"p\" value=\"30\" max=\"120\" style=\"color:var(--Accent)\"></progress><progress value=\"0.25\"></progress></body>");
+        var a = Child(Root(doc), 0);
+        var b = Child(Root(doc), 1);
+
+        Str(a, "kind").ShouldBe("progress");
+        a.GetProperty("value").GetDouble().ShouldBe(0.25);
+        Str(a, "label").ShouldBe("Load");
+        Str(a, "color").ShouldBe("Accent");
+        b.GetProperty("value").GetDouble().ShouldBe(0.25);
+        b.TryGetProperty("label", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Progress_BackgroundColorIsItsTrackNotAGeneralBackground()
+    {
+        var n = Child(Root(Translate(Body + "<progress value=\"1\" style=\"background-color:var(--Separator)\"></progress></body>")), 0);
+
+        Str(n, "track").ShouldBe("Separator");
+        n.TryGetProperty("background", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Switch_IsACheckboxWithRoleSwitchWithAnOptionalLabelAndAFlagBind()
+    {
+        var html = Body + "<label><input type=\"checkbox\" role=\"switch\" name=\"a\"> Alpha</label><input type=\"checkbox\" role=\"switch\" name=\"b\">"
+            + "<input type=\"checkbox\" role=\"switch\" id=\"c\" name=\"c\"><label for=\"c\">Gamma</label></body>";
+        var root = Root(Translate(html));
+
+        Str(Child(root, 0), "kind").ShouldBe("switch");
+        Str(Child(root, 0), "label").ShouldBe("Alpha");
+        Str(Child(root, 1), "kind").ShouldBe("switch");
+        Child(root, 1).TryGetProperty("label", out _).ShouldBeFalse();
+        Str(Child(root, 2), "label").ShouldBe("Gamma");
+        root.GetProperty("children").GetArrayLength().ShouldBe(3);
+        BindKinds(html).ShouldBe([HtmlBindKind.Switch, HtmlBindKind.Switch, HtmlBindKind.Switch]);
+    }
+
+    [Fact]
+    public void RadioGroup_IsAButtonGroupWithTheLabelTextsAsOptionsAndOneChoiceBind()
+    {
+        var html = Body + "<div role=\"radiogroup\" style=\"width:100%;padding:4px\"><label><input type=\"radio\" name=\"size\" value=\"Small\"> Small</label>"
+            + "<input type=\"radio\" id=\"m\" name=\"size\"><label for=\"m\">Medium</label><label><input type=\"radio\" name=\"size\"> Large</label></div></body>";
+        var n = Child(Root(Translate(html)), 0);
+
+        Str(n, "kind").ShouldBe("buttonGroup");
+        Str(n, "bind").ShouldBe("size");
+        n.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ShouldBe(["Small", "Medium", "Large"]);
+        Str(n, "width").ShouldBe("star");
+        n.GetProperty("padding").GetDouble().ShouldBe(4);
+        n.TryGetProperty("children", out _).ShouldBeFalse();
+        BindKinds(html).ShouldBe([HtmlBindKind.Choice]);
+    }
+
+    [Fact]
+    public void RadioGroup_WithDataStyleSegmentedIsASegmented()
+    {
+        var n = Child(Root(Translate(Body + "<div role=\"radiogroup\" data-style=\"segmented\"><label><input type=\"radio\" name=\"v\"> A</label><label><input type=\"radio\" name=\"v\"> B</label></div></body>")), 0);
+
+        Str(n, "kind").ShouldBe("segmented");
+        n.GetProperty("options").GetArrayLength().ShouldBe(2);
+    }
 }

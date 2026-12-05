@@ -1,0 +1,32 @@
+{
+  "width": 360,
+  "height": 440,
+  "entry": "main",
+  "screens": [
+    {
+      "id": "main",
+      "title": "Controls",
+      "root": {
+        "kind": "vstack",
+        "background": "ContentBg",
+        "children": [
+          {
+            "kind": "vstack",
+            "gap": 10,
+            "padding": 12,
+            "width": "star",
+            "children": [
+              { "kind": "dropdown", "bind": "flavor", "options": ["Vanilla", "Chocolate", "Mint"], "label": "Flavor", "id": "flavor" },
+              { "kind": "slider", "bind": "level", "min": 0, "max": 10, "color": "Success" },
+              { "kind": "progress", "value": 0.3, "label": "Loading", "width": "star", "color": "Accent", "track": "Separator", "id": "load" },
+              { "kind": "switch", "label": "Notifications", "bind": "notify" },
+              { "kind": "switch", "bind": "airplane" },
+              { "kind": "buttonGroup", "bind": "size", "options": ["Small", "Medium", "Large"], "width": "star" },
+              { "kind": "segmented", "bind": "view", "options": ["List", "Grid", "Map"], "width": "star" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

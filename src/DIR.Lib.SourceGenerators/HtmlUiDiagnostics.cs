@@ -18,9 +18,9 @@ internal static class HtmlUiDiagnostics
     public static readonly DiagnosticDescriptor DuplicateMember = Error(
         "DIRHTML002", "Two names generate one member", "{0}");
 
-    /// <summary>One state name bound by both a checkbox and a text input.</summary>
+    /// <summary>One state name bound by controls of different C# types: a flag (checkbox, switch), a number (range) or a string (text input, select, radio group).</summary>
     public static readonly DiagnosticDescriptor ConflictingBind = Error(
-        "DIRHTML003", "A name is bound as both a checkbox and a text input", "{0}");
+        "DIRHTML003", "A name is bound by controls of different types", "{0}");
 
     /// <summary>A file name, Namespace or ClassName metadata, or an id that is no C# identifier once turned into a member name.</summary>
     public static readonly DiagnosticDescriptor NotAnIdentifier = Error(

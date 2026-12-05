@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Controls</title>
+</head>
+<body style="width:360px;height:440px">
+  <section data-screen="Controls" id="main" style="background-color:var(--ContentBg)">
+    <div style="display:flex;flex-direction:column;gap:10px;padding:12px;width:100%">
+      <label for="flavor">Flavor</label>
+      <select id="flavor" name="flavor">
+        <option>Vanilla</option>
+        <option value="Chocolate">Chocolate</option>
+        <option>Mint</option>
+      </select>
+      <input type="range" name="level" min="0" max="10" style="color:var(--Success)">
+      <label for="load">Loading</label>
+      <progress id="load" value="30" max="100" style="width:100%;color:var(--Accent);background-color:var(--Separator)"></progress>
+      <label><input type="checkbox" role="switch" name="notify"> Notifications</label>
+      <input type="checkbox" role="switch" name="airplane">
+      <div role="radiogroup" style="width:100%">
+        <label><input type="radio" name="size" value="Small"> Small</label>
+        <label><input type="radio" name="size"> Medium</label>
+        <input type="radio" id="size-l" name="size"><label for="size-l">Large</label>
+      </div>
+      <div role="radiogroup" data-style="segmented" style="width:100%">
+        <label><input type="radio" name="view"> List</label>
+        <label><input type="radio" name="view"> Grid</label>
+        <label><input type="radio" name="view"> Map</label>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

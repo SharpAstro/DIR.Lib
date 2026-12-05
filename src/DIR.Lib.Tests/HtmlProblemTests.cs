@@ -26,7 +26,7 @@ public sealed class HtmlProblemTests
     public void UnsupportedElement(string snippet, int column, string subject) => At(snippet, column, subject);
 
     [Fact]
-    public void OtherInputType() => At("<input type=\"radio\">", 14, "input");
+    public void OtherInputType() => At("<input type=\"file\">", 14, "input");
 
     [Fact]
     public void AttributeTheElementDoesNotRead() => At("<div data-foo=\"x\"></div>", 6, "data-foo");
@@ -337,4 +337,66 @@ public sealed class HtmlProblemTests
     [Fact]
     public void GapNeedsFlexOrGrid()
         => AtNeedle("<div style=\"gap:4px\"><p>x</p></div>", "gap", "gap");
+
+    // ---- controls (#374) ----
+
+    private const string Group = "<div role=\"radiogroup\">";
+
+    [Fact]
+    public void RadioGroupWithTwoNames()
+        => AtNeedle(Group + "<label><input type=\"radio\" name=\"a\"> A</label><label><input type=\"radio\" name=\"b\"> B</label></div>", "b\"> B", "name");
+
+    [Fact]
+    public void RadioOutsideARadiogroup() => At("<input type=\"radio\" name=\"a\">", 1, "input");
+
+    [Fact]
+    public void RadioInALabelOutsideARadiogroup()
+        => AtNeedle("<label><input type=\"radio\" name=\"a\"> A</label>", "<input", "input");
+
+    [Fact]
+    public void RadioWithNoLabel() => AtNeedle(Group + "<input type=\"radio\" name=\"a\"></div>", "<input", "input");
+
+    [Fact]
+    public void RadioChecked() => AtNeedle(Group + "<label><input type=\"radio\" name=\"a\" checked> A</label></div>", "checked", "checked");
+
+    [Fact]
+    public void RadioValueDiffersFromItsLabel()
+        => AtNeedle(Group + "<label><input type=\"radio\" name=\"a\" value=\"x\"> A</label></div>", "x\"", "value");
+
+    [Fact]
+    public void RadioGroupWithOtherContent() => AtNeedle(Group + "<label><input type=\"radio\" name=\"a\"> A</label><p>x</p></div>", "<p>", "p");
+
+    [Fact]
+    public void RadioGroupWithNoRadio() => At("<div role=\"radiogroup\"></div>", 1, "div");
+
+    [Fact]
+    public void RadioGroupWithAnUnknownDataStyle()
+        => AtNeedle("<div role=\"radiogroup\" data-style=\"tabs\"><label><input type=\"radio\" name=\"a\"> A</label></div>", "tabs", "data-style");
+
+    [Fact]
+    public void SelectWithNoOption() => At("<select name=\"a\"></select>", 1, "select");
+
+    [Fact]
+    public void SelectHoldingSomethingElse() => AtNeedle("<select name=\"a\"><option>A</option><p>x</p></select>", "<p>", "p");
+
+    [Fact]
+    public void OptionSelected() => AtNeedle("<select name=\"a\"><option selected>A</option></select>", "selected", "selected");
+
+    [Fact]
+    public void OptionValueDiffersFromItsText() => AtNeedle("<select name=\"a\"><option value=\"x\">A</option></select>", "x\"", "value");
+
+    [Fact]
+    public void RangeBoundNotANumber() => AtNeedle("<input type=\"range\" name=\"a\" min=\"x\">", "x\"", "min");
+
+    [Fact]
+    public void RangeMaxNotAboveMin() => AtNeedle("<input type=\"range\" name=\"a\" min=\"5\" max=\"5\">", "5\">", "max");
+
+    [Fact]
+    public void ProgressValueAboveItsMax() => AtNeedle("<progress value=\"5\" max=\"4\"></progress>", "5\"", "value");
+
+    [Fact]
+    public void ProgressWithNoValue() => At("<progress></progress>", 1, "progress");
+
+    [Fact]
+    public void SwitchWithAnotherRole() => AtNeedle("<input type=\"checkbox\" role=\"button\" name=\"a\">", "button", "role");
 }
