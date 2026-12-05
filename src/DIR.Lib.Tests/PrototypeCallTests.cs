@@ -129,6 +129,10 @@ public sealed class PrototypeCallTests
     public void ATrailingActionCallCarriesTheRowsId()
     {
         var rig = new Rig();
+        // The trailing icon is revealed only while its row is hovered, so the pointer goes to row 2 first.
+        var row = rig.Player.GetRegisteredRegions().Where(r => r.Result is HitResult.ListItemHit).ElementAt(1);
+        rig.Router.Handle(new InputEvent.MouseMove(row.X + 4f, row.Y + row.Height / 2f));
+        rig.Paint();
         rig.Press(rig.Region(h => h is HitResult.ButtonHit { Action: var id } && id.StartsWith("tree-trailing:", StringComparison.Ordinal)), 1);
         var call = rig.Calls.ShouldHaveSingleItem();
         (call.Name, call.NodeId, call.ScreenId).ShouldBe(("pin", "row2", "home"));
