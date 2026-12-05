@@ -168,7 +168,7 @@ public static class PrototypeVocabulary
             P("state", PrototypePropertyType.Enum, values: W("rest", "busy", "overdue", "stopping", "done", "failed")),
             P("estimate", PrototypePropertyType.String), P("stoppable", PrototypePropertyType.Bool), P("result", PrototypePropertyType.String)),
         K("dropdown", 0, 0, true, P("options", PrototypePropertyType.StringList, true), P("label", PrototypePropertyType.String)),
-        K("slider", 0, 0, true, P("min", PrototypePropertyType.Number), P("max", PrototypePropertyType.Number), Color, Extent("minWidth")),
+        K("slider", 0, 0, true, P("min", PrototypePropertyType.Number), P("max", PrototypePropertyType.Number), P("value", PrototypePropertyType.Number), Color, Extent("minWidth")),
         K("progress", 0, 0, false, P("value", PrototypePropertyType.Number, true), P("label", PrototypePropertyType.String),
             Color, P("track", PrototypePropertyType.Color), Extent("minWidth")),
     }.ToImmutableDictionary(k => k.Name);

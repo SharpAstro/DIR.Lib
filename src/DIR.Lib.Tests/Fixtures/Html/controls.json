@@ -18,7 +18,7 @@
             "children": [
               { "kind": "text", "text": "Flavor" },
               { "kind": "dropdown", "bind": "flavor", "options": ["Vanilla", "Chocolate", "Mint"], "id": "flavor" },
-              { "kind": "slider", "bind": "level", "min": 0, "max": 10, "color": "Success" },
+              { "kind": "slider", "bind": "level", "min": 0, "max": 10, "value": 5, "color": "Success" },
               { "kind": "text", "text": "Loading" },
               { "kind": "progress", "value": 0.3, "width": "star", "color": "Accent", "track": "Separator", "id": "load" },
               { "kind": "switch", "label": "Notifications", "bind": "notify" },

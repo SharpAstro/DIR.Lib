@@ -393,6 +393,7 @@ Takes `bind`.
 |---|---|---|
 | `min` | number | |
 | `max` | number | |
+| `value` | number | the position shown while the bound state is unset, never written into the state; an unbound slider starts there. Without it the slider shows `min` |
 | `color` | colour | fill colour |
 | `minWidth` | number | the floor of the width a parent measures while the slider is stretched |
 

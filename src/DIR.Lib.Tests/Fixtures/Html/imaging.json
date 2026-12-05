@@ -66,7 +66,7 @@
                     "width": "star",
                     "children": [
                       { "kind": "text", "text": "Gain", "width": 90, "color": "DimText" },
-                      { "kind": "slider", "bind": "gain", "min": 0, "max": 300, "width": 130 },
+                      { "kind": "slider", "bind": "gain", "min": 0, "max": 300, "value": 120, "width": 130 },
                       { "kind": "text", "text": "120", "color": "BodyText", "face": "mono" }
                     ]
                   },
