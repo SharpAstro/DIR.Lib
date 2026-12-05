@@ -27,4 +27,18 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
   </ItemGroup>
 
+  <!--
+    HtmlUiGenerator (#370) translates *.html AdditionalFiles with DIR.Lib.Html, which is netstandard2.0 for exactly
+    this reason (it must load inside the compiler). The reference picks that build; PrivateAssets keeps it out of
+    anything that references this project, and DIR.Lib.csproj passes the copy beside this assembly to its own
+    compile as an Analyzer item, as it does for YamlDotNet.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\DIR.Lib.Html\DIR.Lib.Html.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DIR.Lib.Tests" />
+  </ItemGroup>
+
 </Project>

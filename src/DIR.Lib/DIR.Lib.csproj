@@ -166,6 +166,15 @@
                       ReferenceOutputAssembly="false"
                       PrivateAssets="all" />
   </ItemGroup>
+  <!--
+    HtmlUiGenerator (in the same assembly) calls DIR.Lib.Html, so DIR.Lib's own compile loads that assembly beside
+    the generator, or the compiler warns CS8032 and skips the generator. The generator project copies the
+    netstandard2.0 build next to its own output; the regular DIR.Lib.Html reference above is the net10.0 build.
+    Packing it into analyzers/ for consumers is the next leg's.
+  -->
+  <ItemGroup>
+    <Analyzer Include="..\DIR.Lib.SourceGenerators\bin\$(Configuration)\netstandard2.0\DIR.Lib.Html.dll" />
+  </ItemGroup>
   <ItemGroup>
     <None Include="..\DIR.Lib.SourceGenerators\bin\$(Configuration)\netstandard2.0\DIR.Lib.SourceGenerators.dll"
           Pack="true"
