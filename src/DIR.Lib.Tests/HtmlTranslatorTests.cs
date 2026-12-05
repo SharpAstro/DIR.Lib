@@ -943,6 +943,20 @@ public sealed class HtmlTranslatorTests
         BindKinds(html).ShouldBe([HtmlBindKind.Choice]);
     }
 
+    [Theory]
+    [InlineData("*")]
+    [InlineData("table, thead, tbody, tr, th, td")]
+    public void Table_BorderBoxResetIsNoProblem(string selector)
+    {
+        var html = "<html><head><style>" + selector + " { box-sizing: border-box; }</style></head>" + Body
+            + "<table><thead><tr><th style=\"width:100px\">A</th><th>B</th></tr></thead>"
+            + "<tbody><tr><td>a</td><td>b</td></tr></tbody></table></body></html>";
+        var t = Child(Root(Translate(html)), 0);
+
+        Str(t, "kind").ShouldBe("table");
+        t.GetProperty("columns").EnumerateArray().Select(o => o.GetString()).ShouldBe(["A", "B"]);
+    }
+
     [Fact]
     public void Table_HeaderWidthsAreItsColumnsAndEachRowATableRow()
     {
