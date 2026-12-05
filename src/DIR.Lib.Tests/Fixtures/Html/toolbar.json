@@ -1,0 +1,35 @@
+{
+  "width": 480,
+  "height": 96,
+  "entry": "main",
+  "screens": [
+    {
+      "id": "main",
+      "title": "main",
+      "root": {
+        "kind": "vstack",
+        "children": [
+          {
+            "kind": "hstack",
+            "gap": 8,
+            "align": "center",
+            "justify": "start",
+            "padding": 12,
+            "paddingY": 8,
+            "border": "#888888",
+            "borderWidth": 1,
+            "borderRadius": 6,
+            "background": "HeaderBg",
+            "children": [
+              { "kind": "text", "text": "Tools", "color": "Accent", "weight": "bold" },
+              { "kind": "button", "text": "Open", "background": "PanelBg", "hoverBackground": "Selection" },
+              { "kind": "button", "text": "Save", "background": "PanelBg", "hoverBackground": "Selection" },
+              { "kind": "vstack", "width": "star:1" },
+              { "kind": "button", "text": "Help", "background": "PanelBg", "hoverBackground": "Selection" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

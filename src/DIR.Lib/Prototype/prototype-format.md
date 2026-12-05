@@ -3,6 +3,8 @@
 A prototype is one JSON document of screens. `Prototype.Load(json)` (namespace `DIR.Lib.Prototyping`) reads it and
 returns the document, or every problem found, each with its JSON path (`$.screens[2].root.children[0].kind`).
 
+A document can also be written as HTML and CSS: `Prototype.LoadHtml` translates a subset into this format, see [html-for-ui.md](html-for-ui.md).
+
 This page is the vocabulary. The table behind the loader is `PrototypeVocabulary`, and `PrototypeFormatDocTests`
 fails when this page and that table differ: every kind and every property below is accepted by the loader, and
 every one the loader accepts is below. Each node maps one to one onto a `Builder` call of the same name.

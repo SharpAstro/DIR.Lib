@@ -1,0 +1,25 @@
+{
+  "width": 360,
+  "height": 360,
+  "entry": "main",
+  "screens": [
+    {
+      "id": "main",
+      "title": "main",
+      "root": {
+        "kind": "vstack",
+        "padding": 16,
+        "children": [
+          { "kind": "text", "text": "Sign up", "fontSize": 28, "weight": "bold" },
+          { "kind": "text", "text": "Email" },
+          { "kind": "textInput", "bind": "email", "placeholder": "you@example.com" },
+          { "kind": "text", "text": "Name" },
+          { "kind": "textInput", "bind": "fullName", "placeholder": "Your name" },
+          { "kind": "checkbox", "bind": "dark", "label": "Dark mode" },
+          { "kind": "checkbox", "bind": "news", "label": "Send me the newsletter" },
+          { "kind": "button", "text": "Create account", "action": "call:create_account" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "width": 360,
+  "height": 240,
+  "entry": "home",
+  "screens": [
+    {
+      "id": "home",
+      "title": "Home",
+      "root": {
+        "kind": "vstack",
+        "padding": 16,
+        "children": [
+          { "kind": "text", "text": "Home", "fontSize": 22, "weight": "bold" },
+          { "kind": "text", "text": "Welcome back." },
+          { "kind": "button", "text": "About this app", "style": "link", "action": "goto:about" }
+        ]
+      }
+    },
+    {
+      "id": "about",
+      "title": "About",
+      "root": {
+        "kind": "vstack",
+        "padding": 16,
+        "children": [
+          { "kind": "text", "text": "About", "fontSize": 22, "weight": "bold" },
+          { "kind": "text", "text": "A prototype written as HTML." },
+          { "kind": "button", "text": "Back to home", "style": "link", "action": "goto:home" }
+        ]
+      }
+    }
+  ]
+}
