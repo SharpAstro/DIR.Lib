@@ -12,12 +12,14 @@ public enum PrototypeActionKind
     Set,
     /// <summary><c>toggle:name</c>: flip a state flag.</summary>
     Toggle,
+    /// <summary><c>call:name</c>: tell the host; no state and no screen change. The name follows the id rule.</summary>
+    Call,
 }
 
 /// <summary>A parsed <c>action</c>: its kind, the screen or state name it targets and, for a set, the value.</summary>
 public readonly record struct PrototypeAction(PrototypeActionKind Kind, string Target, string Value = "")
 {
-    /// <summary>Parses <c>goto:screen</c>, <c>set:name=value</c> or <c>toggle:name</c>; false for anything else.</summary>
+    /// <summary>Parses <c>goto:screen</c>, <c>set:name=value</c>, <c>toggle:name</c> or <c>call:name</c>; false for anything else.</summary>
     public static bool TryParse(string? text, out PrototypeAction action)
     {
         action = default;
@@ -31,6 +33,11 @@ public readonly record struct PrototypeAction(PrototypeActionKind Kind, string T
         {
             action = new(PrototypeActionKind.Toggle, text[7..]);
             return action.Target.Length > 0;
+        }
+        if (text.StartsWith("call:", System.StringComparison.Ordinal))
+        {
+            action = new(PrototypeActionKind.Call, text[5..]);
+            return PrototypeVocabulary.IsNodeId(action.Target);
         }
         if (text.StartsWith("set:", System.StringComparison.Ordinal))
         {
@@ -105,7 +112,7 @@ public sealed class PrototypeState
         return eq <= 0 || Matches(when[..eq], when[(eq + 1)..]);
     }
 
-    /// <summary>Runs a set or a toggle against this state. A goto is not state, so it returns false.</summary>
+    /// <summary>Runs a set or a toggle against this state. A goto or a call is not state, so it returns false.</summary>
     public bool Apply(in PrototypeAction action)
     {
         switch (action.Kind)

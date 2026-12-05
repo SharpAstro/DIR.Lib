@@ -55,11 +55,13 @@ only when the host gives one. `PrototypeFaces` names them (`Regular`, `Bold`, `M
 A node is an object with `kind` (required), the kind's properties, the common properties, and:
 
 - `children`: an array of nodes, for the kinds that take them.
-- `action`: what a click does. `goto:<screen>`, `set:<name>=<value>` or `toggle:<name>`.
+- `action`: what a click does. `goto:<screen>`, `set:<name>=<value>`, `toggle:<name>` or `call:<name>`.
 - `when`: `<name>=<value>`; the node is shown only while that state equals the value (equality only).
 - `selectedWhen`: `<name>=<value>`, validated like `when`; while it holds the node is drawn selected (the `Selection` fill and an `Accent` edge).
 - `doubleAction`: an action in the form of `action`, run on a double-click. A node with a `doubleAction` and no `action` is still clickable, so the double-click reaches it. **Enter** reaches only the rows of a `tree` and a `table`: each is a declared list (Up and Down move a cursor that shows a focus ring, Enter runs the row's `doubleAction`, else its `action`). Enter does nothing on any other node, because no other kind is a list the keyboard can be in. A `tableRow` with neither an `action` nor a `doubleAction` is not clickable and the cursor steps over it.
 - `bind`: a state name, for `textInput`, `checkbox`, `switch`, `slider`, `buttonGroup`, `segmented` and `dropdown`.
+
+`call:<name>` tells the host and does nothing else: it raises `PrototypePlayer.Called` with a `PrototypeCall` (`Name`, `NodeId`, `ScreenId`), and changes no state and no screen. The name follows the id rule (letters, digits, '-' and '_'). It is taken wherever an action is: `action`, `doubleAction`, `trailingAction`, Enter on a tree or table row, and a modal's scrim. A node with an `id` calls nothing unless its action says `call:`; calling `<id>` for a button is the choice of whatever translates HTML into this format, not of the format.
 
 State names are letters, digits and underscores, not starting with a digit. A `key` is unique within its screen. An `id` is letters, digits, '-' and '_' (a leading digit is allowed), unique within its screen; ids and keys share one namespace per screen, so an id may not equal the key of another node (one node may use the same word for both).
 

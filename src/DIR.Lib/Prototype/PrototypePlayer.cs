@@ -47,6 +47,7 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
             DesignSize = (document.Width, document.Height),
             MeasureLabel = (text, fontSize) => Renderer.MeasureText(text.AsSpan(), FontPath, fontSize).Width,
         };
+        _builder.Called += c => Called?.Invoke(c);
         _screen = Find(document.Entry) ?? document.Screens[0];
     }
 
@@ -93,6 +94,12 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
 
     /// <summary>The screen on show.</summary>
     public PrototypeScreen CurrentScreen => _screen;
+
+    /// <summary>
+    /// Raised by a <c>call:</c> action with its name, the node's id and the screen's id. The player stays a pure function
+    /// of its document and state: a call only reports, it writes no state and moves to no screen.
+    /// </summary>
+    public event Action<PrototypeCall>? Called;
 
     /// <summary>Raised after <see cref="Goto"/> moves to another screen.</summary>
     public event Action<PrototypeScreen>? ScreenChanged;

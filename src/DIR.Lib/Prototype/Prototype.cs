@@ -452,7 +452,7 @@ public static partial class Prototype
 
         private string? ReadAction(JsonElement v, string path)
         {
-            if (v.ValueKind != JsonValueKind.String) { Add(path, "expected a string: goto:<screen>, set:<name>=<value> or toggle:<name>"); return null; }
+            if (v.ValueKind != JsonValueKind.String) { Add(path, "expected a string: goto:<screen>, set:<name>=<value>, toggle:<name> or call:<name>"); return null; }
             var a = v.GetString()!;
             if (a.StartsWith("goto:", StringComparison.Ordinal))
             {
@@ -472,7 +472,11 @@ public static partial class Prototype
                 if (!IsName(a[7..])) Add(path, "toggle needs a state name: toggle:<name>");
                 else if (a[7..] == PrototypeTargets.StateName) Add(path, "'target' is read-only state (the player sets it from the design width); it cannot be toggled");
             }
-            else Add(path, $"unknown action '{a}': use goto:<screen>, set:<name>=<value> or toggle:<name>");
+            else if (a.StartsWith("call:", StringComparison.Ordinal))
+            {
+                if (!PrototypeVocabulary.IsNodeId(a[5..])) Add(path, "call needs a name of letters, digits, '-' and '_': call:<name>");
+            }
+            else Add(path, $"unknown action '{a}': use goto:<screen>, set:<name>=<value>, toggle:<name> or call:<name>");
             return a;
         }
 

@@ -9,6 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.120
+
+Additive. Closes #368; #369 and #370 build on it.
+
+- Prototype node ids: `PrototypeNode.Id` (letters, digits, '-' and '_', unique within its screen, checked by the loader), `Layout.Node.Id` with `WithId`, and `ButtonHit(id)` as the hit of a clickable node that has one.
+- `call:<name>` actions: `PrototypeActionKind.Call` (appended), `PrototypeCall` (`Name`, `NodeId`, `ScreenId`, init-only), `PrototypeTreeBuilder.Called` and `PrototypePlayer.Called`. A call only reports: no state is written and no screen changes. It is taken by `action`, `doubleAction`, `trailingAction`, Enter on a tree or table row and a modal's scrim; a node with an id and no `call:` action calls nothing. The loader reports an empty or malformed name at the action's path.
+- Tests: `PrototypeCallTests`, and `PrototypeFormatDocTests` holds every `PrototypeActionKind` to the action bullet of the doc both ways.
+
 ## 11.119
 
 Additive. #270 parts 1 to 4 (the buffer, undo as edits, the editor on the buffer, layout of what is on show); part 5, Console.Lib's `TextArea` drawing the same state, is that repo's next release.

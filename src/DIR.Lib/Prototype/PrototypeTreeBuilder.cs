@@ -28,6 +28,7 @@ public sealed class PrototypeTreeBuilder
     private readonly UiTheme _theme;
     private readonly PrototypeState _state;
     private readonly Action<PrototypeAction>? _onAction;
+    private string _screenId = "";
     private readonly Dictionary<string, TextInputState> _inputs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SliderState> _sliders = new(StringComparer.Ordinal);
     private readonly HashSet<string> _openDropdowns = new(StringComparer.Ordinal);
@@ -107,9 +108,16 @@ public sealed class PrototypeTreeBuilder
         return s;
     }
 
+    /// <summary>
+    /// Raised by a <c>call:</c> action, after <c>onAction</c> has been told. It only reports: no state is written and no
+    /// screen changes.
+    /// </summary>
+    public event Action<PrototypeCall>? Called;
+
     /// <summary>Builds the screen's tree.</summary>
     public Node Build(PrototypeScreen screen)
     {
+        _screenId = screen.Id;
         // The read-only 'target' state follows the design width, written quietly so painting never raises Changed.
         if (DesignSize is { } d)
             _state.SetQuietly(PrototypeTargets.StateName, PrototypeTargets.ForWidth(d.Width));
@@ -177,7 +185,7 @@ public sealed class PrototypeTreeBuilder
                         offsetAlong: (size.Width - card.Width.Value) / 2f,
                         offsetAcross: (size.Height - card.Height.Value) / 2f);
                 }
-                return B.Modal(layer, card, ActionOf(n.Action));
+                return B.Modal(layer, card, ActionOf(n.Action, n));
             }
             case "text": return BuildText(n);
             case "button": return BuildButton(n);
@@ -302,7 +310,7 @@ public sealed class PrototypeTreeBuilder
         var p = n.Properties;
         var text = Str(p, "text", "");
         var action = n.Action;
-        Action click = action is null ? static () => { } : () => Run(action);
+        Action click = action is null ? static () => { } : () => Run(action, n);
         HitResult hit = new HitResult.ButtonHit(n.Id ?? Str(p, "key", null!) ?? action ?? text);
         var style = Str(p, "style", "standard");
         if (style == "link") return B.Hyperlink(text, click, _theme, hit: hit);
@@ -384,7 +392,7 @@ public sealed class PrototypeTreeBuilder
             {
                 var act = ta.Text;
                 // The tree's path is in the id: two trees can share a row key.
-                trailing = trailing.Clickable(new HitResult.ButtonHit("tree-trailing:" + n.Path), _ => Run(act), CursorKind.Pointer);
+                trailing = trailing.Clickable(new HitResult.ButtonHit("tree-trailing:" + n.Path), _ => Run(act, n), CursorKind.Pointer);
             }
             // Shown on hover and on the selected row; it keeps its room hidden, so nothing moves.
             kids.Add(trailing.RevealOnRowHover());
@@ -405,7 +413,7 @@ public sealed class PrototypeTreeBuilder
         row = row.Clickable(RowHit("tree-row:" + n.Path), _ =>
         {
             if (bind is not null && key is not null) _state.Set(bind, key);
-            if (action is not null) Run(action);
+            if (action is not null) Run(action, n);
         }).WithTooltip(text).BgHover(Palette.Separator).WithFocusRing(Palette.Focus, _theme.Metrics.FocusRingWidth, _theme.Metrics.FocusRingGap);
         if (selected)
             row = row.Selected().Bg(Palette.Selection).Border(Palette.Accent, metrics.ControlEdgeWidth, 0f);
@@ -486,7 +494,7 @@ public sealed class PrototypeTreeBuilder
             .BgHover(_tableStyle.HoverFill);
         // A row that does something is a row of the table's declared list (Up and Down reach it, Enter runs its
         // doubleAction, else its action); a row that does nothing is not clickable and the cursor steps over it.
-        if (n.Action is { } action) return row.Clickable(hit, _ => Run(action)).WithFocusRing(Palette.Focus, _theme.Metrics.FocusRingWidth, _theme.Metrics.FocusRingGap);
+        if (n.Action is { } action) return row.Clickable(hit, _ => Run(action, n)).WithFocusRing(Palette.Focus, _theme.Metrics.FocusRingWidth, _theme.Metrics.FocusRingGap);
         if (n.DoubleAction is not null) return row.Clickable(hit).WithFocusRing(Palette.Focus, _theme.Metrics.FocusRingWidth, _theme.Metrics.FocusRingGap);
         return row;
     }
@@ -674,7 +682,7 @@ public sealed class PrototypeTreeBuilder
         if (p.TryGetValue("tooltip", out var tip)) node = node.WithTooltip(tip.Text);
         if (n.DoubleAction is { } dbl)
         {
-            node = node.DoubleClickable(_ => Run(dbl)).Activatable(_ => Run(dbl));
+            node = node.DoubleClickable(_ => Run(dbl, n)).Activatable(_ => Run(dbl, n));
             // The painter registers a region only for a node with a hit, so a node that has a doubleAction and no
             // click of its own is given one, or the double-click would reach nothing.
             if (node.Hit is null && n.Kind is not ("treeRow" or "tableRow"))
@@ -684,18 +692,22 @@ public sealed class PrototypeTreeBuilder
         // A modal's action is its scrim dismissal, and a bound input owns its own press.
         if (n.Action is { } action && n.Kind is not ("modal" or "button" or "treeRow" or "tableRow") && n.Bind is null)
         {
-            node = node.Clickable(new HitResult.ButtonHit(n.Id ?? Str(p, "key", null!) ?? action), _ => Run(action));
+            node = node.Clickable(new HitResult.ButtonHit(n.Id ?? Str(p, "key", null!) ?? action), _ => Run(action, n));
         }
         return node;
     }
 
-    private Action? ActionOf(string? action) => action is null ? null : () => Run(action);
+    private Action? ActionOf(string? action, PrototypeNode n) => action is null ? null : () => Run(action, n);
 
-    private void Run(string action)
+    private void Run(string action, PrototypeNode node)
     {
         if (!PrototypeAction.TryParse(action, out var parsed)) return;
+        // The screen on show is the one last built, which is the one whose tree took the press.
+        var screenId = _screenId;
         _state.Apply(parsed);
         _onAction?.Invoke(parsed);
+        if (parsed.Kind == PrototypeActionKind.Call)
+            Called?.Invoke(new PrototypeCall { Name = parsed.Target, NodeId = node.Id, ScreenId = screenId });
     }
 
     // ---- property reading ----
