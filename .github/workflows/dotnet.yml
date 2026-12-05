@@ -128,6 +128,12 @@ jobs:
       env:
         DIR_LIB_REQUIRE_DEBUG_TWIN: 1
       run: dotnet test --project src/DIR.Lib.Tests -c $BUILD_CONF --no-build --filter-method "*DebugTwinNupkg_CarriesItsOwnNamedTargets" --minimum-expected-tests 1
+    # Proves a consumer's compiler loads the HTML generator packed in DIR.Lib (#370): ui/*.html are AdditionalFiles and
+    # Program.cs uses the generated members, with CS8032, CS8784, CS8785 and CS9057 as errors. It restores DIR.Lib and
+    # DIR.Lib.Html from the Release build's pack (bin/Release, see its nuget.config) at the stamped version without the
+    # +sha metadata, into its own obj/packages, emptied of both before each restore, so a re-pack is never served stale.
+    - name: Check the HTML generator in the DIR.Lib package
+      run: dotnet build tools/html-ui-check/HtmlUiCheck.csproj -c $BUILD_CONF -p:DirLibVersion=${VERSION_PREFIX}${VERSION_REV}${VERSION_SUFFIX}
     - name: Upload NuGet package
       uses: actions/upload-artifact@v7
       with:

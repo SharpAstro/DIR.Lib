@@ -16,4 +16,14 @@
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="DIR.Lib.Inspector.IsSupported" Value="$(DirInspectorSupport)" Trim="true" />
   </ItemGroup>
+  <!--
+    HtmlUiGenerator (DIR.Lib 11.122, #370) reads two optional metadata values of each *.html AdditionalFile, Namespace and
+    ClassName, to override the namespace and class name it would otherwise take from RootNamespace and the file name.
+    The compiler hands an analyzer only the metadata a project declares compiler-visible, so they are declared here.
+    (RootNamespace is already compiler-visible in the SDK.)
+  -->
+  <ItemGroup>
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="Namespace" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="ClassName" />
+  </ItemGroup>
 </Project>
