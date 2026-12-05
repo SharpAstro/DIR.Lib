@@ -825,6 +825,14 @@ namespace DIR.Lib.Html
             /// block flow; an inline-level child keeps its own width. A wrap, grid, dock, overlay and modal never need it.</summary>
             private static bool StretchesAcross(HtmlElement parent, TNode parentNode, string? axis, HtmlElement child, TNode cn)
             {
+                // These draw their own box or text at the left of whatever width they get (a link's text, an icon's glyph, a
+                // switch's track, a segmented track's segments), or distort (an image), unlike the browser's stretched element.
+                if (cn.Kind == "icon" || cn.Kind == "image" || cn.Kind == "checkbox" || cn.Kind == "switch" || cn.Kind == "buttonGroup"
+                    || cn.Kind == "segmented" || cn.Kind == "canvas" || cn.Kind == "fill" || cn.Kind == "button" && cn.Props.Any(p => p.Name == "style" && p.Raw == "\"link\""))
+                {
+                    return false;
+                }
+
                 if (cn.Has("width") || cn.Kind == "dock" || cn.Kind == "overlay" || cn.Kind == "modal")
                 {
                     return false;

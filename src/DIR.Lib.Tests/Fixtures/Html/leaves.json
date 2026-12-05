@@ -20,6 +20,7 @@
                 "kind": "hstack",
                 "gap": 8,
                 "align": "center",
+                "width": "star",
                 "children": [
                   { "kind": "icon", "icon": "Pin", "iconSize": 20, "color": "Accent" },
                   { "kind": "text", "text": "Pinned", "tooltip": "Pinned to the top" },
@@ -29,20 +30,22 @@
                 ]
               },
               { "kind": "fill", "minWidth": 200, "minHeight": 60, "width": "star" },
-              { "kind": "markdown", "source": "**Bold** and a *list*" },
+              { "kind": "markdown", "source": "**Bold** and a *list*", "width": "star" },
               {
                 "kind": "hstack",
                 "gap": 8,
+                "width": "star",
                 "children": [
                   { "kind": "button", "text": "Toggle", "action": "toggle:flag", "tooltip": "Flip the flag" },
                   { "kind": "button", "text": "Edit", "action": "set:mode=edit" },
                   { "kind": "button", "text": "Save", "id": "save", "action": "call:saved" }
                 ]
               },
-              { "kind": "text", "text": "Compact layout", "when": "target=compact" },
-              { "kind": "text", "text": "Regular layout", "when": "target=regular" },
+              { "kind": "text", "text": "Compact layout", "when": "target=compact", "width": "star" },
+              { "kind": "text", "text": "Regular layout", "when": "target=regular", "width": "star" },
               {
                 "kind": "vstack",
+                "width": "star",
                 "selectedWhen": "target=compact",
                 "action": "call:pick",
                 "doubleAction": "call:open",
