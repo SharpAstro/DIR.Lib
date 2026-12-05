@@ -200,11 +200,23 @@ public sealed class CssCascadeTests
     [Fact]
     public void ImportantAndUnsupportedSelectors_AreReportedFromTheCascade()
     {
-        var doc = HtmlDocument.Load("<style>\n* { color: red }\np { color: red !important }\n</style><p>x</p>");
+        var doc = HtmlDocument.Load("<style>\na[x] { color: red }\np { color: red !important }\n</style><p>x</p>");
 
         doc.Problems.Count.ShouldBe(2);
-        ShouldBeAt(doc.Problems[0], 2, 1, "*");
+        ShouldBeAt(doc.Problems[0], 2, 1, "a[x]");
         ShouldBeAt(doc.Problems[1], 3, 16, "!important");
         El(doc, "p").Style.ContainsKey("color").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void UniversalSelector_MatchesEveryElement_AndLosesToATypeSelector()
+    {
+        var doc = HtmlDocument.Load("<style>* { color: red; box-sizing: border-box } p { color: blue }</style><p>x</p><div>y</div>");
+
+        doc.Problems.ShouldBeEmpty();
+        El(doc, "p").Style["color"].Text.ShouldBe("blue");
+        El(doc, "div").Style["color"].Text.ShouldBe("red");
+        El(doc, "p").Style["box-sizing"].Text.ShouldBe("border-box");
+        El(doc, "div").Style["box-sizing"].Text.ShouldBe("border-box");
     }
 }

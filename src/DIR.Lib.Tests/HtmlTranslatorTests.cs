@@ -1063,4 +1063,111 @@ public sealed class HtmlTranslatorTests
         Child(root, 1).GetProperty("iconSize").GetDouble().ShouldBe(14);
         Child(root, 2).GetProperty("iconSize").GetDouble().ShouldBe(20);
     }
+
+    private static JsonElement Boxed(string style, string head = "")
+        => Child(Root(Translate(head + Body + "<div style=\"" + style + "\"><p>x</p></div></body>")), 0);
+
+    [Fact]
+    public void ContentBox_WidthAndHeightGainThePadding()
+    {
+        var n = Boxed("width:100px;height:40px;padding:8px");
+
+        n.GetProperty("width").GetDouble().ShouldBe(116);
+        n.GetProperty("height").GetDouble().ShouldBe(56);
+    }
+
+    [Fact]
+    public void ContentBox_WidthAndHeightGainPaddingAndBorder()
+    {
+        var n = Boxed("width:100px;height:40px;padding:8px;border:2px solid #888");
+
+        n.GetProperty("width").GetDouble().ShouldBe(120);
+        n.GetProperty("height").GetDouble().ShouldBe(60);
+    }
+
+    [Fact]
+    public void ContentBox_ABorderColourWithNoWidthCountsOne()
+    {
+        Boxed("width:100px;border-color:#888").GetProperty("width").GetDouble().ShouldBe(102);
+        Boxed("width:100px;border:none").GetProperty("width").GetDouble().ShouldBe(100);
+    }
+
+    [Fact]
+    public void ContentBox_UnevenAxesUseTheirOwnPadding()
+    {
+        var n = Boxed("width:100px;height:40px;padding:4px 10px");
+
+        n.GetProperty("width").GetDouble().ShouldBe(120);
+        n.GetProperty("height").GetDouble().ShouldBe(48);
+    }
+
+    [Fact]
+    public void BorderBox_KeepsTheLengthAsWritten()
+    {
+        var n = Boxed("box-sizing:border-box;width:100px;height:40px;padding:8px;border:2px solid #888");
+
+        n.GetProperty("width").GetDouble().ShouldBe(100);
+        n.GetProperty("height").GetDouble().ShouldBe(40);
+    }
+
+    [Fact]
+    public void UniversalReset_MakesEveryElementBorderBox()
+    {
+        var n = Boxed("width:100px;padding:8px", "<style>* { box-sizing: border-box; }</style>");
+
+        n.GetProperty("width").GetDouble().ShouldBe(100);
+    }
+
+    [Fact]
+    public void BoxSizing_IsNotInherited()
+    {
+        var n = Boxed("width:100px;padding:8px", "<style>body { box-sizing: border-box; }</style>");
+
+        n.GetProperty("width").GetDouble().ShouldBe(116);
+    }
+
+    [Fact]
+    public void BoxSizing_UnknownValueIsAProblemAtTheValue()
+    {
+        var html = Body + "<div style=\"box-sizing:padding-box;width:10px\"><p>x</p></div></body>";
+        var t = HtmlPrototype.Translate(html);
+
+        t.Problems.ShouldContain(p => p.Subject == "box-sizing" && p.Column == Col(html, "padding-box"), string.Join("; ", t.Problems));
+    }
+
+    [Fact]
+    public void ContentBox_DockPinnedSideTakesItsFoldedSize()
+    {
+        var doc = Translate(Body + "<div data-dock><div data-side=\"left\" style=\"width:90px;padding:12px\"><p>l</p></div>"
+            + "<div data-side=\"top\" style=\"height:32px;padding:6px 0\"><p>t</p></div><div><p>fill</p></div></div></body>");
+
+        var dock = Child(Root(doc), 0);
+        Child(dock, 0).GetProperty("size").GetDouble().ShouldBe(114);
+        Child(dock, 1).GetProperty("size").GetDouble().ShouldBe(44);
+    }
+
+    [Fact]
+    public void ContentBox_LeavesAutoStarFlexGrowBodyAlone()
+    {
+        Str(Boxed("width:auto;padding:8px"), "width").ShouldBe("auto");
+        Str(Boxed("width:100%;padding:8px"), "width").ShouldBe("star");
+        var row = Child(Root(Translate("<html>" + Body + "<div style=\"display:flex\"><div style=\"flex-grow:1;padding:8px\"><p>x</p></div></div></body></html>")), 0);
+        Str(Child(row, 0), "width").ShouldStartWith("star");
+        var doc = Translate("<html><body style=\"width:360px;height:640px;padding:10px\"><p>x</p></body></html>");
+        doc.GetProperty("width").GetDouble().ShouldBe(360);
+        doc.GetProperty("height").GetDouble().ShouldBe(640);
+    }
+
+    [Fact]
+    public void BoxSizingReset_OnEveryElementForm_IsNeverAProblem()
+    {
+        var html = "<html><head><style>* { box-sizing: border-box; }</style></head><body style=\"width:360px;height:640px\">"
+            + "<section data-screen=\"a\" id=\"a\"><div data-dock><div data-side=\"left\" style=\"width:90px\"><p>l</p></div><div>"
+            + "<select name=\"s\"><option>one</option><option>two</option></select>"
+            + "<label for=\"s\">pick</label><img src=\"x.png\" width=\"10\" height=\"10\"><canvas width=\"10\" height=\"10\"></canvas>"
+            + "</div></div></section></body></html>";
+        var t = HtmlPrototype.Translate(html);
+
+        t.Problems.Where(p => p.Subject == "box-sizing").ShouldBeEmpty(string.Join("; ", t.Problems));
+    }
 }

@@ -81,7 +81,7 @@
               {
                 "kind": "vstack",
                 "side": "top",
-                "size": 32,
+                "size": 44,
                 "padding": 6,
                 "background": "HeaderBg",
                 "children": [ { "kind": "text", "text": "Top bar" } ]
@@ -89,7 +89,7 @@
               {
                 "kind": "vstack",
                 "side": "left",
-                "size": 90,
+                "size": 102,
                 "padding": 6,
                 "background": "PanelBg",
                 "children": [ { "kind": "text", "text": "Side" } ]
@@ -97,7 +97,7 @@
               {
                 "kind": "vstack",
                 "side": "bottom",
-                "size": 30,
+                "size": 42,
                 "padding": 6,
                 "background": "HeaderBg",
                 "children": [ { "kind": "button", "text": "Next", "style": "link", "action": "goto:overlay" } ]
@@ -164,8 +164,8 @@
               },
               {
                 "kind": "vstack",
-                "width": 240,
-                "height": 90,
+                "width": 266,
+                "height": 116,
                 "padding": 12,
                 "background": "PanelBg",
                 "border": "Separator",

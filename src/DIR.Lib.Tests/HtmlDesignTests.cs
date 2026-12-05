@@ -8,7 +8,7 @@ namespace DIR.Lib.Tests;
 /// <summary>
 /// Two real designs (DSN-1 v2 and DSN-5 v1, copied unchanged from the designs folder) written in HTML: each loads from the
 /// HTML and from the JSON with no problem, and every screen renders pixel for pixel the same from both, in a dark and a
-/// light palette, and is not one flat colour. A difference is a translator form to fix, never an edit to the copied JSON.
+/// light palette, and is not one flat colour. A difference is a translator form to fix, never an edit to the copied JSON. Each HTML carries <c>* { box-sizing: border-box; }</c> (#378): the JSON is the original design, whose sizes include their padding, and a browser's default would add it.
 /// </summary>
 public sealed class HtmlDesignTests
 {

@@ -491,7 +491,7 @@ namespace DIR.Lib.Html
 
                     foreach (var kv in body.Style)
                     {
-                        if (kv.Value.Inherited || kv.Key == "width" || kv.Key == "height" || Array.IndexOf(TextProps, kv.Key) >= 0)
+                        if (kv.Value.Inherited || kv.Key == "width" || kv.Key == "height" || kv.Key == "box-sizing" || Array.IndexOf(TextProps, kv.Key) >= 0)
                         {
                             continue;
                         }
@@ -2220,6 +2220,21 @@ namespace DIR.Lib.Html
                     }
                 }
 
+                var borderBox = false;
+                if (s.TryGetValue("box-sizing", out var bsz))
+                {
+                    var bszv = bsz.Text.Trim().ToLowerInvariant();
+                    if (bszv == "border-box")
+                    {
+                        borderBox = true;
+                    }
+                    else if (bszv != "content-box")
+                    {
+                        Problem(bsz.ValuePos, "box-sizing", "box-sizing '" + bsz.Text.Trim() + "' is not content-box or border-box");
+                    }
+                }
+
+                var lengthDims = new List<string>();
                 foreach (var dim in new[] { "width", "height" })
                 {
                     if (s.TryGetValue(dim, out var sv))
@@ -2246,6 +2261,7 @@ namespace DIR.Lib.Html
                         else if (Len(sv, out var px))
                         {
                             tn.Set(dim, Num(px), sv.Pos);
+                            lengthDims.Add(dim);
                         }
                     }
                 }
@@ -2266,6 +2282,20 @@ namespace DIR.Lib.Html
                 }
 
                 Border(tn, s);
+                if (!borderBox)
+                {
+                    // CSS's default box-sizing: a set length is the content box, so padding and the drawn border go outside it.
+                    foreach (var dim in lengthDims)
+                    {
+                        var length = tn.Props.First(p => p.Name == dim);
+                        var extra = ContentBoxExtra(tn, dim == "width");
+                        if (extra != 0 && double.TryParse(length.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var lv))
+                        {
+                            tn.Set(dim, Num(lv + extra), length.Pos);
+                        }
+                    }
+                }
+
                 if (s.TryGetValue("border-radius", out var br))
                 {
                     var parts = Split(br.Text);
@@ -2498,6 +2528,33 @@ namespace DIR.Lib.Html
                 {
                     tn.Set("paddingY", Num(vertical), sv.Pos);
                 }
+            }
+
+            /// <summary>The padding on both sides of an axis plus the drawn border on both sides, from what was emitted.</summary>
+            private static double ContentBoxExtra(TNode tn, bool horizontal)
+            {
+                double Read(string name)
+                {
+                    var prop = tn.Props.FirstOrDefault(p => p.Name == name);
+                    return prop != null && double.TryParse(prop.Raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : -1;
+                }
+
+                var pad = Math.Max(Read("padding"), 0);
+                var padAxis = pad;
+                if (!horizontal)
+                {
+                    var py = Read("paddingY");
+                    padAxis = py >= 0 ? py : pad;
+                }
+
+                var border = 0.0;
+                if (tn.Has("border"))
+                {
+                    var bw = Read("borderWidth");
+                    border = bw >= 0 ? bw : 1;
+                }
+
+                return padAxis * 2 + border * 2;
             }
 
             private void Border(TNode tn, Dictionary<string, StyleValue> s)

@@ -99,6 +99,7 @@ Any other property is a problem. A value is read as below; anything else is a pr
 | `position` | `relative` on an overlay, `absolute` on its second child; anywhere else a problem |
 | `inset` | `0` (or `0px`) on an overlay's second child; any other value is a problem |
 | `flex-grow` | a number of zero or more, in a flex parent (not a wrapping one); the child's width (row) or height (column) becomes `star:<n>` |
+| `box-sizing` | `content-box` (the default) or `border-box`; it applies to its own element only. Any other value is a problem at the value. See Sizing below |
 | `justify-content` | `start`, `flex-start`, `center`, `end`, `flex-end`, `space-between`; needs `display:flex` |
 | `align-items` | `start`, `flex-start`, `center`, `end`, `flex-end`; `stretch` on a column only (a row centres, so `stretch` there is a problem); needs `display:flex` |
 | `width` | a length, `auto` or `100%` (`star`: the cross-axis fill; along a flex parent's main axis a problem, use `flex-grow`) |
@@ -190,7 +191,7 @@ Each is a problem at its line and column, not dropped: the prototype kinds `tabs
 
 Type, class and id selectors, compounds of them (`button.tool`), the descendant (space) and child (`>`) combinators,
 comma lists, and `:hover` on the last compound. Specificity and source order decide as in CSS; the `style` attribute wins;
-the inherited properties above pass from parent to child. The universal and attribute selectors, sibling combinators,
+the inherited properties above pass from parent to child. The universal selector `*` is accepted alone, leading a compound (`*.a`, `*#x`, `*:hover`) and as any part with combinators (`.a > *`, `* .b`); it adds nothing to specificity, so `* { box-sizing: border-box; }` is the usual reset and any type selector beats it. `a*` stays malformed. The attribute selector, sibling combinators,
 other pseudo-classes and pseudo-elements, `@` rules and `!important` are problems.
 
 ## Colours and units
@@ -259,6 +260,7 @@ emits no source:
 - A modal's `dialog` is drawn as the card of an always-modal layer, not as the browser's top-layer `<dialog>` with its own backdrop.
 - There is no margin, float, other position, other percentage or `em`: spacing is `gap` and `padding`.
 - An empty `div` is a spacer (or a box with a background): it takes no space of its own unless it has a `width`, `height` or `flex-grow`. An empty `div` that declares `display:flex` or `display:grid` stays that container, with no children.
+- **Sizing is content-box, as CSS's default.** An authored `width` or `height` given as a length is the content, so the translator adds the padding on both sides of that axis (horizontal padding for width, vertical for height) and the drawn border width on both sides (the `border` width, 1 when a colour is drawn without one, 0 with none). A dock side's `size` comes from that folded length. `box-sizing:border-box` (on the element, or for all by `* { box-sizing: border-box; }`) keeps the length as written. Left as written under either: `auto`, `100%` / star and the star a `flex-grow` sets (a browser overflows with `width:100%` plus padding, and reproducing an overflow is not the goal), the body's `width` and `height` (the document's size), the `width` and `height` attributes of `img` and `canvas`, and the widths the translator gives an unsized control itself (range 130, text 170, progress 160, select as wide as its widest option).
 - `width:100%` or `height:100%` is `star`, so it fills what is left across the parent's axis; along a flex parent's main axis a browser would overflow, so the translator asks for `flex-grow` instead, and in a wrap, which takes no stretch, either is a problem.
 
 ## Two more rules the translator enforces

@@ -37,7 +37,7 @@
                 "padding": 12,
                 "background": "PanelBg",
                 "side": "left",
-                "size": 150,
+                "size": 174,
                 "children": [
                   { "kind": "button", "text": "Camera", "style": "link", "action": "goto:camera" },
                   { "kind": "button", "text": "Session", "style": "link", "action": "goto:session" }
@@ -151,7 +151,7 @@
                 "padding": 12,
                 "background": "PanelBg",
                 "side": "left",
-                "size": 150,
+                "size": 174,
                 "children": [
                   { "kind": "button", "text": "Camera", "style": "link", "action": "goto:camera" },
                   { "kind": "button", "text": "Session", "style": "link", "action": "goto:session" }
