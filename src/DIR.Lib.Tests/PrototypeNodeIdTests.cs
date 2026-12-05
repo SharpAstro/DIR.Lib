@@ -52,7 +52,7 @@ public class PrototypeNodeIdTests
         keyFirst.Problems.ShouldHaveSingleItem().Path.ShouldBe("$.screens[0].root.children[1].id");
 
         var idFirst = Load(Pair("""{ "kind": "text", "text": "a", "id": "k" }""", """{ "kind": "text", "text": "b", "key": "k" }"""));
-        idFirst.Problems.ShouldHaveSingleItem().Path.ShouldBe("$.screens[0].root.children[1].key");
+        idFirst.Problems.ShouldHaveSingleItem().Path.ShouldBe("$.screens[0].root.children[0].id");
     }
 
     [Fact]

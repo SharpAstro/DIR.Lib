@@ -314,6 +314,43 @@ public sealed class PrototypeTreeTests
     }
 
     [Fact]
+    public void ACallOnAModalScrimReportsWithTheModalsIdAndTheScreen()
+    {
+        var calls = new List<PrototypeCall>();
+        var builder = new PrototypeTreeBuilder(PrototypeKit.Theme, new PrototypeState());
+        builder.Called += calls.Add;
+        var open = builder.Build(PrototypeKit.Screen("""
+            { "kind": "modal", "id": "dlg", "action": "call:dismiss", "children": [
+              { "kind": "text", "text": "page" },
+              { "kind": "text", "text": "card" } ] }
+            """)).ShouldBeOfType<Node.Overlay>();
+        open.OnDismiss.ShouldNotBeNull();
+        open.OnDismiss!();
+        var call = calls.ShouldHaveSingleItem();
+        call.Name.ShouldBe("dismiss");
+        call.NodeId.ShouldBe("dlg");
+    }
+
+    [Fact]
+    public void TheBuildersCalledEventReportsACallAndChangesNoState()
+    {
+        var state = new PrototypeState();
+        var calls = new List<PrototypeCall>();
+        var builder = new PrototypeTreeBuilder(PrototypeKit.Theme, state);
+        builder.Called += calls.Add;
+        var tree = builder.Build(PrototypeKit.Screen("""
+            { "kind": "vstack", "children": [
+              { "kind": "text", "id": "go", "text": "a", "action": "call:go" },
+              { "kind": "text", "text": "b", "action": "call:anon" } ] }
+            """));
+        var items = ((Node.Stack)tree).Children;
+        items[0].OnClick!(InputModifier.None);
+        items[1].OnClick!(InputModifier.None);
+        calls.Select(c => (c.Name, c.NodeId)).ShouldBe([("go", (string?)"go"), ("anon", null)]);
+        state.Get("go").ShouldBeNullOrEmpty();
+    }
+
+    [Fact]
     public void ABoundTextInputKeepsOneStateAcrossBuildsAndWritesTheState()
     {
         var state = new PrototypeState();

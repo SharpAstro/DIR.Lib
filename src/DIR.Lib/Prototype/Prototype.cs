@@ -47,6 +47,7 @@ public static partial class Prototype
         private HashSet<string> _keys = [];
         private Dictionary<string, string> _keyOwners = new(StringComparer.Ordinal);
         private Dictionary<string, string> _idOwners = new(StringComparer.Ordinal);
+        private Dictionary<string, string> _idPaths = new(StringComparer.Ordinal);
         private List<(string Target, string Path)> _currentGotos = [];
 
         private void Add(string path, string message) => Problems.Add(new PrototypeProblem { Path = path, Message = message });
@@ -225,6 +226,7 @@ public static partial class Prototype
             _keys = new HashSet<string>(StringComparer.Ordinal);
             _keyOwners = new Dictionary<string, string>(StringComparer.Ordinal);
             _idOwners = new Dictionary<string, string>(StringComparer.Ordinal);
+            _idPaths = new Dictionary<string, string>(StringComparer.Ordinal);
             _currentGotos = [];
             _gotos.Add(_currentGotos);
 
@@ -397,7 +399,8 @@ public static partial class Prototype
             {
                 _keyOwners.TryAdd(nodeKey, path);
                 if (_idOwners.TryGetValue(nodeKey, out var idOwner) && idOwner != path)
-                    Add(keyPath!, $"key '{nodeKey}' is also the id of another node on this screen");
+                    // Reported at the id's path, as when the key comes first, so one clash has one address.
+                    Add(_idPaths[nodeKey], $"id '{nodeKey}' is also the key of another node on this screen");
             }
 
             return new PrototypeNode
@@ -444,7 +447,8 @@ public static partial class Prototype
             if (v.ValueKind != JsonValueKind.String) { Add(pp, "expected a string"); return null; }
             var id = v.GetString()!;
             if (!PrototypeVocabulary.IsNodeId(id)) { Add(pp, $"invalid id '{id}': an id is letters, digits, '-' and '_'"); return null; }
-            if (!_idOwners.TryAdd(id, nodePath)) Add(pp, $"duplicate id '{id}' on this screen");
+            if (_idOwners.TryAdd(id, nodePath)) _idPaths[id] = pp;
+            if (_idOwners[id] != nodePath) Add(pp, $"duplicate id '{id}' on this screen");
             else if (_keyOwners.TryGetValue(id, out var keyOwner) && keyOwner != nodePath)
                 Add(pp, $"id '{id}' is also the key of another node on this screen");
             return id;
