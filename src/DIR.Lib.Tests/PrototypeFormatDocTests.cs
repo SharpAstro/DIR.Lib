@@ -106,4 +106,23 @@ public sealed class PrototypeFormatDocTests
         result.Problems.ShouldBeEmpty();
         result.Document!.Screens.Length.ShouldBe(2);
     }
+
+    [Fact]
+    public void TheActionBulletNamesEveryActionKindAndOnlyThose()
+    {
+        var bullet = DocLines().Single(l => l.StartsWith("- `action`:", StringComparison.Ordinal));
+        foreach (var kind in Enum.GetValues<PrototypeActionKind>())
+        {
+            var word = kind.ToString().ToLowerInvariant() + ":";
+            bullet.ShouldContain("`" + word, customMessage: kind + " is not named in the action bullet");
+            var sample = word + (kind == PrototypeActionKind.Set ? "x=y" : "x");
+            PrototypeAction.TryParse(sample, out var parsed).ShouldBeTrue(sample);
+            parsed.Kind.ShouldBe(kind);
+        }
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(bullet, "`([a-z]+):([^`]*)`"))
+        {
+            var sample = m.Groups[1].Value + ":" + System.Text.RegularExpressions.Regex.Replace(m.Groups[2].Value, "<[a-z]+>", "x");
+            PrototypeAction.TryParse(sample, out _).ShouldBeTrue("the doc names '" + m.Value + "' but it does not parse");
+        }
+    }
 }

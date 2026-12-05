@@ -248,7 +248,7 @@ public sealed class PrototypeLoaderTests
             "$.screens[0].root.children[3].face: " + Problems(Doc(Screen("a", """{ "kind": "text", "text": "x", "face": "serif" }"""))).Single().Split(": ", 2)[1],
             "$.screens[0].root.children[3].style: " + Problems(Doc(Screen("a", """{ "kind": "text", "text": "x", "style": "big" }"""))).Single().Split(": ", 2)[1],
             "$.screens[0].root.children[4].selectedWhen: when is a state equality: <name>=<value>",
-            "$.screens[0].root.children[4].doubleAction: unknown action 'jump:x': use goto:<screen>, set:<name>=<value> or toggle:<name>",
+            "$.screens[0].root.children[4].doubleAction: unknown action 'jump:x': use goto:<screen>, set:<name>=<value>, toggle:<name> or call:<name>",
         ]);
     }
 
@@ -263,7 +263,7 @@ public sealed class PrototypeLoaderTests
     public void AMalformedActionIsReported()
     {
         Problems(Doc(Screen("a", """{ "kind": "spacer", "action": "fly:away" }""")))
-            .ShouldBe(["$.screens[0].root.action: unknown action 'fly:away': use goto:<screen>, set:<name>=<value> or toggle:<name>"]);
+            .ShouldBe(["$.screens[0].root.action: unknown action 'fly:away': use goto:<screen>, set:<name>=<value>, toggle:<name> or call:<name>"]);
     }
 
     [Fact]
