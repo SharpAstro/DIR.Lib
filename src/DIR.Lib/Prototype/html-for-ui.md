@@ -100,7 +100,7 @@ Any other property is a problem. A value is read as below; anything else is a pr
 | `inset` | `0` (or `0px`) on an overlay's second child; any other value is a problem |
 | `flex-grow` | a number of zero or more, in a flex parent (not a wrapping one); the child's width (row) or height (column) becomes `star:<n>` |
 | `justify-content` | `start`, `flex-start`, `center`, `end`, `flex-end`, `space-between`; needs `display:flex` |
-| `align-items` | `start`, `flex-start`, `center`, `end`, `flex-end`; needs `display:flex` |
+| `align-items` | `start`, `flex-start`, `center`, `end`, `flex-end`; `stretch` on a column only (a row centres, so `stretch` there is a problem); needs `display:flex` |
 | `width` | a length, `auto` or `100%` (`star`: the cross-axis fill; along a flex parent's main axis a problem, use `flex-grow`) |
 | `height` | a length, `auto` or `100%`, as `width` |
 | `padding` | one value, or a vertical and a horizontal one (`paddingY` and `padding`); uneven sides are a problem |
@@ -246,7 +246,8 @@ emits no source:
 
 ## Where it differs from a browser
 
-- A container is a `vstack`: block flow stacks its children and each is as wide as its content, not as the page.
+- A container is a `vstack`. A child of a flex column with no `width`, and no `align-items` saying otherwise, stretches across it, as CSS does (`align-items` defaults to `stretch`): the translator emits `width: star` on it, so a field row in a column is as wide as the column and `justify-content:end` on that row right-aligns its children. `align-items` `start`, `flex-start`, `center`, `end` or `flex-end` on the column turns that off, and a `width`, `width:100%` or `flex-grow` on the child is kept as written. In block flow (no `display:flex` or `grid`), block-level children (`div`, `section`, `header`, `footer`, `nav`, `main`, `p`, `h1` to `h3`, `pre`) stretch the same way, and inline-level ones (`span`, `label`, `a`, `button`, `img`, `i`, `input`, `select`, `progress`, `canvas`) keep their own width, as in a line of text. A wrap's children never stretch, and a dock, overlay and modal already fill theirs.
+- A link, an icon, an image, a switch, a checkbox, a button group and a segmented control keep their own width in a column even though a browser would stretch the element: the themed control draws its text or track at its left edge, so a stretched link's text would not sit where the browser's does, and an image would distort.
 - A flex row (`hstack`) centres its children across the row, so `align-items` omitted is `center`; a browser's default is `stretch`.
 - `flex-grow` on a child sets its size along the axis, as the prototype format's star sizes do; `justify-content` has no
   effect where a child grows, as in CSS.

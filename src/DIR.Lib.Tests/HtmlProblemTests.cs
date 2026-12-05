@@ -425,4 +425,17 @@ public sealed class HtmlProblemTests
 
     [Fact]
     public void SwitchWithAnotherRole() => AtNeedle("<input type=\"checkbox\" role=\"button\" name=\"a\">", "button", "role");
+
+    [Fact]
+    public void AlignItemsStretchOnARowIsAProblemThatSaysARowCentres()
+    {
+        var t = HtmlPrototype.Translate(Body + "\n<div style=\"display:flex;align-items:stretch\"><span>a</span></div>");
+
+        t.Json.ShouldBeNull();
+        t.Problems.Any(p => p.Line == 2 && p.Subject == "align-items" && p.Message.Contains("a row centres")).ShouldBeTrue(string.Join("; ", t.Problems));
+    }
+
+    [Fact]
+    public void AlignItemsStretchOnAColumnIsNotAProblem()
+        => HtmlPrototype.Translate(Body + "\n<div style=\"display:flex;flex-direction:column;align-items:stretch\"><span>a</span></div></body>").Problems.ShouldBeEmpty();
 }
