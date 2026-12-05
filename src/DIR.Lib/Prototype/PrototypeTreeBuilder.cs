@@ -123,7 +123,8 @@ public sealed class PrototypeTreeBuilder
         if (!_state.WhenHolds(n.When)) return null;
 
         var node = BuildKind(n);
-        return ApplyCommon(n, node);
+        node = ApplyCommon(n, node);
+        return n.Id is { } id ? node.WithId(id) : node;
     }
 
     private Node BuildNode(PrototypeNode n, Node fallback) => BuildNode(n) ?? fallback;
@@ -302,7 +303,7 @@ public sealed class PrototypeTreeBuilder
         var text = Str(p, "text", "");
         var action = n.Action;
         Action click = action is null ? static () => { } : () => Run(action);
-        HitResult hit = new HitResult.ButtonHit(Str(p, "key", null!) ?? action ?? text);
+        HitResult hit = new HitResult.ButtonHit(n.Id ?? Str(p, "key", null!) ?? action ?? text);
         var style = Str(p, "style", "standard");
         if (style == "link") return B.Hyperlink(text, click, _theme, hit: hit);
         var kind = style switch { "accent" => ButtonKind.Accent, "subtle" => ButtonKind.Subtle, _ => ButtonKind.Standard };
@@ -677,13 +678,13 @@ public sealed class PrototypeTreeBuilder
             // The painter registers a region only for a node with a hit, so a node that has a doubleAction and no
             // click of its own is given one, or the double-click would reach nothing.
             if (node.Hit is null && n.Kind is not ("treeRow" or "tableRow"))
-                node = node.Clickable(new HitResult.ButtonHit(Str(p, "key", null!) ?? dbl));
+                node = node.Clickable(new HitResult.ButtonHit(n.Id ?? Str(p, "key", null!) ?? dbl));
         }
 
         // A modal's action is its scrim dismissal, and a bound input owns its own press.
         if (n.Action is { } action && n.Kind is not ("modal" or "button" or "treeRow" or "tableRow") && n.Bind is null)
         {
-            node = node.Clickable(new HitResult.ButtonHit(Str(p, "key", null!) ?? action), _ => Run(action));
+            node = node.Clickable(new HitResult.ButtonHit(n.Id ?? Str(p, "key", null!) ?? action), _ => Run(action));
         }
         return node;
     }

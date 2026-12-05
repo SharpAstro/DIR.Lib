@@ -394,6 +394,15 @@ public abstract partial record Node
     /// measure context says <see cref="IMeasureContext{T}.IsCellGrid"/>, and is ignored elsewhere. See <see cref="Node.CellForm"/>.</summary>
     public Node OrInCells(Node cell) => this with { CellForm = cell };
 
+    /// <summary>Names this node, and its <see cref="Node.NarrowForm"/> and <see cref="Node.CellForm"/> too, so whichever form
+    /// the engine arranges carries the id. See <see cref="Node.Id"/>.</summary>
+    public Node WithId(string id) => this with
+    {
+        Id = id,
+        NarrowForm = NarrowForm?.WithId(id),
+        CellForm = CellForm?.WithId(id),
+    };
+
     /// <summary>
     /// Extra main-axis space before this child in a flow, suppressed when it starts a line. See
     /// <see cref="LeadingGap"/>.
