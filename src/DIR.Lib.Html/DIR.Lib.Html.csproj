@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.0 so the #370 source generator can load it inside the compiler. net10.0 is built
+         only so the AOT analyzers (IsAotCompatible) check the same code. This project must never
+         reference DIR.Lib: the compiler cannot load the net10.0 DIR.Lib. -->
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+    <LangVersion>13</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net10.0'">true</IsAotCompatible>
+    <RootNamespace>DIR.Lib.Html</RootNamespace>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageID>DIR.Lib.Html</PackageID>
+    <Description>Hand-written, AOT-safe reader for a well-formed HTML and CSS subset: element tree with line and column positions, the CSS cascade (selectors, specificity, inheritance, style attribute) and colour and length value readers. No dependencies.</Description>
+    <PackageTags>html css parser cascade selectors specificity aot netstandard</PackageTags>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/SharpAstro/DIR.Lib.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DIR.Lib" />
+    <InternalsVisibleTo Include="DIR.Lib.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>
