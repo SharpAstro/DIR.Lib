@@ -767,7 +767,8 @@ namespace DIR.Lib.Html
                     return Special(el, form, parentAxis, screenRoot);
                 }
 
-                if (!screenRoot && el.Name == "div" && el.Children.All(c => c is HtmlText bt && IsBlank(bt.Text)))
+                if (!screenRoot && el.Name == "div" && el.Children.All(c => c is HtmlText bt && IsBlank(bt.Text))
+                    && !(el.Style.TryGetValue("display", out var dsp) && (dsp.Text.Trim() == "flex" || dsp.Text.Trim() == "grid")))
                 {
                     return Spacer(el, parentAxis);
                 }
@@ -1597,7 +1598,7 @@ namespace DIR.Lib.Html
                 // Restates PrototypeTargets.StateName in DIR.Lib (this assembly cannot reference it): Prototype.Load
                 // rejects a bind to the read-only 'target' state, so a build-time translation must too.
                 // The loader's other bind rules: the name shape (checked below), and that only kinds with a bind take one
-                // (textInput and checkbox, the only kinds emitted here, both do). The id-equals-key rule cannot fail
+                // (textInput, checkbox, dropdown, slider, switch, buttonGroup and segmented all bind). The id-equals-key rule cannot fail
                 // because this translator emits no keys.
                 if (v == "target")
                 {
@@ -1857,7 +1858,7 @@ namespace DIR.Lib.Html
                 return true;
             }
 
-            private static string? FormOf(HtmlElement el)
+            private string? FormOf(HtmlElement el)
             {
                 if (el.Attr("data-dock") != null)
                 {
@@ -1869,7 +1870,7 @@ namespace DIR.Lib.Html
                     return "overlay";
                 }
 
-                var kids = Kids(el);
+                var kids = Kids(el).Where(c => !_consumed.Contains(c)).ToList();
                 if (kids.Count == 2 && kids[1].Name == "dialog")
                 {
                     return "modal";
@@ -2021,6 +2022,12 @@ namespace DIR.Lib.Html
 
             private void Modal(TNode node, HtmlElement el, List<HtmlElement> kids)
             {
+                if (kids.Count != 2 || kids[1].Name != "dialog")
+                {
+                    Problem(el.Pos, el.Name, "a modal takes two element children, the layer and a dialog, found " + kids.Count.ToString(CultureInfo.InvariantCulture));
+                    return;
+                }
+
                 var layer = Translate(kids[0], null);
                 if (layer != null)
                 {
