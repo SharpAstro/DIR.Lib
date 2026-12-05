@@ -212,7 +212,6 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
     {
         var members = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            [className] = "the class itself",
             ["PrototypeJson"] = "the generated PrototypeJson constant",
             ["Document"] = "the generated Document property",
             ["Screens"] = "the generated Screens class",
@@ -244,6 +243,9 @@ public sealed class HtmlUiGenerator : IIncrementalGenerator
                 scope[name] = what;
             }
         }
+
+        // A member cannot take the name of its own class (CS0542), so the class is claimed like any other name.
+        Claim(className, "The class", default, members);
 
         var screens = new Dictionary<string, string>(StringComparer.Ordinal) { ["Screens"] = "the Screens class" };
         foreach (var s in translation.Screens)
