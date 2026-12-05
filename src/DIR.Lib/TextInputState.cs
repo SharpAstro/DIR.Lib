@@ -29,8 +29,38 @@ public class TextInputState
     /// </summary>
     public virtual bool IsMultiLine => false;
 
-    /// <summary>The current text content.</summary>
-    public string Text { get; set; } = "";
+    private string _text = "";
+    private long _textVersion;
+
+    /// <summary>
+    /// The current text content. A <see cref="TextEditorState"/> holds its text in a <see cref="TextBuffer"/> and
+    /// builds this string from it on first read after an edit, so a host following a large document reads the buffer
+    /// by line or range instead.
+    /// </summary>
+    public string Text
+    {
+        get => GetText();
+        set => SetText(value ?? "");
+    }
+
+    /// <summary>Reads <see cref="Text"/>: the field's own string here, the buffer's text in an editor.</summary>
+    private protected virtual string GetText() => _text;
+
+    /// <summary>Writes <see cref="Text"/>, as a host assigning it does.</summary>
+    private protected virtual void SetText(string value)
+    {
+        _text = value;
+        _textVersion++;
+    }
+
+    /// <summary>The length of <see cref="Text"/>, without building it.</summary>
+    internal virtual int TextLength => _text.Length;
+
+    /// <summary>Changes whenever the text does, so a caller can tell an edit happened without comparing strings.</summary>
+    internal virtual long TextVersion => _textVersion;
+
+    /// <summary>The selected text, read without building <see cref="Text"/> where the field can.</summary>
+    internal virtual string SelectedText => Text[SelectionStart..SelectionEnd];
 
     /// <summary>
     /// A password field: the value is drawn as bullets and kept off the clipboard. <see cref="Text"/> still
@@ -291,10 +321,10 @@ public class TextInputState
     /// </summary>
     public void SelectAll()
     {
-        if (Text.Length > 0)
+        if (TextLength > 0)
         {
             SelectionAnchor = 0;
-            CursorPos = Text.Length;
+            CursorPos = TextLength;
         }
     }
 
@@ -320,7 +350,7 @@ public class TextInputState
             ClearSelection();
         }
 
-        CursorPos = Math.Clamp(index, 0, Text.Length);
+        CursorPos = Math.Clamp(index, 0, TextLength);
     }
 
     /// <summary>

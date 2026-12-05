@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Measures the text storage under the editor (DIR.Lib #270), not a test and not part of DIR.Lib.sln: one string
+    with snapshot undo (the editor before #270), a gap buffer with a gap-buffered line index (Scintilla's design) and
+    DIR.Lib's TextBuffer piece tree, on documents of 1 thousand, 100 thousand and 1 million lines. Prints a Markdown
+    table: load, typing at the start, middle and end, finding line N, and 200 undo steps with the memory they hold.
+    Run with dotnet run, project tools/text-buffer-bench, configuration Release.
+    Sits outside src/ so Central Package Management does not apply.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DIR.Lib/DIR.Lib.csproj" />
+  </ItemGroup>
+
+</Project>

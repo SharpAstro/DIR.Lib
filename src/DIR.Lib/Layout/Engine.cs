@@ -1802,13 +1802,16 @@ public static class Engine
         var width = node.Width.IsFixed ? Extent(ctx, node, node.Width.Value, Axis.Horizontal, ExtentKind.Fixed) : available.Width;
         var wrapWidth = float.CreateChecked(width - insetX);
 
-        var text = state.Text.Length > 0 ? state.Text : state.Placeholder;
         var lines = 1;
         if (lineHeight > 0f)
         {
-            lines = new TextEditorLayout(text, wrapWidth,
-                span => float.CreateChecked(ctx.MeasureText(span, fontSize).Width), lineHeight)
-                .VisibleLines(state.MinLines, state.MaxLines);
+            // The buffer itself, not its string: a large document is laid out lazily, so a box bounded by MaxLines wraps at
+            // most that many lines here, whatever the document's length.
+            TextMeasure measure = span => float.CreateChecked(ctx.MeasureText(span, fontSize).Width);
+            var layout = state.Buffer.Length > 0
+                ? new TextEditorLayout(state.Buffer, wrapWidth, measure, lineHeight)
+                : new TextEditorLayout(state.Placeholder, wrapWidth, measure, lineHeight);
+            lines = layout.VisibleLines(state.MinLines, state.MaxLines);
         }
 
         // Whole pixels tall, rounded up, so the paint's text area (the box less its integer paddings) holds every
