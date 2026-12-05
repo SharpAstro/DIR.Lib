@@ -182,7 +182,7 @@ namespace DIR.Lib
                 signature = signature with { Caret = 1 };
             }
 
-            if (n.BorderStyle is { } border)
+            if (n.BorderStyle is { } border && !node.BorderDropped)
             {
                 signature = signature with { Border = border };
             }

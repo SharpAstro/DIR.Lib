@@ -9,6 +9,18 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.118
+
+Additive. Closes #358 (and its deferral cards #359, #360).
+
+- A bordered node whose rect cannot hold its border around one cell of content gives the border's room to its children on a character-cell grid (`IMeasureContext<T>.IsCellGrid`), per axis: the rows of a Top/Bottom ring when the node is fewer than three rows (one with a single side), the columns of a Left/Right one when it is too narrow. The case: `Builder.Button` at a 28-unit button height is one row in a pixel-authored terminal tree, the ring was a cell a side, and its label was arranged in zero rows, so only `╭──────╮` was drawn. An off `Builder.Chip` is the same. The other axis keeps its reservation, so a one-row button's label keeps the columns either side that the measure counted.
+- New init-only `ArrangedNode<T>.BorderDropped` (constructor and `Deconstruct` unchanged): true on such a node, and a painter draws no border for it while keeping its fill and hover fill, the outcome Console.Lib 5.44 gives a bordered leaf. The pixel painter and `LayoutDamage` honour it; a scrolled node's viewport follows the same insets.
+- The measure is unchanged: it counts the whole border, so an Auto node given the rows for its ring still gets one. The decision is the arrangement's, made on the rect it is given.
+- A pixel context, and a cell context that does not say `IsCellGrid`, arrange exactly as before (every baseline is unchanged).
+- Tests: `LayoutBorderGiveBackTests` (one-row Button and off Chip on a pixel-authored cell grid, cell-authored stacks of one and two rows, a Top rule alone, a too-narrow stack, a ring with room, an Auto stack's measure, a cell context without `IsCellGrid`, pixel unchanged).
+
+Consumer follow-up: Console.Lib's `CellMeasureContext` answers `IsCellGrid` true (which also turns on 11.116's segmented cell form) and `CellLayout` skips a `BorderDropped` node's ring; its `AStandardButtonOnOneRowStillDrawsOnlyItsRingKnownLimit` flips.
+
 ## 11.117
 
 Additive. Closes #306 and #271; #328 part 1 and 2.

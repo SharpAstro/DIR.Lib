@@ -216,7 +216,9 @@ public static class Engine
         available = new Size<T>(NarrowTo(available.Width, node, node.Width, ctx, Axis.Horizontal), NarrowTo(available.Height, node, node.Height, ctx, Axis.Vertical));
 
         // The border is reserved outside the padding, per side, for every node kind (a Dock or Split too: it
-        // fills what is left inside). Arrange insets by the same Extent calls, so the two agree.
+        // fills what is left inside). Arrange insets by the same Extent calls, so the two agree. The measure always
+        // counts the whole border, so a node given the rows for its ring gets one; a cell grid's give-back of a ring its
+        // rect cannot hold (ArrangedBorderInsets) is the arrangement's decision, made on the rect it is given.
         var border = BorderInsets(ctx, node);
         if (border.Any)
         {
@@ -326,7 +328,9 @@ public static class Engine
             node = narrowForm;
         }
 
-        output.Add(new ArrangedNode<T>(node, rect) { Depth = depth });
+        // A border that its rect cannot hold around one cell of content (a cell grid only) gives its room back.
+        var arrangeBorder = ArrangedBorderInsets(ctx, node, rect.Width, rect.Height, out var borderDropped);
+        output.Add(new ArrangedNode<T>(node, rect) { Depth = depth, BorderDropped = borderDropped });
 
         if (node.OnArranged is { } arranged)
         {
@@ -342,7 +346,6 @@ public static class Engine
 
         var arrangePadded = node.Padding != 0f || node.PadDown != 0f;
         var inner = rect;
-        var arrangeBorder = BorderInsets(ctx, node);
         if (arrangeBorder.Any)
         {
             inner = new Rect<T>(inner.X + arrangeBorder.Left, inner.Y + arrangeBorder.Top,
@@ -758,8 +761,9 @@ public static class Engine
 
         // From here `rect` is the stack's VIEWPORT: the arranged rect inside its border. The stroke is not
         // scrolled content, so the clip, the scroll extent, the bar column and the rows all stay inside it;
-        // only the padding is counted as scrolled padding. Without a border it is the arranged rect itself.
-        var borderInset = BorderInsets(ctx, stack);
+        // only the padding is counted as scrolled padding. Without a border it is the arranged rect itself, and so
+        // is an axis whose border ArrangeNode gave back (the same call on the same rect).
+        var borderInset = ArrangedBorderInsets(ctx, stack, rect.Width, rect.Height, out _);
         if (borderInset.Any)
         {
             rect = new Rect<T>(rect.X + borderInset.Left, rect.Y + borderInset.Top,
@@ -2325,6 +2329,41 @@ public static class Engine
             style.Sides.HasFlag(BorderSides.Right) ? x : T.Zero,
             style.Sides.HasFlag(BorderSides.Top) ? y : T.Zero,
             style.Sides.HasFlag(BorderSides.Bottom) ? y : T.Zero);
+    }
+
+    /// <summary>
+    /// The border insets a node is arranged with in a rect <paramref name="width"/> by <paramref name="height"/>
+    /// surface units. On a character-cell grid (<see cref="IMeasureContext{T}.IsCellGrid"/>) an axis whose extent
+    /// cannot hold the border's lines around one cell of content gives that room back to the children: a one-row
+    /// <see cref="Builder.Button"/> reserved its only row for the ring and arranged its label in none (#358).
+    /// <paramref name="dropped"/> is then true, and a painter draws no border for the node
+    /// (<see cref="ArrangedNode{T}.BorderDropped"/>), the outcome Console.Lib's rule gives a bordered leaf. The other
+    /// axis keeps its reservation, so a label keeps the room either side of it that the measure counted. Anywhere
+    /// else, and for an extent of zero, this is <see cref="BorderInsets{T}"/>.
+    /// </summary>
+    internal static BorderInset<T> ArrangedBorderInsets<T>(IMeasureContext<T> ctx, Node node, T width, T height, out bool dropped)
+        where T : INumber<T>
+    {
+        var inset = BorderInsets(ctx, node);
+        dropped = false;
+        if (!inset.Any || !ctx.IsCellGrid)
+        {
+            return inset;
+        }
+
+        if (inset.Top + inset.Bottom > T.Zero && height >= T.One && height - inset.Top - inset.Bottom < T.One)
+        {
+            inset = inset with { Top = T.Zero, Bottom = T.Zero };
+            dropped = true;
+        }
+
+        if (inset.Left + inset.Right > T.Zero && width >= T.One && width - inset.Left - inset.Right < T.One)
+        {
+            inset = inset with { Left = T.Zero, Right = T.Zero };
+            dropped = true;
+        }
+
+        return inset;
     }
 
     private static Rect<T> Inset<T>(Rect<T> r, T padX, T padY) where T : INumber<T>
