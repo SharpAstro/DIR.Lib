@@ -54,6 +54,11 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- HTML for UI (#369): Prototype.LoadHtml. A ProjectReference packs as a dependency at the stamped version. -->
+    <ProjectReference Include="..\DIR.Lib.Html\DIR.Lib.Html.csproj" />
+  </ItemGroup>
+
   <!--
     SharpAstro.Fonts (managed font loader/rasterizer) is referenced via
     ProjectReference when a sibling working copy exists, so iteration on

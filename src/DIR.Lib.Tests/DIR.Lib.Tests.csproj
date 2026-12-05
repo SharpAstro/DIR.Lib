@@ -41,8 +41,4 @@
     <Content Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\DIR.Lib.Html\DIR.Lib.Html.csproj" />
-  </ItemGroup>
-
 </Project>
