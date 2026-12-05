@@ -19,4 +19,8 @@ string advanced = HtmlUiCheck.Settings.Screens.Advanced;
 // ui/toolbar.html: the Namespace and ClassName metadata make it HtmlUiCheck.Panels.MainToolbar.
 string json = MainToolbar.PrototypeJson;
 
+// Touching Document runs Prototype.Load over the translation, so a page the loader rejects fails here.
+_ = HtmlUiCheck.Settings.Document;
+_ = MainToolbar.Document;
+
 Console.WriteLine($"{general}, {advanced}, {json.Length} chars of toolbar JSON, {string.Join(' ', clicks)}");

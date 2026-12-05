@@ -136,7 +136,7 @@ emits no source:
 
 | Id | Meaning |
 | --- | --- |
-| `DIRHTML001` | The HTML cannot be translated: an element, attribute or CSS property outside the subset, a link to no screen, a duplicate id. |
+| `DIRHTML001` | The HTML cannot be translated: an element, attribute or CSS property outside the subset, a link to no screen, a screen no link reaches, a duplicate screen id or id, an input bound to the read-only `target`. |
 | `DIRHTML002` | Two names generate one member, including the fixed members and the class itself. |
 | `DIRHTML003` | A name is bound as both a checkbox and a text input. |
 | `DIRHTML004` | A file name, `Namespace` or `ClassName` metadata, or an id is no C# identifier once turned into a member name. |

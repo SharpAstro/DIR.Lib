@@ -860,7 +860,16 @@ namespace DIR.Lib.Html
             private void Bind(TNode tn, HtmlAttribute name)
             {
                 var v = name.Value;
-                if (v.Length > 0 && !char.IsDigit(v[0]) && v.All(c => c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+                // Restates PrototypeTargets.StateName in DIR.Lib (this assembly cannot reference it): Prototype.Load
+                // rejects a bind to the read-only 'target' state, so a build-time translation must too.
+                // The loader's other bind rules: the name shape (checked below), and that only kinds with a bind take one
+                // (textInput and checkbox, the only kinds emitted here, both do). The id-equals-key rule cannot fail
+                // because this translator emits no keys.
+                if (v == "target")
+                {
+                    Problem(name.ValuePos, "name", "'target' is read-only state (the player sets it from the design width); an input cannot bind it");
+                }
+                else if (v.Length > 0 && !char.IsDigit(v[0]) && v.All(c => c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
                 {
                     tn.Set("bind", Str(v), name.Pos);
                 }
