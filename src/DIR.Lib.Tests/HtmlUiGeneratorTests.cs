@@ -764,9 +764,12 @@ public sealed class HtmlUiGeneratorTests
         const string c = "C:/proj/c/x.html";
         var html = Fixture("form.html");
         var perFile = new Dictionary<string, IReadOnlyDictionary<string, string>>();
-        foreach (var (path, meta) in new[] { Metadata(a, ns: "A"), Metadata(b, ns: "B"), Metadata(c, className: "OtherX") })
+        foreach (var meta in new[] { Metadata(a, ns: "A"), Metadata(b, ns: "B"), Metadata(c, className: "OtherX") })
         {
-            perFile[path] = meta[path];
+            foreach (var entry in meta)
+            {
+                perFile[entry.Key] = entry.Value;
+            }
         }
 
         var run = Generate([Text(a, html), Text(b, html), Text(c, html)], Config("Demo", perFile));
