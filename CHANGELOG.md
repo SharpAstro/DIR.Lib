@@ -11,19 +11,30 @@ changed and why.
 
 ## 11.128
 
+One behaviour change, on cell grids only: an icon is at most one row high where the measure context's `IsCellGrid` is true. The pixel
+form of every control and every pixel baseline are unchanged.
+
+- **Icons on a cell grid measure one row high (behaviour change for cell layouts).** On a context whose `IsCellGrid` is true, the
+  engine measures a `Content.Icon` as `ToSurfaceX(size)` wide and `min(ToSurfaceY(size), 1)` high (`Engine.cs`, the icon case of the
+  content measure). A pictogram paints in one cell row, so a taller measure only left empty rows under it. Before, it converted its
+  design size on both axes. Consumers with cell layouts (Console.Lib, tianwen, pilot) see it as follows: under Console.Lib's
+  `PixelAuthored` (8 x 16 units a cell) an icon with a design size over 24 units, two rows or more before, is now one row; under
+  `CellAuthored` (1 x 1) every icon taller than 1 unit is now one row (a 12-unit icon was a 12-row square). A cell layout that sized
+  a row around a tall icon gets shorter by those rows. Pixel contexts (`IsCellGrid` false) measure icons as before.
 - **#386 (pilot #1713): the Segmented cell form is pinned to one row under Console.Lib's two contexts.** `SegmentedCellContextTests`
-  models `CellMeasureContext.PixelAuthored` (8 x 16 units a cell, `KeepsRowPerLine`, including the `HasFill` and vertical `HasContent`
-  rules of its `MapExtent`) and `CellAuthored` (1 x 1, plain rounding) and arranges `Segmented` and `SegmentedMany` (Neutral and Accent,
-  enabled, locked and display, wide and narrow, and one node under both contexts in turn) in a 100x5 and a 14x5 rect: every control and
-  segment is one row high, each word and `ListItemHit` has a non-empty rect, and no pixel-form `Overlay` is arranged. The reported
-  Diagnosis: the reported trace (`Overlay` nodes, a 23-wide bar, segments 0 rows high) is the PIXEL accent form, which only a context
-  whose `IsCellGrid` is false arranges; with it true the cell form is taken and arranges one row high (verified under 11.127 source, and
-  the layout memo cannot leak between the two contexts, since neither names a `MeasureKey`).
-  `A_context_that_is_not_a_cell_grid_arranges_the_pixel_form_zero_rows_high_the_issue_trace` reproduces the trace exactly. So no engine or
-  builder change: pilot #1713 must check the DIR.Lib version its restored Console.Lib was built against (`IsCellGrid` overrides need
-  11.116 or later) and that its context, or any wrapper of it, answers `IsCellGrid` true. Found while pinning it: an icon segment of the cell form measured its
-  design size on both axes, a 12-row square under a 1 x 1 unit context (`CellAuthored`); an icon is now at most one row high on a cell grid
-  (the engine caps a pictogram's measured height at one row on a cell grid, `IsCellGrid`). The pixel form and every baseline are unchanged.
+  models `CellMeasureContext.PixelAuthored` (8 x 16, `KeepsRowPerLine`, including the `HasFill` and vertical `HasContent` rules of its
+  `MapExtent`) and `CellAuthored` (1 x 1, plain rounding), and arranges `Segmented` and `SegmentedMany` (Neutral and Accent, enabled,
+  locked and display, wide and narrow, word and icon options, and one node under both contexts in turn) in a 100x5 and a narrow rect.
+  Every control and segment is one row high, each word and `ListItemHit` has a non-empty rect, and no pixel-form `Overlay` or accent
+  divider is arranged. The icon options are what found the icon change above: without it an icon segment was 12 rows high under
+  `CellAuthored`.
+- **Diagnosis of pilot #1713's trace.** The reported tree (`Overlay` nodes, a 23-wide bar, segments 0 rows high) is the PIXEL accent
+  form, which only a context whose `IsCellGrid` is false arranges. With `IsCellGrid` true the cell form is taken and arranges one row
+  high (verified against 11.127 source), and the layout memo cannot carry a measure from one context to the other, since neither
+  context names a `MeasureKey`. `A_context_that_is_not_a_cell_grid_arranges_the_pixel_form_zero_rows_high_the_issue_trace` reproduces
+  the trace exactly. So the cause is on the consumer's side: pilot must check the DIR.Lib version its restored Console.Lib was built
+  against (an `IsCellGrid` override needs 11.116 or later) and that its context, or any wrapper of it, answers `IsCellGrid` true.
+  The Segmented builder itself is unchanged.
 
 ## 11.127
 
