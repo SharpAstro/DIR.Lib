@@ -241,11 +241,19 @@ public class LayoutDropdownTests
         // A workflow menu under a narrow chooser: an entry as long as "Deep sky, colour camera" was cut to "Deep sky, colou..." with no
         // hover, because the list was fixed at the button's width. The menu is at least as wide as its button and as wide as its widest entry.
         var (widget, _) = Fixture();
-        var state = Menu(DropdownItem.Text("One"), DropdownItem.Text("A much longer entry than the button"));
+        // The long entry is chosen to FIT the 200 px window (22 characters, about 154 px plus padding), so a menu that merely filled the
+        // window could not pass: the width must be the widest entry's, the same a point anchor gives for the same labels.
+        const string Long = "Deep sky, colour camer";
+        var bounds = new RectF32(0, 0, 200, 200);
+        var state = Menu(DropdownItem.Text("One"), DropdownItem.Text(Long));
 
-        widget.Render(Layout.Builder.Dropdown(Anchor, state), new RectF32(0, 0, 200, 200));
+        widget.Render(Layout.Builder.Dropdown(Anchor, state), bounds);
 
         var rows = Rows(widget);
+        var widest = MenuWidth(bounds, new RectF32(Anchor.X, Anchor.Y, 0f, 0f), "One", Long);
+        widest.ShouldBeGreaterThan(Anchor.Size.X);
+        widest.ShouldBeLessThan(bounds.Width, "the entry fits the window, so nothing is capped");
+        rows[0].Width.ShouldBe(widest, 0.01f, "as wide as its widest entry, not wider and not the button's width");
         rows[0].Width.ShouldBeGreaterThan(Anchor.Size.X);
         rows.ShouldAllBe(r => r.Width == rows[0].Width, "one width for every row");
         rows.ShouldAllBe(r => r.X + r.Width <= 200f, "the menu stays on screen");
