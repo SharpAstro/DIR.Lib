@@ -698,6 +698,16 @@ public abstract partial record Node
         public int MaxLines { get; init; }
 
         /// <summary>
+        /// A bar a pixel surface draws behind each arranged line, as one rounded rect spanning that line's items
+        /// (first item's left to last item's right, the line's cross extent), before the children, so a wrapped run
+        /// of segments reads as one joined bar per row. It takes no layout space: measure and arrange are unchanged.
+        /// A line holding only the <see cref="FirstLineTrailing"/> node has no bar. The rects are reported on
+        /// <see cref="ArrangedNode{T}.LineBars"/>. Cells draw no bar yet (a Console.Lib consumer flight), as with
+        /// <see cref="Node.ShadowStyle"/>. An init-only property, so the constructor and Deconstruct keep their shape.
+        /// </summary>
+        public WrapLineBarStyle? LineBar { get; init; }
+
+        /// <summary>
         /// When <see cref="MaxLines"/> drops children, end the last kept line with an ellipsis: if the last
         /// kept child is a text leaf, its text is cut from the end and U+2026 appended until it fits the
         /// line. A child that is not a text leaf is left alone. Default false.
@@ -963,4 +973,22 @@ public readonly record struct ArrangedNode<T>(Node Node, Rect<T> Bounds) where T
     /// twice over, arranges its label in that row instead. A painter draws no border for such a node, and keeps its
     /// fill and hover fill. An init-only property, so the constructor and Deconstruct are unchanged.</summary>
     public bool BorderDropped { get; init; }
+
+    /// <summary>The arranged lines of a <see cref="Node.Wrap"/> with <see cref="Node.Wrap.LineBar"/> set, kept behind ONE
+    /// reference so every other arranged entry pays 8 bytes for the feature, not 16 (R1.6). Null otherwise. Init-only, so the
+    /// constructor and Deconstruct are unchanged.</summary>
+    internal WrapLines<T>? Lines { get; init; }
+
+    /// <summary>On a <see cref="Node.Wrap"/>'s own entry with <see cref="Node.Wrap.LineBar"/> set: one rect per arranged
+    /// line holding items, spanning the first item's left to the last item's right on the line's cross extent. Default
+    /// (not set) otherwise, so nothing is allocated.</summary>
+    public ImmutableArray<Rect<T>> LineBars => Lines?.Bars ?? default;
+
+    /// <summary>On a horizontal <see cref="Node.Wrap"/>'s own entry whose <see cref="Node.Wrap.LineBar"/> has a divider: one
+    /// zero-width rect per join between two neighbouring items on one line (never at a line's start or end), at the join's
+    /// main position on the line's cross extent. Default otherwise.</summary>
+    public ImmutableArray<Rect<T>> LineJoints => Lines?.Joints ?? default;
 }
+
+/// <summary>The line bars and joints of one arranged <see cref="Node.Wrap"/>, held by <see cref="ArrangedNode{T}.Lines"/>.</summary>
+internal sealed record WrapLines<T>(ImmutableArray<Rect<T>> Bars, ImmutableArray<Rect<T>> Joints) where T : INumber<T>;

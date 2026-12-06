@@ -9,6 +9,45 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.129
+
+Opt-in wrap for `Segmented` and `SegmentedMany`, for pilot #1713 (DIR.Lib #389). The wrap changes nothing for a caller that does not opt in, and every existing baseline is unchanged. Two behaviours change for every caller, described next.
+
+An enabled segment of a `Segmented` or `SegmentedMany` bar now shows the pointer cursor. The horizontal list and the bar's focus ring are declared only when an enabled segment has no hit of its own, so a bar whose segments all carry their own hit no longer offers a list that no row can reach, and no longer takes the page's Up and Down.
+
+`Node.Wrap` takes a `LineBar` (`WrapLineBarStyle`): a fill, edge and optional divider drawn behind each arranged line, so every row of a wrapped group reads as one joined bar. The arranged bars are reported on `ArrangedNode.LineBars` and the dividers' places on `ArrangedNode.LineJoints`; a divider falls only between two neighbours on one line, never at a line's start or end. `WrapLineBarStyle.EndOutset` grows the drawn bar outward at each row end (the wrap pads that much itself, so the bar stays inside the room), and what is drawn over a bar dims toward the bar's fill, not the page. The arranged lines are held behind one reference on `ArrangedNode` (8 bytes on every entry, not 16); `LineBars` and `LineJoints` read through it.
+
+`Builder.Segmented` and `Builder.SegmentedMany` have new overloads with a required `bool wrap`; the old overloads keep their exact signatures. When the full form does not fit, the segments break onto rows, each row a joined bar drawn with the Wrap line bar and never wider than the room (while each segment fits the room alone: one wider than the room keeps its width and overflows, a segment is never cut), on a pixel surface and on a cell grid alike. A chosen segment of a wrapped `SegmentedMany` lights under the pointer and when pressed, as one in a run does, and the wrapped Neutral bar's row ends sit as far from the end segments as the one-row track's (SegmentedInset). The wrapped form is the narrow form: it keeps the words, and the icon-only form is not offered. A chosen run in `SegmentedMany` splits at a row break.
+
+Not checked here: Console.Lib's cell painter draws no Wrap line bar yet, and pilot #1713 pins this release and passes `wrap: true`.
+
+## 11.128
+
+One behaviour change, on cell grids only: an icon is at most one row high where the measure context's `IsCellGrid` is true. The pixel
+form of every control and every pixel baseline are unchanged.
+
+- **Icons on a cell grid measure one row high (behaviour change for cell layouts).** On a context whose `IsCellGrid` is true, the
+  engine measures a `Content.Icon` as `ToSurfaceX(size)` wide and `min(ToSurfaceY(size), 1)` high (`Engine.cs`, the icon case of the
+  content measure). A pictogram paints in one cell row, so a taller measure only left empty rows under it. Before, it converted its
+  design size on both axes. Consumers with cell layouts (Console.Lib, tianwen, pilot) see it as follows: under Console.Lib's
+  `PixelAuthored` (8 x 16 units a cell) an icon with a design size over 24 units, two rows or more before, is now one row; under
+  `CellAuthored` (1 x 1) every icon taller than 1 unit is now one row (a 12-unit icon was a 12-row square). A cell layout that sized
+  a row around a tall icon gets shorter by those rows. Pixel contexts (`IsCellGrid` false) measure icons as before.
+- **#386 (pilot #1713): the Segmented cell form is pinned to one row under Console.Lib's two contexts.** `SegmentedCellContextTests`
+  models `CellMeasureContext.PixelAuthored` (8 x 16, `KeepsRowPerLine`, including the `HasFill` and vertical `HasContent` rules of its
+  `MapExtent`) and `CellAuthored` (1 x 1, plain rounding), and arranges `Segmented` and `SegmentedMany` (Neutral and Accent, enabled,
+  locked and display, wide and narrow, word and icon options, and one node under both contexts in turn) in a 100x5 and a narrow rect.
+  Every control and segment is one row high, each word and `ListItemHit` has a non-empty rect, and no pixel-form `Overlay` or accent
+  divider is arranged. The icon options are what found the icon change above: without it an icon segment was 12 rows high under
+  `CellAuthored`.
+- **Diagnosis of pilot #1713's trace.** The reported tree (`Overlay` nodes, a 23-wide bar, segments 0 rows high) is the PIXEL accent
+  form, which only a context whose `IsCellGrid` is false arranges. With `IsCellGrid` true the cell form is taken and arranges one row
+  high (verified against 11.127 source), and the layout memo cannot carry a measure from one context to the other, since neither
+  context names a `MeasureKey`. `A_context_that_is_not_a_cell_grid_arranges_the_pixel_form_zero_rows_high_the_issue_trace` reproduces
+  the trace exactly. So the cause is on the consumer's side: pilot must check the DIR.Lib version its restored Console.Lib was built
+  against (an `IsCellGrid` override needs 11.116 or later) and that its context, or any wrapper of it, answers `IsCellGrid` true.
+  The Segmented builder itself is unchanged.
+
 ## 11.127
 
 Additive. `Builder.Segmented` gains an opt-in accent look and a multi-select form (#380). The neutral DSN-1 v4 look stays the default: tianwen's screens and pilot's DesignRenderParityTests render it, so every existing call, overload and baseline is unchanged and the new look is chosen by a `SegmentedLook` argument.

@@ -1727,6 +1727,61 @@ namespace DIR.Lib
                     }
                 }
 
+                // A wrap's per-line bar sits over its own fill and border and under every child (children come later in
+                // the arranged list). Fill, then the edge inside the rect.
+                if (node is Layout.Node.Wrap { LineBar: { } lineBar } && !arrangedNode.LineBars.IsDefaultOrEmpty)
+                {
+                    var barRadius = ctx.ToSurface(lineBar.Radius);
+                    var edgeWidth = lineBar.EdgeWidth > 0f ? (int)MathF.Max(1f, MathF.Round(ctx.ToSurface(lineBar.EdgeWidth))) : 0;
+                    var endOutset = lineBar.EndOutset > 0f ? MathF.Round(ctx.ToSurface(lineBar.EndOutset)) : 0f;
+                    var horizontalBar = ((Layout.Node.Wrap)node).Axis == Layout.Axis.Horizontal;
+                    // What is drawn over the bar dims toward the bar's fill, not toward the page behind the wrap (R1.2).
+                    if (lineBar.Fill.Alpha > 0)
+                    {
+                        backgrounds.Push((arrangedNode.Depth, lineBar.Fill));
+                    }
+
+                    foreach (var line in arrangedNode.LineBars)
+                    {
+                        var lb = line;
+                        if (endOutset > 0f)
+                        {
+                            lb = horizontalBar
+                                ? new Rect<float>(lb.X - endOutset, lb.Y, lb.Width + 2f * endOutset, lb.Height)
+                                : new Rect<float>(lb.X, lb.Y - endOutset, lb.Width, lb.Height + 2f * endOutset);
+                        }
+
+                        if (lb.Width <= 0 || lb.Height <= 0)
+                        {
+                            continue;
+                        }
+
+                        if (lineBar.Fill.Alpha > 0)
+                        {
+                            FillRect(lb.X, lb.Y, lb.Width, lb.Height, lineBar.Fill, barRadius);
+                        }
+
+                        if (edgeWidth > 0 && lineBar.Edge.Alpha > 0)
+                        {
+                            Renderer.DrawBorder(new RectInt(new PointInt((int)(lb.X + lb.Width), (int)(lb.Y + lb.Height)),
+                                new PointInt((int)lb.X, (int)lb.Y)), lineBar.Edge, edgeWidth, barRadius, Layout.BorderSides.All);
+                        }
+                    }
+                }
+
+                // Dividers between neighbours on one line, over the bar's fill and under the items.
+                if (node is Layout.Node.Wrap { LineBar: { DividerWidth: > 0f } divBar } && divBar.Divider.Alpha > 0 && !arrangedNode.LineJoints.IsDefaultOrEmpty)
+                {
+                    var dw = (int)MathF.Max(1f, MathF.Round(ctx.ToSurface(divBar.DividerWidth)));
+                    foreach (var joint in arrangedNode.LineJoints)
+                    {
+                        if (joint.Height > 0)
+                        {
+                            FillRect(joint.X - dw / 2f, joint.Y, dw, joint.Height, divBar.Divider, 0);
+                        }
+                    }
+                }
+
                 // The focus ring strokes OUTSIDE the edge, after the border so nothing of the node covers it, and takes
                 // no layout space. Only while the list cursor is on the node's hit, never for a disabled node.
                 // A container that declares a list rings while that list holds the keyboard (Ui.KeyboardListId), so a

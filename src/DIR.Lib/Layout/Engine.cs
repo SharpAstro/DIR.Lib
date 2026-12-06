@@ -1597,6 +1597,8 @@ public static class Engine
         var lineStart = 0;
         var lineIndex = 0;
         var crossCursor = axis == Axis.Horizontal ? inner.Y : inner.X;
+        var lineBars = wrap.LineBar is null ? null : ImmutableArray.CreateBuilder<Rect<T>>();
+        var lineJoints = wrap.LineBar is { DividerWidth: > 0f } && axis == Axis.Horizontal ? ImmutableArray.CreateBuilder<Rect<T>>() : null;
         // Narrow rule: when the first item does not fit beside the trailing node, line 1 holds only the
         // trailing node and the items start on line 2. (Without a trailing node the first child always
         // takes line 1, however wide it is.)
@@ -1663,6 +1665,8 @@ public static class Engine
                 output[wrapIndex] = output[wrapIndex] with { Truncated = true };
             }
 
+            var barMainStart = T.Zero;
+            var barMainEnd = T.Zero;
             for (var i = lineStart; i < lineEnd; i++)
             {
                 // A Star cross stretches to the line's extent; everything else keeps its natural cross.
@@ -1682,6 +1686,16 @@ public static class Engine
                     ? new Rect<T>(mainCursor, crossCursor, childMain, cross)
                     : new Rect<T>(crossCursor, mainCursor, cross, childMain);
                 ArrangeNode(child, childRect, ctx, output, depth);
+                if (i == lineStart)
+                {
+                    barMainStart = mainCursor;
+                }
+                else
+                {
+                    lineJoints?.Add(new Rect<T>(barMainEnd, crossCursor, T.Zero, lineCross));
+                }
+
+                barMainEnd = mainCursor + childMain;
                 mainCursor += childMains[i] + gap;
                 if (i + 1 < lineEnd)
                 {
@@ -1694,6 +1708,9 @@ public static class Engine
                 PlaceTrailing(lineCross, crossCursor);
             }
 
+            lineBars?.Add(axis == Axis.Horizontal
+                ? new Rect<T>(barMainStart, crossCursor, barMainEnd - barMainStart, lineCross)
+                : new Rect<T>(crossCursor, barMainStart, lineCross, barMainEnd - barMainStart));
             crossCursor += lineCross + lineGap;
             lineStart = lineEnd;
             lineIndex++;
@@ -1705,6 +1722,15 @@ public static class Engine
             {
                 break;
             }
+        }
+
+        if (lineBars is { Count: > 0 })
+        {
+            output[wrapIndex] = output[wrapIndex] with
+            {
+                Lines = new WrapLines<T>(lineBars.ToImmutable(),
+                    lineJoints is { Count: > 0 } ? lineJoints.ToImmutable() : default),
+            };
         }
     }
 
@@ -1737,7 +1763,9 @@ public static class Engine
             // Square in DESIGN units, so it converts per axis like a Box rather than measuring as text --
             // an icon has no glyph metrics to ask about, and on a cell surface a per-axis conversion is what
             // turns one design square into the cell it actually occupies.
-            Content.Icon icon => new Size<T>(ctx.ToSurfaceX(icon.Size), ctx.ToSurfaceY(icon.Size)),
+            // On a cell grid a pictogram paints in one cell row (ExtentFacts counts it as one line), so its height never exceeds one row:
+            // under a 1 x 1 unit context (Console.Lib's CellAuthored) a 12-unit icon would otherwise be a 12-row square (#386).
+            Content.Icon icon => new Size<T>(ctx.ToSurfaceX(icon.Size), ctx.IsCellGrid ? T.Min(ctx.ToSurfaceY(icon.Size), T.One) : ctx.ToSurfaceY(icon.Size)),
             Content.Image image => new Size<T>(ctx.ToSurfaceX(image.Source.Width), ctx.ToSurfaceY(image.Source.Height)),
             Content.TextInput field => MeasureTextInput(field, ctx),
             // Zero-width intrinsic: a slider has no content to size itself from, unlike Box/Icon, which is
