@@ -19,6 +19,8 @@ An enabled segment of a `Segmented` or `SegmentedMany` bar now shows the pointer
 
 `Builder.Segmented` and `Builder.SegmentedMany` have new overloads with a required `bool wrap`; the old overloads keep their exact signatures. When the full form does not fit, the segments break onto rows, each row a joined bar drawn with the Wrap line bar and never wider than the room (while each segment fits the room alone: one wider than the room keeps its width and overflows, a segment is never cut), on a pixel surface and on a cell grid alike. A chosen segment of a wrapped `SegmentedMany` lights under the pointer and when pressed, as one in a run does, and the wrapped Neutral bar's row ends sit as far from the end segments as the one-row track's (SegmentedInset). The wrapped form is the narrow form: it keeps the words, and the icon-only form is not offered. A chosen run in `SegmentedMany` splits at a row break.
 
+- **Dropdown menu width**: a menu opened under a button is as wide as its widest entry and never narrower than the button (it was fixed at the button's width, so a long entry was cut with an ellipsis). A point anchor (a context menu) is unchanged, and the menu is still capped to the window.
+
 Not checked here: Console.Lib's cell painter draws no Wrap line bar yet, and pilot #1713 pins this release and passes `wrap: true`.
 
 ## 11.128
@@ -56,7 +58,6 @@ Additive. `Builder.Segmented` gains an opt-in accent look and a multi-select for
 - **`Builder.SegmentedMany`** (either look): a set of chosen values and an `Action<T, InputModifier>`, so a plain click picks one and Shift or Ctrl adds or removes, as `Chip` does; `SegmentedSelection.Next` computes the next set. Chosen neighbours draw as one run (one fill, no gap or divider, square inner corners). Left and Right only move the keyboard; Enter and Space press the segment under it.
 - **`DeclaredList.ActivateOnSpace`** (init-only, opt-in) and a `Node.ListOf(cursor, id, horizontal, selectOnStep, activateOnSpace)` overload: a bare Space with no text field focused presses the cursor's row as Enter does, but only for a list that asked. Only `SegmentedMany` asks; every other declared list (a `ConfirmStrip`, a list page) keeps Space for its host, so Space never confirms a destructive strip.
 - The multi-select form paints a focus ring on the segment under the keyboard (the cursor moves apart from the choice), and a chosen segment has a hover and pressed fill. The accent divider is centred on the bar.
-- **Dropdown menu width**: a menu opened under a button is as wide as its widest entry and never narrower than the button (it was fixed at the button's width, so a long entry was cut with an ellipsis). A point anchor (a context menu) is unchanged, and the menu is still capped to the window.
 
 ## 11.126
 
