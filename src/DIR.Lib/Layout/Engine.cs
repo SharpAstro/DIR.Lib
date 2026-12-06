@@ -1597,6 +1597,7 @@ public static class Engine
         var lineStart = 0;
         var lineIndex = 0;
         var crossCursor = axis == Axis.Horizontal ? inner.Y : inner.X;
+        var lineBars = wrap.LineBar is null ? null : ImmutableArray.CreateBuilder<Rect<T>>();
         // Narrow rule: when the first item does not fit beside the trailing node, line 1 holds only the
         // trailing node and the items start on line 2. (Without a trailing node the first child always
         // takes line 1, however wide it is.)
@@ -1663,6 +1664,8 @@ public static class Engine
                 output[wrapIndex] = output[wrapIndex] with { Truncated = true };
             }
 
+            var barMainStart = T.Zero;
+            var barMainEnd = T.Zero;
             for (var i = lineStart; i < lineEnd; i++)
             {
                 // A Star cross stretches to the line's extent; everything else keeps its natural cross.
@@ -1682,6 +1685,12 @@ public static class Engine
                     ? new Rect<T>(mainCursor, crossCursor, childMain, cross)
                     : new Rect<T>(crossCursor, mainCursor, cross, childMain);
                 ArrangeNode(child, childRect, ctx, output, depth);
+                if (i == lineStart)
+                {
+                    barMainStart = mainCursor;
+                }
+
+                barMainEnd = mainCursor + childMain;
                 mainCursor += childMains[i] + gap;
                 if (i + 1 < lineEnd)
                 {
@@ -1694,6 +1703,9 @@ public static class Engine
                 PlaceTrailing(lineCross, crossCursor);
             }
 
+            lineBars?.Add(axis == Axis.Horizontal
+                ? new Rect<T>(barMainStart, crossCursor, barMainEnd - barMainStart, lineCross)
+                : new Rect<T>(crossCursor, barMainStart, lineCross, barMainEnd - barMainStart));
             crossCursor += lineCross + lineGap;
             lineStart = lineEnd;
             lineIndex++;
@@ -1705,6 +1717,11 @@ public static class Engine
             {
                 break;
             }
+        }
+
+        if (lineBars is { Count: > 0 })
+        {
+            output[wrapIndex] = output[wrapIndex] with { LineBars = lineBars.ToImmutable() };
         }
     }
 
