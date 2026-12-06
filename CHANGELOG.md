@@ -9,6 +9,15 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.127
+
+Additive. `Builder.Segmented` gains an opt-in accent look and a multi-select form (#380). The neutral DSN-1 v4 look stays the default: tianwen's screens and pilot's DesignRenderParityTests render it, so every existing call, overload and baseline is unchanged and the new look is chosen by a `SegmentedLook` argument.
+
+- **Accent look** (`SegmentedLook.Accent`): the chosen segment in `UiPalette.Accent` with `InkOn` ink, the others a tint of the accent with 4.5:1 ink, segments joined edge to edge inside a fully round bar, split by a 1 px divider in the bar's ring colour (only the first and last segment are rounded, on their outer side). One row on a cell grid.
+- **`Builder.SegmentedMany`** (either look): a set of chosen values and an `Action<T, InputModifier>`, so a plain click picks one and Shift or Ctrl adds or removes, as `Chip` does; `SegmentedSelection.Next` computes the next set. Chosen neighbours draw as one run (one fill, no gap or divider, square inner corners). Left and Right only move the keyboard; Enter and Space press the segment under it.
+- **`DeclaredList.ActivateOnSpace`** (init-only, opt-in) and a `Node.ListOf(cursor, id, horizontal, selectOnStep, activateOnSpace)` overload: a bare Space with no text field focused presses the cursor's row as Enter does, but only for a list that asked. Only `SegmentedMany` asks; every other declared list (a `ConfirmStrip`, a list page) keeps Space for its host, so Space never confirms a destructive strip.
+- The multi-select form paints a focus ring on the segment under the keyboard (the cursor moves apart from the choice), and a chosen segment has a hover and pressed fill. The accent divider is centred on the bar.
+
 ## 11.126
 
 Additive. HTML for UI reads tables and tab strips, and the subset's guide ships inside `DIR.Lib.Html`.

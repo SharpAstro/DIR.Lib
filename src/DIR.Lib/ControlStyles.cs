@@ -557,6 +557,15 @@ public sealed record ControlStyles
     /// <summary>The tile style: <see cref="Tile"/> when set, else derived from <see cref="Accent"/> and <see cref="Standard"/>.</summary>
     public ToggleTileStyle TileOrDerived => Tile ?? DeriveTile(Accent, Standard, TileSideScale, Standard.PaddingX / 2f, Standard.Ink);
 
+    /// <summary>
+    /// The accent look of <c>Builder.Segmented</c>. Init-only and not required; when unset, <see cref="SegmentedAccentOrDerived"/>
+    /// derives it from <see cref="Accent"/> and <see cref="Standard"/>. <see cref="For"/> sets it.
+    /// </summary>
+    public SegmentedAccentStyle? SegmentedAccent { get; init; }
+
+    /// <summary>The accent segmented style: <see cref="SegmentedAccent"/> when set, else derived from <see cref="Accent"/> and <see cref="Standard"/>.</summary>
+    public SegmentedAccentStyle SegmentedAccentOrDerived => SegmentedAccent ?? SegmentedAccentStyle.From(Accent, Standard);
+
     /// <summary>The chip style: <see cref="Chip"/> when set, else derived from <see cref="Accent"/> and <see cref="Standard"/>.</summary>
     public ChipStyle ChipOrDerived => Chip ?? ChipStyle.From(Accent, Standard);
 
@@ -621,6 +630,7 @@ public sealed record ControlStyles
                 PaddingX = metrics.Padding,
                 DisabledInk = palette.DimText,
             },
+            SegmentedAccent = SegmentedAccentStyle.For(palette),
             Tile = DeriveTile(accentStyle, standardStyle, TileSideScale, standardStyle.PaddingX / 2f, palette.BodyText),
             Switch = SwitchStyle.For(palette, accentStyle, standardStyle, metrics.ControlEdgeWidth),
             Slider = new SliderStyle
