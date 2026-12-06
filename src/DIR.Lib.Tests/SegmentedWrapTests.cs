@@ -154,6 +154,109 @@ public class SegmentedWrapTests
         }
     }
 
+    // ---- R1.1 to R1.4, R1.7: the states of the wrapped form ----
+
+    private static ButtonGroupOption<int>[] PlainOptions(int n = 12, int? disabled = null) =>
+        [.. Enumerable.Range(0, n).Select(i => new ButtonGroupOption<int>(i, "Option number " + i)
+            { DisabledReason = i == disabled ? "Not available" : null })];
+
+    [Theory]
+    [InlineData(SegmentedLook.Neutral)]
+    [InlineData(SegmentedLook.Accent)]
+    public void A_chosen_segment_in_a_wrapped_many_lights_under_the_pointer_and_when_pressed(SegmentedLook look)
+    {
+        var root = Builder.SegmentedMany<int>(Options(), new HashSet<int> { 1 }, (_, _) => { }, Theme, new ListCursor(), "s", look, wrap: true);
+        var segs = Arrange(root, 300f).Select(x => x.Node).Where(n => n.Hit is HitResult.ButtonHit).ToList();
+        var chosen = segs.Single(n => n.Hit is HitResult.ButtonHit { Action: "o1" });
+        chosen.HoverBackground.ShouldNotBeNull();
+        chosen.PressedBackground.ShouldNotBeNull();
+        chosen.HoverBackground.ShouldNotBe(chosen.Background);
+    }
+
+    [Fact]
+    public void A_disabled_chosen_segment_in_a_wrapped_many_takes_no_hover_fill_and_no_press()
+    {
+        var options = Options();
+        options[1] = options[1] with { DisabledReason = "Not available" };
+        var root = Builder.SegmentedMany<int>(options, new HashSet<int> { 1 }, (_, _) => { }, Theme, new ListCursor(), "s", SegmentedLook.Neutral, wrap: true);
+        var seg = Arrange(root, 300f).Select(x => x.Node).Single(n => n.Hit is HitResult.ButtonHit { Action: "o1" });
+        seg.HoverBackground.ShouldBeNull();
+        seg.OnClick.ShouldBeNull();
+        seg.DisabledReason.ShouldBe("Not available");
+    }
+
+    [Theory, MemberData(nameof(Cases))]
+    public void A_disabled_segment_in_a_wrapped_bar_states_its_reason_takes_no_press_and_no_pointer(Kind kind, SegmentedLook look)
+    {
+        var options = PlainOptions(disabled: 3);
+        var root = kind == Kind.Single
+            ? Builder.Segmented<int>(options, 1, _ => { }, Theme, new ListCursor(), "s", look, wrap: true)
+            : Builder.SegmentedMany<int>(options, new HashSet<int> { 1 }, (_, _) => { }, Theme, new ListCursor(), "s", look, wrap: true);
+        var segs = Arrange(root, 300f).Select(x => x.Node).Where(n => n.Hit is HitResult.ListItemHit).ToList();
+        segs.Count.ShouldBe(12);
+        var off = segs.Single(n => n.DisabledReason is not null);
+        off.OnClick.ShouldBeNull();
+        off.HoverBackground.ShouldBeNull();
+        off.Cursor.ShouldNotBe(CursorKind.Pointer);
+    }
+
+    [Theory, MemberData(nameof(Cases))]
+    public void A_locked_wrapped_bar_states_the_reason_on_every_segment_and_takes_no_press(Kind kind, SegmentedLook look)
+    {
+        var options = PlainOptions();
+        var root = kind == Kind.Single
+            ? Builder.Segmented<int>(options, 1, _ => { }, Theme, new ListCursor(), "s", look, wrap: true, lockedReason: "Locked by the host")
+            : Builder.SegmentedMany<int>(options, new HashSet<int> { 1 }, (_, _) => { }, Theme, new ListCursor(), "s", look, wrap: true, lockedReason: "Locked by the host");
+        var a = Arrange(root, 300f);
+        var segs = a.Select(x => x.Node).Where(n => n.Hit is HitResult.ListItemHit).ToList();
+        segs.Count.ShouldBe(12);
+        segs.ShouldAllBe(n => n.DisabledReason == "Locked by the host" && n.OnClick == null && n.HoverBackground == null);
+        a.Single(x => x.Node is Node.Wrap).Node.DeclaredList.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Keyboard_focus_in_a_wrapped_single_select_is_a_bar_ring_and_a_horizontal_list()
+    {
+        var root = Builder.Segmented<int>(PlainOptions(), 1, _ => { }, Theme, new ListCursor(), "s", SegmentedLook.Neutral, wrap: true);
+        var wrap = Arrange(root, 300f).Select(x => x.Node).OfType<Node.Wrap>().Single();
+        wrap.FocusRing.ShouldNotBeNull();
+        wrap.DeclaredList.ShouldNotBeNull();
+        wrap.DeclaredList!.Horizontal.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Keyboard_focus_in_a_wrapped_many_is_a_ring_on_each_segment_and_none_on_the_bar()
+    {
+        var root = Builder.SegmentedMany<int>(PlainOptions(), new HashSet<int> { 1 }, (_, _) => { }, Theme, new ListCursor(), "s", SegmentedLook.Neutral, wrap: true);
+        var a = Arrange(root, 300f);
+        a.Select(x => x.Node).OfType<Node.Wrap>().Single().FocusRing.ShouldBeNull();
+        a.Select(x => x.Node).Where(n => n.Hit is HitResult.ListItemHit).ShouldAllBe(n => n.FocusRing != null);
+    }
+
+    [Fact]
+    public void The_wrapped_neutral_bar_ends_sit_as_far_in_as_the_one_row_track()
+    {
+        // One row: the track pads SegmentedInset. Wrapped: the item pads half of it and the painter shortens the bar by the other half.
+        var wrap = Arrange(Build(Kind.Single, SegmentedLook.Neutral, wrap: true), 300f).Select(x => x.Node).OfType<Node.Wrap>().Single();
+        wrap.LineBar!.EndInset.ShouldBe(Builder.SegmentedInset / 2f);
+    }
+
+    [Fact]
+    public void A_segment_wider_than_the_room_keeps_its_width_and_the_others_still_wrap()
+    {
+        // The documented limit: a segment is never cut, so one wider than the room overflows it.
+        ButtonGroupOption<int>[] options =
+        [
+            new(0, "A"), new(1, new string('W', 60)), new(2, "C"),
+        ];
+        var root = Builder.Segmented<int>(options, 0, _ => { }, Theme, new ListCursor(), "s", SegmentedLook.Neutral, wrap: true);
+        var a = Arrange(root, 200f);
+        var segs = a.Where(x => x.Node.Hit is HitResult.ListItemHit).ToList();
+        segs.Count.ShouldBe(3);
+        segs[1].Bounds.Width.ShouldBeGreaterThan(200f);
+        a.Single(x => x.Node is Node.Wrap).LineBars.Length.ShouldBe(3);
+    }
+
     // ---- pixel baselines: wrapped bars with long labels, narrow and wide, dark and light ----
 
     private static readonly bool UpdateBaselines = Environment.GetEnvironmentVariable("DIR_LIB_UPDATE_BASELINES") == "1";

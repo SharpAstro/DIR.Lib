@@ -25,4 +25,8 @@ public sealed record WrapLineBarStyle
 
     /// <summary>The divider width in design units, centred on the join and as tall as the line.</summary>
     public float DividerWidth { get; init; }
+
+    /// <summary>Design units the painter shrinks the bar by at each END of a line (main axis), so the items' own padding can
+    /// sit inside the bar's round end by more than the padding between neighbours. Zero draws the bar as arranged.</summary>
+    public float EndInset { get; init; }
 }

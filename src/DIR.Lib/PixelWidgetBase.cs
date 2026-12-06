@@ -1733,9 +1733,24 @@ namespace DIR.Lib
                 {
                     var barRadius = ctx.ToSurface(lineBar.Radius);
                     var edgeWidth = lineBar.EdgeWidth > 0f ? (int)MathF.Max(1f, MathF.Round(ctx.ToSurface(lineBar.EdgeWidth))) : 0;
+                    var endInset = lineBar.EndInset > 0f ? MathF.Round(ctx.ToSurface(lineBar.EndInset)) : 0f;
+                    var horizontalBar = ((Layout.Node.Wrap)node).Axis == Layout.Axis.Horizontal;
+                    // What is drawn over the bar dims toward the bar's fill, not toward the page behind the wrap (R1.2).
+                    if (lineBar.Fill.Alpha > 0)
+                    {
+                        backgrounds.Push((arrangedNode.Depth, lineBar.Fill));
+                    }
+
                     foreach (var line in arrangedNode.LineBars)
                     {
                         var lb = line;
+                        if (endInset > 0f)
+                        {
+                            lb = horizontalBar
+                                ? new Rect<float>(lb.X + endInset, lb.Y, lb.Width - 2f * endInset, lb.Height)
+                                : new Rect<float>(lb.X, lb.Y + endInset, lb.Width, lb.Height - 2f * endInset);
+                        }
+
                         if (lb.Width <= 0 || lb.Height <= 0)
                         {
                             continue;
