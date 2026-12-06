@@ -236,6 +236,22 @@ public class LayoutDropdownTests
     }
 
     [Fact]
+    public void AnEntryWiderThanItsButtonWidensTheMenuRatherThanBeingCut()
+    {
+        // A workflow menu under a narrow chooser: an entry as long as "Deep sky, colour camera" was cut to "Deep sky, colou..." with no
+        // hover, because the list was fixed at the button's width. The menu is at least as wide as its button and as wide as its widest entry.
+        var (widget, _) = Fixture();
+        var state = Menu(DropdownItem.Text("One"), DropdownItem.Text("A much longer entry than the button"));
+
+        widget.Render(Layout.Builder.Dropdown(Anchor, state), new RectF32(0, 0, 200, 200));
+
+        var rows = Rows(widget);
+        rows[0].Width.ShouldBeGreaterThan(Anchor.Size.X);
+        rows.ShouldAllBe(r => r.Width == rows[0].Width, "one width for every row");
+        rows.ShouldAllBe(r => r.X + r.Width <= 200f, "the menu stays on screen");
+    }
+
+    [Fact]
     public void AnOverflowingMenuCarriesTheStatesScrollModel()
     {
         var state = Menu([.. Enumerable.Range(0, 40).Select(i => DropdownItem.Text($"Row {i}"))]);
