@@ -126,20 +126,28 @@ public sealed class VectorIconTests
         (icon.Width, icon.Height).ShouldBe((24f, 24f));
         icon.Issues.ShouldBeEmpty();
 
+        icon.MaskBakes.ShouldBe(0);
+        icon.ImageRasterisations.ShouldBe(0);
         IconBaker.CoverageMask first = icon.Mask(20);
         first.IsEmpty.ShouldBeFalse();
+        icon.MaskBakes.ShouldBe(1);
         // The same runs object, not an equal one: nothing was rasterised the second time.
         icon.Mask(20).Runs.ShouldBe(first.Runs);
         ImmutableArray<IconBaker.CoverageRun> again = icon.Mask(20).Runs;
-        System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(again)
-            .ShouldBeSameAs(System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(first.Runs));
+        ImmutableCollectionsMarshal.AsArray(again)
+            .ShouldBeSameAs(ImmutableCollectionsMarshal.AsArray(first.Runs));
+        icon.MaskBakes.ShouldBe(1);
         // Another size, and other levels, are their own bakes.
         icon.Mask(40).Size.ShouldBe(40);
         icon.Mask(20, alphaLevels: 1).Runs.ShouldAllBe(run => run.Alpha == 255);
+        icon.MaskBakes.ShouldBe(3);
+        icon.ImageRasterisations.ShouldBe(0);
 
         RgbaImage image = icon.Image(48, 48);
         (image.Width, image.Height).ShouldBe((48, 48));
+        icon.ImageRasterisations.ShouldBe(1);
         icon.Image(48, 48).ShouldBeSameAs(image);
+        icon.ImageRasterisations.ShouldBe(1);
     }
 
     [Fact]
@@ -148,16 +156,17 @@ public sealed class VectorIconTests
         VectorIcon icon = VectorIcon.FromSvg(Clock);
         icon.Mask(20);
         icon.Image(40, 40);
+        icon.MaskBakes.ShouldBe(1);
+        icon.ImageRasterisations.ShouldBe(1);
 
         // What a frame does: ask for the mask and the image it already has. Ten thousand frames of it, after a few
         // to let the runtime settle. The test asserts what it means: the same mask runs array and the same image
         // come back every frame, and neither miss path (bake, rasterise) ran again, counted by the icon itself.
         // It used to bar the bytes GetAllocatedBytesForCurrentThread saw over the loop (64 KB), and #383 showed that
-        // bar is the wrong instrument: it counts everything the thread allocates, the runtime's own (tiering,
-        // recompiling the running loop) and the test platform's, not only the icon's. On CI it read 98,352 bytes
-        // with no change to the icon code. Measured in Release (ten slices of 1,000 frames): every slice allocated
-        // 0 bytes, and the icon baked once and rasterised once in all. So the cache was working and the bytes were
-        // not the icon's.
+        // bar is the wrong instrument: it counts everything the thread allocates, not only the icon's. On CI it read
+        // 98,352 bytes with no change to the icon code; the cause of that reading was not reproduced. Measured in
+        // Release (ten slices of 1,000 frames) every slice allocated 0 bytes, and the icon baked once and
+        // rasterised once in all.
         ImmutableArray<IconBaker.CoverageRun> warmRuns = icon.Mask(20).Runs;
         RgbaImage warmImage = icon.Image(40, 40);
         for (int frame = 0; frame < 100; frame++) _ = icon.Mask(20).Runs.Length + icon.Image(40, 40).Width;
@@ -231,8 +240,8 @@ public sealed class VectorIconTests
         // The first size has been dropped and is baked afresh: equal runs, a different array.
         IconBaker.CoverageMask again = icon.Mask(8);
         again.Runs.ShouldBe(first.Runs);
-        System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(again.Runs)
-            .ShouldNotBeSameAs(System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(first.Runs));
+        ImmutableCollectionsMarshal.AsArray(again.Runs)
+            .ShouldNotBeSameAs(ImmutableCollectionsMarshal.AsArray(first.Runs));
     }
 
     [Fact]
