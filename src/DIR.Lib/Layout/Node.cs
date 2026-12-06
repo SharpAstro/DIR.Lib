@@ -978,4 +978,9 @@ public readonly record struct ArrangedNode<T>(Node Node, Rect<T> Bounds) where T
     /// line holding items, spanning the first item's left to the last item's right on the line's cross extent. Default
     /// (not set) otherwise, so nothing is allocated. An init-only property, so the constructor and Deconstruct are unchanged.</summary>
     public ImmutableArray<Rect<T>> LineBars { get; init; }
+
+    /// <summary>On a horizontal <see cref="Node.Wrap"/>'s own entry whose <see cref="Node.Wrap.LineBar"/> has a divider: one
+    /// zero-width rect per join between two neighbouring items on one line (never at a line's start or end), at the join's
+    /// main position on the line's cross extent. Default otherwise. Init-only, so the constructor and Deconstruct are unchanged.</summary>
+    public ImmutableArray<Rect<T>> LineJoints { get; init; }
 }

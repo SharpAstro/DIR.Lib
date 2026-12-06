@@ -18,4 +18,11 @@ public sealed record WrapLineBarStyle
 
     /// <summary>The corner radius in design units.</summary>
     public float Radius { get; init; }
+
+    /// <summary>The colour of a divider drawn at each join between two neighbouring items on one line, never at a line's start or
+    /// end (a horizontal wrap only); a transparent colour or a zero <see cref="DividerWidth"/> draws none.</summary>
+    public RGBAColor32 Divider { get; init; }
+
+    /// <summary>The divider width in design units, centred on the join and as tall as the line.</summary>
+    public float DividerWidth { get; init; }
 }

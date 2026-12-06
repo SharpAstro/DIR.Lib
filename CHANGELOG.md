@@ -9,6 +9,18 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.129
+
+Opt-in wrap for `Segmented` and `SegmentedMany`, for pilot #1713 (DIR.Lib #389). Nothing changes for a caller that does not opt in, and every existing baseline is unchanged.
+
+An enabled segment of a `Segmented` or `SegmentedMany` bar now shows the pointer cursor. The horizontal list and the bar's focus ring are declared only when an enabled segment has no hit of its own, so a bar whose segments all carry their own hit no longer offers a list that no row can reach.
+
+`Node.Wrap` takes a `LineBar` (`WrapLineBarStyle`): a fill, edge and optional divider drawn behind each arranged line, so every row of a wrapped group reads as one joined bar. The arranged bars are reported on `ArrangedNode.LineBars` and the dividers' places on `ArrangedNode.LineJoints`; a divider falls only between two neighbours on one line, never at a line's start or end.
+
+`Builder.Segmented` and `Builder.SegmentedMany` have new overloads with a required `bool wrap`; the old overloads keep their exact signatures. When the full form does not fit, the segments break onto rows, each row a joined bar drawn with the Wrap line bar and never wider than the room, on a pixel surface and on a cell grid alike. The wrapped form is the narrow form: it keeps the words, and the icon-only form is not offered. A chosen run in `SegmentedMany` splits at a row break.
+
+Not checked here: Console.Lib's cell painter draws no Wrap line bar yet, and pilot #1713 pins this release and passes `wrap: true`.
+
 ## 11.128
 
 One behaviour change, on cell grids only: an icon is at most one row high where the measure context's `IsCellGrid` is true. The pixel
