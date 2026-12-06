@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.128
+
+- **#386 (pilot #1713): the Segmented cell form is pinned to one row under Console.Lib's two contexts.** `SegmentedCellContextTests`
+  models `CellMeasureContext.PixelAuthored` (8 x 16 units a cell, `KeepsRowPerLine`, including the `HasFill` and vertical `HasContent`
+  rules of its `MapExtent`) and `CellAuthored` (1 x 1, plain rounding) and arranges `Segmented` and `SegmentedMany` (Neutral and Accent,
+  enabled, locked and display, wide and narrow, and one node under both contexts in turn) in a 100x5 and a 14x5 rect: every control and
+  segment is one row high, each word and `ListItemHit` has a non-empty rect, and no pixel-form `Overlay` is arranged. The reported
+  0-row segments did not reproduce against 11.127 source: the cell form is taken and the layout memo does not leak between the two
+  contexts, so no engine or builder change was needed. No API or rendering change; the release exists so pilot can pin a version that
+  carries the pin tests.
+
 ## 11.127
 
 Additive. `Builder.Segmented` gains an opt-in accent look and a multi-select form (#380). The neutral DSN-1 v4 look stays the default: tianwen's screens and pilot's DesignRenderParityTests render it, so every existing call, overload and baseline is unchanged and the new look is chosen by a `SegmentedLook` argument.
