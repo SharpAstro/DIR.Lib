@@ -9,6 +9,19 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.131
+
+- **Segmented accent bar: the ring is one whole-pixel width all round (#392).** At a fractional scale (125%, 150%) the border
+  reserved a fractional extent but is stroked in whole pixels, so the segments' fills covered the stroke's second row: the ring
+  read 1 px on the top edge and 2 px elsewhere, and a hover fill stopped short of the ring it was meant to sit inside. The
+  engine's default `MapExtent` now reserves a border in whole surface units (one at least), so the ring is one stroke the
+  segments, the run fill, the round-end patches, the dividers and the hover and pressed fills all sit inside. The wrapped accent
+  form, which padded its items by the (fractional) line width, takes a clear border of that width instead.
+- `SegmentedAccentRingTests` reads the ring width along the top and bottom of every segment and at both round ends, and each
+  divider's meeting with the ring, at scale 1.0, 1.25 and 1.5 in dark and light, for `Segmented` and `SegmentedMany`, at rest and
+  hovered, and the wrapped form's rows. No baseline moves.
+- Additive fix, no API change. Consumer: pilot #1713. Console.Lib cells are unaffected (a cell grid has no fractional extent).
+
 ## 11.130
 
 `ButtonGroupOption<T>` takes an init-only `Ink` and `Dim`, so a host can draw one segment dimmer without disabling it (DIR.Lib #385; pilot #1713 is the consumer: a `SegmentedMany` in the Accent look dims the segment of an unreachable node, and the words still carry the meaning). Additive, and the record's constructor and `Deconstruct` keep their shape.
