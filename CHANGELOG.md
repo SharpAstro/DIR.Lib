@@ -21,7 +21,9 @@ changed and why.
   the layout memo cannot leak between the two contexts, since neither names a `MeasureKey`).
   `A_context_that_is_not_a_cell_grid_arranges_the_pixel_form_zero_rows_high_the_issue_trace` reproduces the trace exactly. So no engine or
   builder change: pilot #1713 must check the DIR.Lib version its restored Console.Lib was built against (`IsCellGrid` overrides need
-  11.116 or later) and that its context, or any wrapper of it, answers `IsCellGrid` true. No API or rendering change.
+  11.116 or later) and that its context, or any wrapper of it, answers `IsCellGrid` true. Found while pinning it: an icon segment of the cell form measured its
+  design size on both axes, a 12-row square under a 1 x 1 unit context (`CellAuthored`); an icon is now at most one row high on a cell grid
+  (the engine caps a pictogram's measured height at one row on a cell grid, `IsCellGrid`). The pixel form and every baseline are unchanged.
 
 ## 11.127
 

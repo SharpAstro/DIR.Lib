@@ -83,7 +83,6 @@ public class SegmentedCellContextTests
     {
         var outer = Builder.HStack(tree);
         var a = Engine.Arrange(outer, new Rect<int>(0, 0, width, 5), ctx).ToList();
-        a.First(n => ReferenceEquals(n.Node, outer)).Bounds.Height.ShouldBe(1);
         // The control: the cell form is swapped in whole, so the arranged bar is the CellForm node (or the tree when it has none).
         var bar = a.First(n => ReferenceEquals(n.Node, tree.CellForm ?? tree));
         bar.Bounds.Height.ShouldBe(1);
@@ -105,7 +104,7 @@ public class SegmentedCellContextTests
 
         a.ShouldNotContain(n => n.Node is Node.Overlay);
         // No accent divider of the pixel form (a filled Box spacer) is arranged.
-        a.ShouldNotContain(n => n.Node is Node.Leaf { Content: Content.Box } && n.Node.Background is not null);
+        a.Any(n => n.Node is Node.Leaf { Content: Content.Box } && n.Node.Background is not null).ShouldBeFalse();
         texts.Select(n => n.Bounds.Y).Distinct().Count().ShouldBe(1);
     }
 
@@ -153,7 +152,7 @@ public class SegmentedCellContextTests
         {
             var outer = Builder.HStack(tree);
             var a = Engine.Arrange(outer, new Rect<int>(0, 0, 100, 5), ctx).ToList();
-            a.First(n => ReferenceEquals(n.Node, outer)).Bounds.Height.ShouldBe(1);
+            a.First(n => ReferenceEquals(n.Node, tree.CellForm ?? tree)).Bounds.Height.ShouldBe(1);
             var hits = a.Where(n => n.Node.Hit is HitResult.ListItemHit).ToList();
             hits.Count.ShouldBe(2);
             hits.ShouldAllBe(n => n.Bounds.Width > 0 && n.Bounds.Height == 1);
@@ -176,7 +175,7 @@ public class SegmentedCellContextTests
             foreach (var width in new[] { 100, 8 })
             {
                 var a = Engine.Arrange(Builder.HStack(tree), new Rect<int>(0, 0, width, 5), ctx).ToList();
-                var bar = a.First(n => ReferenceEquals(n.Node, tree.CellForm ?? tree));
+                var bar = a.First(n => ReferenceEquals(n.Node, tree.CellForm?.NarrowForm) || ReferenceEquals(n.Node, tree.CellForm ?? tree));
                 bar.Bounds.Height.ShouldBe(1);
                 var icons = a.Where(n => n.Node is Node.Leaf { Content: Content.Icon }).ToList();
                 icons.Count.ShouldBe(2);

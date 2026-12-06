@@ -1737,7 +1737,9 @@ public static class Engine
             // Square in DESIGN units, so it converts per axis like a Box rather than measuring as text --
             // an icon has no glyph metrics to ask about, and on a cell surface a per-axis conversion is what
             // turns one design square into the cell it actually occupies.
-            Content.Icon icon => new Size<T>(ctx.ToSurfaceX(icon.Size), ctx.ToSurfaceY(icon.Size)),
+            // On a cell grid a pictogram paints in one cell row (ExtentFacts counts it as one line), so its height never exceeds one row:
+            // under a 1 x 1 unit context (Console.Lib's CellAuthored) a 12-unit icon would otherwise be a 12-row square (#386).
+            Content.Icon icon => new Size<T>(ctx.ToSurfaceX(icon.Size), ctx.IsCellGrid ? T.Min(ctx.ToSurfaceY(icon.Size), T.One) : ctx.ToSurfaceY(icon.Size)),
             Content.Image image => new Size<T>(ctx.ToSurfaceX(image.Source.Width), ctx.ToSurfaceY(image.Source.Height)),
             Content.TextInput field => MeasureTextInput(field, ctx),
             // Zero-width intrinsic: a slider has no content to size itself from, unlike Box/Icon, which is
