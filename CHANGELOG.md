@@ -17,6 +17,7 @@ Additive. `Builder.Segmented` gains an opt-in accent look and a multi-select for
 - **`Builder.SegmentedMany`** (either look): a set of chosen values and an `Action<T, InputModifier>`, so a plain click picks one and Shift or Ctrl adds or removes, as `Chip` does; `SegmentedSelection.Next` computes the next set. Chosen neighbours draw as one run (one fill, no gap or divider, square inner corners). Left and Right only move the keyboard; Enter and Space press the segment under it.
 - **`DeclaredList.ActivateOnSpace`** (init-only, opt-in) and a `Node.ListOf(cursor, id, horizontal, selectOnStep, activateOnSpace)` overload: a bare Space with no text field focused presses the cursor's row as Enter does, but only for a list that asked. Only `SegmentedMany` asks; every other declared list (a `ConfirmStrip`, a list page) keeps Space for its host, so Space never confirms a destructive strip.
 - The multi-select form paints a focus ring on the segment under the keyboard (the cursor moves apart from the choice), and a chosen segment has a hover and pressed fill. The accent divider is centred on the bar.
+- **Dropdown menu width**: a menu opened under a button is as wide as its widest entry and never narrower than the button (it was fixed at the button's width, so a long entry was cut with an ellipsis). A point anchor (a context menu) is unchanged, and the menu is still capped to the window.
 
 ## 11.126
 
