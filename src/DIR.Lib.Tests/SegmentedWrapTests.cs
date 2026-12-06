@@ -233,12 +233,46 @@ public class SegmentedWrapTests
         a.Select(x => x.Node).Where(n => n.Hit is HitResult.ListItemHit).ShouldAllBe(n => n.FocusRing != null);
     }
 
-    [Fact]
-    public void The_wrapped_neutral_bar_ends_sit_as_far_in_as_the_one_row_track()
+    // R1.4: measured, not restated. The distance from a row's first segment (and last) to the bar's drawn end, the bar end taken as
+    // the painter draws it (the arranged line grown by EndOutset), is the one-row track's SegmentedInset for Neutral.
+    [Theory]
+    [InlineData(300f, false)]
+    [InlineData(220f, false)]
+    [InlineData(300f, true)]
+    public void The_wrapped_neutral_bar_ends_sit_as_far_from_the_end_segments_as_the_one_row_track(float width, bool locked)
     {
-        // One row: the track pads SegmentedInset. Wrapped: the item pads half of it and the painter shortens the bar by the other half.
-        var wrap = Arrange(Build(Kind.Single, SegmentedLook.Neutral, wrap: true), 300f).Select(x => x.Node).OfType<Node.Wrap>().Single();
-        wrap.LineBar!.EndInset.ShouldBe(Builder.SegmentedInset / 2f);
+        var root = locked
+            ? Builder.Segmented<int>(Options(), 1, _ => { }, Theme, new ListCursor(), "s", SegmentedLook.Neutral, wrap: true, lockedReason: "Locked")
+            : Builder.Segmented<int>(Options(), 1, _ => { }, Theme, new ListCursor(), "s", SegmentedLook.Neutral, wrap: true);
+        var a = Arrange(root, width);
+        var wrap = a.Single(x => x.Node is Node.Wrap);
+        var outset = ((Node.Wrap)wrap.Node).LineBar!.EndOutset;
+        var segs = a.Where(x => x.Node.Hit is HitResult.ButtonHit or HitResult.ListItemHit).ToList();
+        segs.Count.ShouldBe(12);
+        wrap.LineBars.Length.ShouldBeGreaterThan(1);
+        foreach (var line in wrap.LineBars)
+        {
+            var row = segs.Where(x => x.Bounds.Y >= line.Y - 0.01f && x.Bounds.Y < line.Y + line.Height).ToList();
+            row.ShouldNotBeEmpty();
+            var barLeft = line.X - outset;
+            var barRight = line.X + line.Width + outset;
+            var left = row.Min(x => x.Bounds.X) - barLeft;
+            var right = barRight - row.Max(x => x.Bounds.X + x.Bounds.Width);
+            if (locked)
+            {
+                // The 1 px edge is drawn inside the bar: the segment starts at or inside it.
+                left.ShouldBeGreaterThanOrEqualTo(1f - 0.01f);
+                right.ShouldBeGreaterThanOrEqualTo(1f - 0.01f);
+            }
+            else
+            {
+                left.ShouldBe(Builder.SegmentedInset, 0.01f);
+                right.ShouldBe(Builder.SegmentedInset, 0.01f);
+            }
+
+            barLeft.ShouldBeGreaterThanOrEqualTo(-0.01f);
+            barRight.ShouldBeLessThanOrEqualTo(width + 0.01f);
+        }
     }
 
     [Fact]

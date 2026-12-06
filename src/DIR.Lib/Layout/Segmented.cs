@@ -263,13 +263,15 @@ public static partial class Builder
                 var down = locked ? SegmentedInset - 1f : SegmentedInset;
                 items = [.. segments.Select(x => HStack(x).Pad(across, down).HFixed(metrics.ButtonHeight))];
                 // The item's padding is half the inset (the neighbour supplies the other half), so the bar is drawn that much
-                // shorter at each row end: the row end is then SegmentedInset from the first segment, as on the one-row track (R1.4).
+                // LONGER at each row end: the row end is then SegmentedInset from the first segment, as on the one-row track (R1.4).
+                // The wrap pads the same amount on its main axis, so the grown bar stays inside the room offered.
                 bar = locked
-                    ? new WrapLineBarStyle { Fill = palette.PanelBg, Edge = palette.Separator, EdgeWidth = 1f, Radius = SegmentTrackRadius, EndInset = across }
-                    : new WrapLineBarStyle { Fill = palette.HeaderBg, Radius = SegmentTrackRadius, EndInset = across };
+                    ? new WrapLineBarStyle { Fill = palette.PanelBg, Edge = palette.Separator, EdgeWidth = 1f, Radius = SegmentTrackRadius, EndOutset = across }
+                    : new WrapLineBarStyle { Fill = palette.HeaderBg, Radius = SegmentTrackRadius, EndOutset = across };
             }
 
             var rows = WrapH(items).WithGap(0f).WithLineGap(SegmentedInset).WithLineBar(bar);
+            if (!accentOn) rows = rows.Pad(SegmentedInset / 2f, 0f);
             if (!interactive || locked) return rows;
             return Keyed(rows);
         }
