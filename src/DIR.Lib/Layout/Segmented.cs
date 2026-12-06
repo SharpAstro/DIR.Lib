@@ -175,6 +175,11 @@ public static partial class Builder
         var accent = theme.Controls.SegmentedAccentOrDerived;
         var pillRadius = theme.Metrics.ButtonHeight / 2f;
         var comparer = EqualityComparer<T>.Default;
+        // Derived once per build: it is a handful of contrast measures, and hosts build every frame.
+        // Neutral: DimText moved toward the track in fortieths (a tenth overshoots 4.5:1 on a track DimText only just clears), to the last step that keeps 4.5:1 on the rest fill (HeaderBg).
+        // The hover fill (Separator) is not held to it: the palette's own DimText already misses 4.5:1 there.
+        var dimInk = accentOn ? accent.TintDimInkOrDerived
+            : SegmentedAccentStyle.DimInk(palette.DimText, palette.HeaderBg, 40, palette.HeaderBg);
 
         var count = options.Length;
         var many = chosen is not null;
@@ -392,12 +397,7 @@ public static partial class Builder
                 : accentOn ? (isSelected ? accent.ChosenInk : accent.TintInk)
                 : isSelected ? palette.BodyText : palette.DimText;
             if (option.Ink is { } ownInk) ink = ownInk;
-            else if (option.Dim && !isSelected && !locked)
-            {
-                // Neutral: DimText moved toward the track on the way to 4.5:1 on its rest (HeaderBg) and hover (Separator) fills.
-                ink = accentOn ? accent.TintDimInkOrDerived
-                    : SegmentedAccentStyle.DimInk(palette.DimText, palette.HeaderBg, palette.HeaderBg, palette.Separator);
-            }
+            else if (option.Dim && !isSelected && !locked) ink = dimInk;
 
             Node face;
             if (option.Icon is { } icon)

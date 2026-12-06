@@ -45,17 +45,17 @@ public sealed record SegmentedAccentStyle
     /// <summary><see cref="TintDimInk"/>, else <see cref="TintInk"/> moved toward <see cref="TintFill"/> in tenths, stopping at the
     /// last step that still keeps 4.5:1 on the rest, hover and pressed fills.</summary>
     public RGBAColor32 TintDimInkOrDerived
-        => TintDimInk ?? DimInk(TintInk, TintFill, TintFill, TintHoverFill, TintPressedFill);
+        => TintDimInk ?? DimInk(TintInk, TintFill, 10, TintFill, TintHoverFill, TintPressedFill);
 
     /// <summary>The one move-in-tenths rule: <paramref name="ink"/> toward <paramref name="toward"/>, to the last step
-    /// (of ten) that keeps 4.5:1 on every one of <paramref name="fills"/>, or on a fill where <paramref name="ink"/> already
+    /// (of <paramref name="steps"/>) that keeps 4.5:1 on every one of <paramref name="fills"/>, or on a fill where <paramref name="ink"/> already
     /// reads below 4.5:1, never less than it does today; the ink itself when no step does.</summary>
-    internal static RGBAColor32 DimInk(RGBAColor32 ink, RGBAColor32 toward, params RGBAColor32[] fills)
+    internal static RGBAColor32 DimInk(RGBAColor32 ink, RGBAColor32 toward, int steps, params RGBAColor32[] fills)
     {
         var best = ink;
-        for (var step = 1; step <= 10; step++)
+        for (var step = 1; step <= steps; step++)
         {
-            var c = RGBAColor32.Mix(ink, toward, step / 10f);
+            var c = RGBAColor32.Mix(ink, toward, step / (float)steps);
             var ok = true;
             foreach (var f in fills)
             {
