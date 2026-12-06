@@ -389,6 +389,11 @@ public abstract partial record Node
     public Node WithFirstLineTrailing(Node trailing)
         => this is Wrap wt ? wt with { FirstLineTrailing = trailing } : this;
 
+    /// <summary>On a <see cref="Wrap"/>, a bar drawn behind each arranged line; a no-op on any other node.
+    /// See <see cref="Wrap.LineBar"/>.</summary>
+    public Node WithLineBar(WrapLineBarStyle? style)
+        => this is Wrap wb ? wb with { LineBar = style } : this;
+
     /// <summary>
     /// Declares the form this node takes when its natural width does not fit the room offered: the node itself is the
     /// full form and <paramref name="narrow"/> replaces it whole when it is too wide. See <see cref="Node.NarrowForm"/>.

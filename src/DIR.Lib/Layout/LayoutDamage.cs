@@ -80,6 +80,10 @@ namespace DIR.Lib
             /// hidden this frame, so it paints nothing. Init-only for the same reason as <see cref="Border"/>; a shown
             /// node leaves it false, so its signature is what it was before reveal existed.</summary>
             public bool Hidden { get; init; }
+
+            /// <summary>A wrap's per-line bar, or null. Init-only for the same reason as <see cref="Border"/>. The bars lie
+            /// inside <see cref="Bounds"/>, so <see cref="LayoutDamage.DamageRect"/> grows by nothing for them.</summary>
+            public Layout.WrapLineBarStyle? LineBar { get; init; }
         }
 
         /// <summary>
@@ -190,6 +194,11 @@ namespace DIR.Lib
             if (n.FocusRing is { } ring)
             {
                 signature = signature with { FocusRing = ring };
+            }
+
+            if (n is Layout.Node.Wrap { LineBar: { } lineBar })
+            {
+                signature = signature with { LineBar = lineBar };
             }
 
             return n.ShadowStyle is { } shadow ? signature with { Shadow = shadow } : signature;

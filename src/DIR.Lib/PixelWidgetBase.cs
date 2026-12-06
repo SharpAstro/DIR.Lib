@@ -1727,6 +1727,33 @@ namespace DIR.Lib
                     }
                 }
 
+                // A wrap's per-line bar sits over its own fill and border and under every child (children come later in
+                // the arranged list). Fill, then the edge inside the rect.
+                if (node is Layout.Node.Wrap { LineBar: { } lineBar } && !arrangedNode.LineBars.IsDefaultOrEmpty)
+                {
+                    var barRadius = ctx.ToSurface(lineBar.Radius);
+                    var edgeWidth = lineBar.EdgeWidth > 0f ? (int)MathF.Max(1f, MathF.Round(ctx.ToSurface(lineBar.EdgeWidth))) : 0;
+                    foreach (var line in arrangedNode.LineBars)
+                    {
+                        var lb = line;
+                        if (lb.Width <= 0 || lb.Height <= 0)
+                        {
+                            continue;
+                        }
+
+                        if (lineBar.Fill.Alpha > 0)
+                        {
+                            FillRect(lb.X, lb.Y, lb.Width, lb.Height, lineBar.Fill, barRadius);
+                        }
+
+                        if (edgeWidth > 0 && lineBar.Edge.Alpha > 0)
+                        {
+                            Renderer.DrawBorder(new RectInt(new PointInt((int)(lb.X + lb.Width), (int)(lb.Y + lb.Height)),
+                                new PointInt((int)lb.X, (int)lb.Y)), lineBar.Edge, edgeWidth, barRadius, Layout.BorderSides.All);
+                        }
+                    }
+                }
+
                 // The focus ring strokes OUTSIDE the edge, after the border so nothing of the node covers it, and takes
                 // no layout space. Only while the list cursor is on the node's hit, never for a disabled node.
                 // A container that declares a list rings while that list holds the keyboard (Ui.KeyboardListId), so a
