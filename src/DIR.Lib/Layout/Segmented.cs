@@ -47,7 +47,9 @@ public static partial class Builder
     /// grid, and a sizing set on the result applies to the pixel form only.
     /// </para>
     /// <para>
-    /// <b>Keys.</b> The control declares a horizontal list (<see cref="DeclaredList.Horizontal"/>): with the control
+    /// <b>Keys.</b> When at least one enabled segment has no <see cref="ButtonGroupOption{T}.Hit"/> of its own, the control declares
+    /// a horizontal list (<see cref="DeclaredList.Horizontal"/>); a bar whose enabled segments all state their own hit declares none,
+    /// so it does not take the page's Up and Down. With a list: with the control
     /// focused or last pressed, Left and Right move the choice to the next enabled segment, as a press would, and the
     /// track is ringed with <see cref="UiPalette.Focus"/> while its list holds the keyboard
     /// (<see cref="WindowUiSettings.KeyboardListId"/>). A segment's <see cref="ButtonGroupOption{T}.Shortcut"/> chooses
@@ -165,6 +167,14 @@ public static partial class Builder
             cursor.Open(listId, selectedIndex);
         }
 
+        // The arrow walk can reach a row only when an enabled option has no Hit of its own. Without one, the bar declares no list
+        // (and no bar focus ring), so it does not take the page's Up and Down (#389).
+        var declaresList = false;
+        for (var i = 0; i < options.Length; i++)
+        {
+            if (options[i].DisabledReason is null && options[i].Hit is null) { declaresList = true; break; }
+        }
+
         var wide = new Node[options.Length];
         var narrow = new Node[options.Length];
         var cellWide = new Node[options.Length];
@@ -194,6 +204,7 @@ public static partial class Builder
         // on the bar as well would show two at once.
         Node Keyed(Node container)
         {
+            if (!declaresList) return container;
             if (!many)
             {
                 container = container.WithFocusRing(palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap);
@@ -352,7 +363,7 @@ public static partial class Builder
                 : !isSelected ? _ => onSelect!(value) : null;
             cell = cell.Clickable(hit, press);
             // Multi-select: the cursor moves apart from the choice, so the segment under it declares its own ring (as a Chip does).
-            if (many && enabled && !locked)
+            if (many && enabled && !locked && declaresList)
             {
                 cell = cell.WithFocusRing(palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap);
             }
@@ -367,6 +378,7 @@ public static partial class Builder
             }
             else
             {
+                cell = cell.WithCursor(CursorKind.Pointer);
                 if (option.Shortcut is { } chord && !isSelected && !many)
                 {
                     cell = cell.WithShortcut(chord);
