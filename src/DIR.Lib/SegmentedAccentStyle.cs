@@ -38,7 +38,7 @@ public sealed record SegmentedAccentStyle
     /// <summary>Text and icon on the tint fills, 4.5:1 on each.</summary>
     public required RGBAColor32 TintInk { get; init; }
 
-    /// <summary>Text and icon of a Dim unchosen segment (<see cref="ButtonGroupOption{T}.Dim"/>), or null to derive it
+    /// <summary>Text and icon of a Dim unchosen segment (<see cref="Layout.ButtonGroupOption{T}.Dim"/>), or null to derive it
     /// (<see cref="TintDimInkOrDerived"/>). Init-only and optional, so a style written against 11.127 compiles.</summary>
     public RGBAColor32? TintDimInk { get; init; }
 
@@ -48,7 +48,8 @@ public sealed record SegmentedAccentStyle
         => TintDimInk ?? DimInk(TintInk, TintFill, TintFill, TintHoverFill, TintPressedFill);
 
     /// <summary>The one move-in-tenths rule: <paramref name="ink"/> toward <paramref name="toward"/>, to the last step
-    /// (of ten) that keeps 4.5:1 on every one of <paramref name="fills"/>; the ink itself when no step does.</summary>
+    /// (of ten) that keeps 4.5:1 on every one of <paramref name="fills"/>, or on a fill where <paramref name="ink"/> already
+    /// reads below 4.5:1, never less than it does today; the ink itself when no step does.</summary>
     internal static RGBAColor32 DimInk(RGBAColor32 ink, RGBAColor32 toward, params RGBAColor32[] fills)
     {
         var best = ink;
@@ -58,7 +59,8 @@ public sealed record SegmentedAccentStyle
             var ok = true;
             foreach (var f in fills)
             {
-                if (RGBAColor32.ContrastRatio(c, f) < 4.5f) { ok = false; break; }
+                var floor = Math.Min(4.5f, RGBAColor32.ContrastRatio(ink, f));
+                if (RGBAColor32.ContrastRatio(c, f) < floor) { ok = false; break; }
             }
 
             if (!ok) break;
