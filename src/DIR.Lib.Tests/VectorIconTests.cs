@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using DIR.Lib;
 using SharpAstro.Svg;
 using SharpAstro.VectorGraphics;
@@ -148,25 +149,31 @@ public sealed class VectorIconTests
         icon.Mask(20);
         icon.Image(40, 40);
 
-        // What a frame does: ask for the mask and the image it already has. Ten thousand frames of it, after a few to
-        // let the runtime settle; were either rasterised again, this would be megabytes.
-        // The bar is 64 KB, between what this thread allocates with the cache working and what the test guards
-        // against. The first is one reading: 1,688 bytes failed a bar of 1,024 on main after #291, on a tree that had
-        // just passed. Most likely the runtime recompiled the running loop (the test took 69 ms, about the tiering
-        // delay), but it was not reproduced, so that is a guess. The second: the 40 px image alone is 6,400 bytes,
-        // so rasterising it again once in a thousand frames is about the whole bar, and a 24-byte key allocated per
-        // call is 480 KB.
+        // What a frame does: ask for the mask and the image it already has. Ten thousand frames of it, after a few
+        // to let the runtime settle. The test asserts what it means: the same mask runs array and the same image
+        // come back every frame, and neither miss path (bake, rasterise) ran again, counted by the icon itself.
+        // It used to bar the bytes GetAllocatedBytesForCurrentThread saw over the loop (64 KB), and #383 showed that
+        // bar is the wrong instrument: it counts everything the thread allocates, the runtime's own (tiering,
+        // recompiling the running loop) and the test platform's, not only the icon's. On CI it read 98,352 bytes
+        // with no change to the icon code. Measured in Release (ten slices of 1,000 frames): every slice allocated
+        // 0 bytes, and the icon baked once and rasterised once in all. So the cache was working and the bytes were
+        // not the icon's.
+        ImmutableArray<IconBaker.CoverageRun> warmRuns = icon.Mask(20).Runs;
+        RgbaImage warmImage = icon.Image(40, 40);
+        for (int frame = 0; frame < 100; frame++) _ = icon.Mask(20).Runs.Length + icon.Image(40, 40).Width;
+        int bakes = icon.MaskBakes;
+        int rasterisations = icon.ImageRasterisations;
         long runs = 0;
-        for (int frame = 0; frame < 100; frame++) runs += icon.Mask(20).Runs.Length + icon.Image(40, 40).Width;
-        long before = GC.GetAllocatedBytesForCurrentThread();
         for (int frame = 0; frame < 10_000; frame++)
         {
-            runs += icon.Mask(20).Runs.Length;
-            runs += icon.Image(40, 40).Width;
+            ImmutableArray<IconBaker.CoverageRun> frameRuns = icon.Mask(20).Runs;
+            ImmutableCollectionsMarshal.AsArray(frameRuns).ShouldBeSameAs(ImmutableCollectionsMarshal.AsArray(warmRuns));
+            icon.Image(40, 40).ShouldBeSameAs(warmImage);
+            runs += frameRuns.Length;
         }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         runs.ShouldBeGreaterThan(0);
-        allocated.ShouldBeLessThan(64 * 1024);
+        icon.MaskBakes.ShouldBe(bakes);
+        icon.ImageRasterisations.ShouldBe(rasterisations);
     }
 
     [Fact]

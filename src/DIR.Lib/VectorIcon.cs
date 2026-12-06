@@ -42,6 +42,14 @@ public sealed class VectorIcon
 
     private readonly ConcurrentDictionary<(int Size, int Levels), IconBaker.CoverageMask> _masks = new();
     private readonly ConcurrentDictionary<(int Width, int Height), RgbaImage> _images = new();
+    private int _maskBakes;
+    private int _imageRasterisations;
+
+    /// <summary>How many times <see cref="Mask"/> has baked a mask (a miss), for tests that assert a hit does not.</summary>
+    internal int MaskBakes => Volatile.Read(ref _maskBakes);
+
+    /// <summary>How many times <see cref="Image"/> has rasterised an image (a miss), for tests that assert a hit does not.</summary>
+    internal int ImageRasterisations => Volatile.Read(ref _imageRasterisations);
     private readonly ConcurrentQueue<(int, int)> _maskOrder = new(), _imageOrder = new();
 
     /// <summary>What the drawing is rasterised with: the decoder for its pictures and the shaper for its text.</summary>
@@ -201,6 +209,7 @@ public sealed class VectorIcon
     public IconBaker.CoverageMask Mask(int size, int alphaLevels = IconBaker.DefaultAlphaLevels)
     {
         if (_masks.TryGetValue((size, alphaLevels), out IconBaker.CoverageMask kept)) return kept;
+        Interlocked.Increment(ref _maskBakes);
         IconBaker.CoverageMask mask = IconBaker.Bake(Scene, size, alphaLevels, _render);
         if (_masks.TryAdd((size, alphaLevels), mask))
         {
@@ -219,6 +228,7 @@ public sealed class VectorIcon
     public RgbaImage Image(int width, int height)
     {
         if (_images.TryGetValue((width, height), out RgbaImage? kept)) return kept;
+        Interlocked.Increment(ref _imageRasterisations);
         // Stretched to fill, which is what the rasteriser's own three-argument form does.
         Matrix3x2 fill = Width > 0 && Height > 0 ? Matrix3x2.CreateScale(width / Width, height / Height) : Matrix3x2.Identity;
         var image = new RgbaImage(width, height, SceneRasterizer.Rasterize(Scene, width, height, fill, _render).Pixels);
