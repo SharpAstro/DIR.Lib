@@ -1726,11 +1726,11 @@ public static class Engine
 
         if (lineBars is { Count: > 0 })
         {
-            output[wrapIndex] = output[wrapIndex] with { LineBars = lineBars.ToImmutable() };
-            if (lineJoints is { Count: > 0 })
+            output[wrapIndex] = output[wrapIndex] with
             {
-                output[wrapIndex] = output[wrapIndex] with { LineJoints = lineJoints.ToImmutable() };
-            }
+                Lines = new WrapLines<T>(lineBars.ToImmutable(),
+                    lineJoints is { Count: > 0 } ? lineJoints.ToImmutable() : default),
+            };
         }
     }
 

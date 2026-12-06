@@ -11,13 +11,13 @@ changed and why.
 
 ## 11.129
 
-Opt-in wrap for `Segmented` and `SegmentedMany`, for pilot #1713 (DIR.Lib #389). Nothing changes for a caller that does not opt in, and every existing baseline is unchanged.
+Opt-in wrap for `Segmented` and `SegmentedMany`, for pilot #1713 (DIR.Lib #389). The wrap changes nothing for a caller that does not opt in, and every existing baseline is unchanged. Two behaviours change for every caller, described next.
 
-An enabled segment of a `Segmented` or `SegmentedMany` bar now shows the pointer cursor. The horizontal list and the bar's focus ring are declared only when an enabled segment has no hit of its own, so a bar whose segments all carry their own hit no longer offers a list that no row can reach.
+An enabled segment of a `Segmented` or `SegmentedMany` bar now shows the pointer cursor. The horizontal list and the bar's focus ring are declared only when an enabled segment has no hit of its own, so a bar whose segments all carry their own hit no longer offers a list that no row can reach, and no longer takes the page's Up and Down.
 
-`Node.Wrap` takes a `LineBar` (`WrapLineBarStyle`): a fill, edge and optional divider drawn behind each arranged line, so every row of a wrapped group reads as one joined bar. The arranged bars are reported on `ArrangedNode.LineBars` and the dividers' places on `ArrangedNode.LineJoints`; a divider falls only between two neighbours on one line, never at a line's start or end.
+`Node.Wrap` takes a `LineBar` (`WrapLineBarStyle`): a fill, edge and optional divider drawn behind each arranged line, so every row of a wrapped group reads as one joined bar. The arranged bars are reported on `ArrangedNode.LineBars` and the dividers' places on `ArrangedNode.LineJoints`; a divider falls only between two neighbours on one line, never at a line's start or end. `WrapLineBarStyle.EndInset` shortens the drawn bar at each row end, and what is drawn over a bar dims toward the bar's fill, not the page. The arranged lines are held behind one reference on `ArrangedNode` (8 bytes on every entry, not 16); `LineBars` and `LineJoints` read through it.
 
-`Builder.Segmented` and `Builder.SegmentedMany` have new overloads with a required `bool wrap`; the old overloads keep their exact signatures. When the full form does not fit, the segments break onto rows, each row a joined bar drawn with the Wrap line bar and never wider than the room, on a pixel surface and on a cell grid alike. The wrapped form is the narrow form: it keeps the words, and the icon-only form is not offered. A chosen run in `SegmentedMany` splits at a row break.
+`Builder.Segmented` and `Builder.SegmentedMany` have new overloads with a required `bool wrap`; the old overloads keep their exact signatures. When the full form does not fit, the segments break onto rows, each row a joined bar drawn with the Wrap line bar and never wider than the room (while each segment fits the room alone: one wider than the room keeps its width and overflows, a segment is never cut), on a pixel surface and on a cell grid alike. A chosen segment of a wrapped `SegmentedMany` lights under the pointer and when pressed, as one in a run does, and the wrapped Neutral bar's row ends sit as far in as the one-row track's. The wrapped form is the narrow form: it keeps the words, and the icon-only form is not offered. A chosen run in `SegmentedMany` splits at a row break.
 
 Not checked here: Console.Lib's cell painter draws no Wrap line bar yet, and pilot #1713 pins this release and passes `wrap: true`.
 

@@ -974,13 +974,21 @@ public readonly record struct ArrangedNode<T>(Node Node, Rect<T> Bounds) where T
     /// fill and hover fill. An init-only property, so the constructor and Deconstruct are unchanged.</summary>
     public bool BorderDropped { get; init; }
 
+    /// <summary>The arranged lines of a <see cref="Node.Wrap"/> with <see cref="Node.Wrap.LineBar"/> set, kept behind ONE
+    /// reference so every other arranged entry pays 8 bytes for the feature, not 16 (R1.6). Null otherwise. Init-only, so the
+    /// constructor and Deconstruct are unchanged.</summary>
+    internal WrapLines<T>? Lines { get; init; }
+
     /// <summary>On a <see cref="Node.Wrap"/>'s own entry with <see cref="Node.Wrap.LineBar"/> set: one rect per arranged
     /// line holding items, spanning the first item's left to the last item's right on the line's cross extent. Default
-    /// (not set) otherwise, so nothing is allocated. An init-only property, so the constructor and Deconstruct are unchanged.</summary>
-    public ImmutableArray<Rect<T>> LineBars { get; init; }
+    /// (not set) otherwise, so nothing is allocated.</summary>
+    public ImmutableArray<Rect<T>> LineBars => Lines?.Bars ?? default;
 
     /// <summary>On a horizontal <see cref="Node.Wrap"/>'s own entry whose <see cref="Node.Wrap.LineBar"/> has a divider: one
     /// zero-width rect per join between two neighbouring items on one line (never at a line's start or end), at the join's
-    /// main position on the line's cross extent. Default otherwise. Init-only, so the constructor and Deconstruct are unchanged.</summary>
-    public ImmutableArray<Rect<T>> LineJoints { get; init; }
+    /// main position on the line's cross extent. Default otherwise.</summary>
+    public ImmutableArray<Rect<T>> LineJoints => Lines?.Joints ?? default;
 }
+
+/// <summary>The line bars and joints of one arranged <see cref="Node.Wrap"/>, held by <see cref="ArrangedNode{T}.Lines"/>.</summary>
+internal sealed record WrapLines<T>(ImmutableArray<Rect<T>> Bars, ImmutableArray<Rect<T>> Joints) where T : INumber<T>;

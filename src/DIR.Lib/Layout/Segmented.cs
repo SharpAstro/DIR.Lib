@@ -101,7 +101,9 @@ public static partial class Builder
     /// <summary>
     /// <see cref="Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}?, UiTheme, ListCursor, string, SegmentedLook, string?, bool, float)"/>
     /// with the opt-in wrap (#389). With <paramref name="wrap"/> true, a bar whose full form does not fit its room breaks onto rows,
-    /// each as many whole segments as fit, each row a joined bar (a <see cref="Node.Wrap.LineBar"/>), never wider than the room.
+    /// each as many whole segments as fit, each row a joined bar (a <see cref="Node.Wrap.LineBar"/>), never wider than the room
+    /// while each segment fits the room alone. A single segment wider than the room (an unbreakable word) keeps its own width and
+    /// overflows it: a segment is never cut.
     /// </summary>
     /// <remarks>
     /// The engine takes one level of <see cref="Node.NarrowForm"/>, so with wrap the wrapped form IS the narrow form: the icon-only
@@ -260,9 +262,11 @@ public static partial class Builder
                 var across = SegmentedInset / 2f;
                 var down = locked ? SegmentedInset - 1f : SegmentedInset;
                 items = [.. segments.Select(x => HStack(x).Pad(across, down).HFixed(metrics.ButtonHeight))];
+                // The item's padding is half the inset (the neighbour supplies the other half), so the bar is drawn that much
+                // shorter at each row end: the row end is then SegmentedInset from the first segment, as on the one-row track (R1.4).
                 bar = locked
-                    ? new WrapLineBarStyle { Fill = palette.PanelBg, Edge = palette.Separator, EdgeWidth = 1f, Radius = SegmentTrackRadius }
-                    : new WrapLineBarStyle { Fill = palette.HeaderBg, Radius = SegmentTrackRadius };
+                    ? new WrapLineBarStyle { Fill = palette.PanelBg, Edge = palette.Separator, EdgeWidth = 1f, Radius = SegmentTrackRadius, EndInset = across }
+                    : new WrapLineBarStyle { Fill = palette.HeaderBg, Radius = SegmentTrackRadius, EndInset = across };
             }
 
             var rows = WrapH(items).WithGap(0f).WithLineGap(SegmentedInset).WithLineBar(bar);
@@ -415,7 +419,15 @@ public static partial class Builder
             }
             else if (isSelected)
             {
-                cell = cell.Bg(locked ? palette.Separator : accentOn ? accent.ChosenFill : palette.SeparatorStrong);
+                var chosenFill = locked ? palette.Separator : accentOn ? accent.ChosenFill : palette.SeparatorStrong;
+                cell = cell.Bg(chosenFill);
+                // A chosen segment of a multi-select bar takes a press (a toggle off) in the wrapped and the cell form too, so it
+                // lights under the pointer a step toward its ink, as in a run (R1.1).
+                if (many && interactive && enabled && !locked)
+                {
+                    var toward = accentOn ? accent.ChosenInk : palette.BodyText;
+                    cell = cell.BgHover(RGBAColor32.Mix(chosenFill, toward, 0.10f)).BgPressed(RGBAColor32.Mix(chosenFill, toward, 0.18f));
+                }
             }
             else if (accentOn)
             {
