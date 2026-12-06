@@ -98,19 +98,61 @@ public class SegmentedInkTests
         }
 
         // It differs wherever the tint ink has room above 4.5:1 on the strongest fill (pale's has almost none).
-        if (RGBAColor32.ContrastRatio(s.TintInk, s.TintPressedFill) > 5.5f) dim.ShouldNotBe(s.TintInk, name);
+        if (RGBAColor32.ContrastRatio(s.TintInk, s.TintPressedFill) > 5.5f || name is "dark" or "light") dim.ShouldNotBe(s.TintInk, name);
         (s with { TintDimInk = Own }).TintDimInkOrDerived.ShouldBe(Own);
     }
 
     [Theory]
     [MemberData(nameof(Palettes))]
-    public void Neutral_dim_ink_keeps_4_5_to_1_on_the_track_and_its_hover(string name)
+    public void Neutral_dim_ink_is_dimmer_than_DimText_and_keeps_4_5_to_1_on_the_track(string name)
     {
         var p = PaletteNamed(name);
         var ink = Inks(Arrange(Build(ThemeOf(p), SegmentedLook.Neutral, Options((o, i) => i == 0 ? o with { Dim = true } : o)), 900f));
         RGBAColor32.ContrastRatio(ink[0], p.HeaderBg).ShouldBeGreaterThanOrEqualTo(4.5f, name);
-        // The hover fill: never below 4.5:1, or below what the plain DimText already gave there.
-        RGBAColor32.ContrastRatio(ink[0], p.Separator).ShouldBeGreaterThanOrEqualTo(Math.Min(4.5f, RGBAColor32.ContrastRatio(p.DimText, p.Separator)) - 0.001f, name);
+        if (RGBAColor32.ContrastRatio(p.DimText, p.HeaderBg) > 4.6f) ink[0].ShouldNotBe(p.DimText, name);
+    }
+
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Neutral_dim_ink_differs_from_DimText_on_the_shipped_palettes(string name)
+    {
+        var p = PaletteNamed(name);
+        var ink = Inks(Arrange(Build(ThemeOf(p), SegmentedLook.Neutral, Options((o, i) => i == 0 ? o with { Dim = true } : o)), 900f));
+        ink[0].ShouldNotBe(p.DimText, name);
+        RGBAColor32.ContrastRatio(ink[0], p.HeaderBg).ShouldBeGreaterThanOrEqualTo(4.5f, name);
+    }
+
+    [Theory]
+    [InlineData(SegmentedLook.Accent)]
+    [InlineData(SegmentedLook.Neutral)]
+    public void SegmentedMany_wrapped_dims_an_unchosen_segment_and_keeps_a_chosen_one(SegmentedLook look)
+    {
+        var theme = ThemeOf(NotificationsRenderTests.Dark);
+        HashSet<M> chosen = [M.A];
+        var presses = new List<M>();
+        Node Make(Func<ButtonGroupOption<M>, int, ButtonGroupOption<M>>? edit)
+            => Builder.SegmentedMany<M>(Options(edit), chosen, (m, _) => presses.Add(m), theme, new ListCursor(), "m", look, wrap: true);
+        var plain = Inks(Arrange(Make(null), 900f));
+        var dimmed = Arrange(Make((o, i) => i != 1 ? o with { Dim = true } : o), 900f);
+        var after = Inks(dimmed);
+        after[0].ShouldBe(plain[0]);
+        after[1].ShouldBe(plain[1]);
+        after[2].ShouldNotBe(plain[2]);
+        var cells = dimmed.Where(n => n.Node.Hit is HitResult.ListItemHit).ToList();
+        cells[0].Node.OnClick.ShouldNotBeNull();
+        cells[2].Node.OnClick.ShouldNotBeNull();
+        cells.ShouldAllBe(n => n.Node.DisabledReason == null);
+    }
+
+    [Theory]
+    [InlineData(SegmentedLook.Accent)]
+    [InlineData(SegmentedLook.Neutral)]
+    public void A_locked_bar_still_draws_an_own_ink_as_stated(SegmentedLook look)
+    {
+        var theme = ThemeOf(NotificationsRenderTests.Dark);
+        var tree = Builder.Segmented<M>(Options((o, i) => i == 2 ? o with { Ink = Own } : o), M.B, _ => { }, theme, new ListCursor(), "m", look, lockedReason: "locked");
+        Inks(Arrange(tree, 900f))[2].ShouldBe(Own);
     }
 
     // ---- what is drawn ----
@@ -128,7 +170,7 @@ public class SegmentedInkTests
         var after = Inks(dimmed);
         after[0].ShouldBe(before[0]);
         after[1].ShouldBe(before[1]);
-        if (look == SegmentedLook.Accent) after[2].ShouldNotBe(before[2]);
+        after[2].ShouldNotBe(before[2]);
 
         var cells = dimmed.Where(n => n.Node.Hit is HitResult.ListItemHit).ToList();
         cells.Count.ShouldBe(3);

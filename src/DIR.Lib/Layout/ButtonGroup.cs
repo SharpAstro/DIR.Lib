@@ -36,12 +36,13 @@ public readonly record struct ButtonGroupOption<T>(T Value, string? Label = null
 
     /// <summary>The text and icon colour of THIS segment instead of the look's, selected or not, drawn exactly as
     /// stated (no contrast is enforced, the caller owns it), beside <see cref="Fill"/> and <see cref="HoverFill"/>.
-    /// It wins over <see cref="Dim"/>.</summary>
+    /// It wins over <see cref="Dim"/>, and over a locked bar's dimming too, so a locked bar can show one segment in its own ink.</summary>
     public RGBAColor32? Ink { get; init; }
 
     /// <summary>Draws this segment's ink dimmer while it stays pressable (no <see cref="DisabledReason"/>, no
-    /// disabled cursor): a choice that is not reachable right now, say. The dim ink keeps 4.5:1 on the segment's
-    /// rest, hover and pressed fills. A chosen segment keeps its chosen ink. Colour never carries meaning alone, so
+    /// disabled cursor): a choice that is not reachable right now, say. In the Accent look the dim ink keeps 4.5:1 on the
+    /// segment's rest, hover and pressed fills; in Neutral it keeps 4.5:1 on the rest fill only (the hover reads lower, because
+    /// the palette's own DimText already misses 4.5:1 on it). A chosen segment keeps its chosen ink. Colour never carries meaning alone, so
     /// the words (label or tooltip) must still say why. <see cref="Builder.Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}, UiTheme, ListCursor, string, float)"/>
     /// honours it in every look and form; <see cref="Builder.ButtonGroup{T}"/> honours <see cref="Ink"/> only and
     /// leaves Dim to Segmented, since its style carries no fill to measure a dim ink against.</summary>
