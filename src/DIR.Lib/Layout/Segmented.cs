@@ -391,6 +391,13 @@ public static partial class Builder
             var ink = locked ? (isSelected ? palette.DimText : palette.SeparatorStrong)
                 : accentOn ? (isSelected ? accent.ChosenInk : accent.TintInk)
                 : isSelected ? palette.BodyText : palette.DimText;
+            if (option.Ink is { } ownInk) ink = ownInk;
+            else if (option.Dim && !isSelected && !locked)
+            {
+                // Neutral: DimText moved toward the track on the way to 4.5:1 on its rest (HeaderBg) and hover (Separator) fills.
+                ink = accentOn ? accent.TintDimInkOrDerived
+                    : SegmentedAccentStyle.DimInk(palette.DimText, palette.HeaderBg, palette.HeaderBg, palette.Separator);
+            }
 
             Node face;
             if (option.Icon is { } icon)

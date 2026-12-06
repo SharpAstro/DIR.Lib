@@ -34,6 +34,19 @@ public readonly record struct ButtonGroupOption<T>(T Value, string? Label = null
     /// <see cref="ButtonGroupStyle.HoverFill"/>: the lit form of its own <see cref="Fill"/>.</summary>
     public RGBAColor32? HoverFill { get; init; }
 
+    /// <summary>The text and icon colour of THIS segment instead of the look's, selected or not, drawn exactly as
+    /// stated (no contrast is enforced, the caller owns it), beside <see cref="Fill"/> and <see cref="HoverFill"/>.
+    /// It wins over <see cref="Dim"/>.</summary>
+    public RGBAColor32? Ink { get; init; }
+
+    /// <summary>Draws this segment's ink dimmer while it stays pressable (no <see cref="DisabledReason"/>, no
+    /// disabled cursor): a choice that is not reachable right now, say. The dim ink keeps 4.5:1 on the segment's
+    /// rest, hover and pressed fills. A chosen segment keeps its chosen ink. Colour never carries meaning alone, so
+    /// the words (label or tooltip) must still say why. <see cref="Builder.Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}, UiTheme, ListCursor, string, float)"/>
+    /// honours it in every look and form; <see cref="Builder.ButtonGroup{T}"/> honours <see cref="Ink"/> only and
+    /// leaves Dim to Segmented, since its style carries no fill to measure a dim ink against.</summary>
+    public bool Dim { get; init; }
+
     /// <summary>Text measured instead of <see cref="Label"/> when the group sizes its segments
     /// (<see cref="ButtonGroupStyle.EqualToWidest"/>), exactly as <c>Content.Text.WidthSample</c>: for a
     /// segment whose word changes, so the group never moves. The label is still what is drawn. It decides

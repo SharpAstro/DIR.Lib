@@ -38,6 +38,36 @@ public sealed record SegmentedAccentStyle
     /// <summary>Text and icon on the tint fills, 4.5:1 on each.</summary>
     public required RGBAColor32 TintInk { get; init; }
 
+    /// <summary>Text and icon of a Dim unchosen segment (<see cref="ButtonGroupOption{T}.Dim"/>), or null to derive it
+    /// (<see cref="TintDimInkOrDerived"/>). Init-only and optional, so a style written against 11.127 compiles.</summary>
+    public RGBAColor32? TintDimInk { get; init; }
+
+    /// <summary><see cref="TintDimInk"/>, else <see cref="TintInk"/> moved toward <see cref="TintFill"/> in tenths, stopping at the
+    /// last step that still keeps 4.5:1 on the rest, hover and pressed fills.</summary>
+    public RGBAColor32 TintDimInkOrDerived
+        => TintDimInk ?? DimInk(TintInk, TintFill, TintFill, TintHoverFill, TintPressedFill);
+
+    /// <summary>The one move-in-tenths rule: <paramref name="ink"/> toward <paramref name="toward"/>, to the last step
+    /// (of ten) that keeps 4.5:1 on every one of <paramref name="fills"/>; the ink itself when no step does.</summary>
+    internal static RGBAColor32 DimInk(RGBAColor32 ink, RGBAColor32 toward, params RGBAColor32[] fills)
+    {
+        var best = ink;
+        for (var step = 1; step <= 10; step++)
+        {
+            var c = RGBAColor32.Mix(ink, toward, step / 10f);
+            var ok = true;
+            foreach (var f in fills)
+            {
+                if (RGBAColor32.ContrastRatio(c, f) < 4.5f) { ok = false; break; }
+            }
+
+            if (!ok) break;
+            best = c;
+        }
+
+        return best;
+    }
+
     /// <summary>The thin line between unchosen neighbours, 3:1 on <see cref="TintFill"/>.</summary>
     public required RGBAColor32 Divider { get; init; }
 

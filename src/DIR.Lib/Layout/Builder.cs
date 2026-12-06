@@ -363,7 +363,7 @@ public static partial class Builder
             var option = options[i];
             var isSelected = comparer.Equals(option.Value, selected);
             var enabled = option.DisabledReason is null;
-            var contentColour = isSelected ? style.SelectedContent : style.UnselectedContent;
+            var contentColour = option.Ink ?? (isSelected ? style.SelectedContent : style.UnselectedContent);
 
             var face = option.Icon is { } icon
                 ? Icon(icon, fontSize, contentColour)
