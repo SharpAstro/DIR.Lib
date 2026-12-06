@@ -81,7 +81,12 @@ public interface IMeasureContext<T> where T : INumber<T>
 
         // A border never rounds away: one surface unit at least. A cell context answers one cell per side;
         // Console.Lib's overrides this in its own flight.
-        return request.Kind == ExtentKind.Border && request.Value > 0f && mapped < T.One ? T.One : mapped;
+        if (request.Kind != ExtentKind.Border || request.Value <= 0f) return mapped;
+
+        // And it is a whole number of surface units: the painter strokes it in whole pixels, so a fractional reservation
+        // (1.5 at 150%) left the children's fills over the stroke's last row, a ring 1 px thick where it was drawn 2 (#392).
+        mapped = T.CreateTruncating(MathF.Round(float.CreateTruncating(mapped)));
+        return mapped < T.One ? T.One : mapped;
     }
 
     /// <summary>

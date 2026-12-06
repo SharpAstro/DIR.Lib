@@ -255,7 +255,9 @@ public static partial class Builder
             WrapLineBarStyle bar;
             if (accentOn)
             {
-                items = [.. segments.Select(x => HStack(x).Pad(accent.LineWidth, accent.LineWidth).HFixed(metrics.ButtonHeight))];
+                // The room for the ring is a clear border, not padding: a border is reserved in whole pixels (as it is stroked), where
+                // padding of 1 unit is 1.5 px at 150% and left the segment's fill over the ring's second row (#392).
+                items = [.. segments.Select(x => HStack(x).Border(new RGBAColor32(0, 0, 0, 0), accent.LineWidth).HFixed(metrics.ButtonHeight))];
                 bar = new WrapLineBarStyle
                 {
                     Fill = accent.TintFill, Edge = accent.Edge, EdgeWidth = accent.LineWidth, Radius = pillRadius,
