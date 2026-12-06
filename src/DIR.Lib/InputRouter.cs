@@ -1434,7 +1434,10 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
             return true;
         }
 
-        if (key.Key is InputKey.Up or InputKey.Down or InputKey.Left or InputKey.Right or InputKey.Enter && HandleDeclaredListKey(key))
+        // Space reaches a declared list only with no text field focused (a field types it), and HandleDeclaredListKey
+        // hands it on only to a list that opted in (DeclaredList.ActivateOnSpace).
+        if ((key.Key is InputKey.Up or InputKey.Down or InputKey.Left or InputKey.Right or InputKey.Enter
+                || key.Key is InputKey.Space && ui.Focus.Current is null) && HandleDeclaredListKey(key))
         {
             requestRedraw();
             return true;
@@ -1651,6 +1654,7 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
         if (DeclaredList.Active(_declaredLists, FocusedListId(widgets), _pressedListId) is not { } active) return false;
 
         // Up/Down belong to a vertical list and Left/Right to a horizontal one; the other pair is not this list's key.
+        if (key.Key is InputKey.Space && !active.ActivateOnSpace) return false;
         if (key.Key is InputKey.Left or InputKey.Right && !active.Horizontal) return false;
         if (key.Key is InputKey.Up or InputKey.Down && active.Horizontal) return false;
 

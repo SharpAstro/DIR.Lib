@@ -20,6 +20,10 @@ public sealed record DeclaredList(ListCursor Cursor, string ListId)
     /// the arrow reaches. A row with no handler (the chosen one) is only landed on.</summary>
     public bool SelectOnStep { get; init; }
 
+    /// <summary>True when a bare Space (no text field focused) presses the cursor's row as Enter does. Opt-in per list, so a
+    /// list that never asked (a confirm strip, a plain list page) keeps Space for its host. Init-only, so the constructor keeps its shape.</summary>
+    public bool ActivateOnSpace { get; init; }
+
     /// <summary>
     /// THE active-list rule, stated once: the declared list holding the focus, else the one holding the
     /// pointer's last press, else the only list declared on the frame, else none.

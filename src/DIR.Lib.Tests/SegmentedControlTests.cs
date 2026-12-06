@@ -315,7 +315,7 @@ public class SegmentedControlTests
     public void The_original_Segmented_signature_still_exists_beside_the_lockedReason_one()
     {
         var methods = typeof(Builder).GetMethods().Where(m => m.Name == "Segmented").ToArray();
-        methods.Length.ShouldBe(3);
+        methods.Length.ShouldBe(4); // the three shapes below plus the one that takes a SegmentedLook (#380)
         // (ReadOnlySpan<ButtonGroupOption<T>>, T, Action<T>?, UiTheme, ListCursor, string, float): the shape a build against 11.x compiled.
         methods.ShouldContain(m => m.GetParameters().Length == 7 && m.GetParameters()[5].ParameterType == typeof(string)
             && m.GetParameters()[6].ParameterType == typeof(float) && m.GetParameters()[4].ParameterType == typeof(ListCursor));

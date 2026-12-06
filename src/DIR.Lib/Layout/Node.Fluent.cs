@@ -131,6 +131,11 @@ public abstract partial record Node
     public Node ListOf(ListCursor cursor, string listId, bool horizontal, bool selectOnStep = false)
         => this with { DeclaredList = new DIR.Lib.DeclaredList(cursor, listId) { Horizontal = horizontal, SelectOnStep = selectOnStep } };
 
+    /// <summary><see cref="ListOf(ListCursor, string, bool, bool)"/> that also lets a bare Space press the cursor's row
+    /// (<see cref="DIR.Lib.DeclaredList.ActivateOnSpace"/>). A separate overload, not an optional parameter, which would break compiled callers.</summary>
+    public Node ListOf(ListCursor cursor, string listId, bool horizontal, bool selectOnStep, bool activateOnSpace)
+        => this with { DeclaredList = new DIR.Lib.DeclaredList(cursor, listId) { Horizontal = horizontal, SelectOnStep = selectOnStep, ActivateOnSpace = activateOnSpace } };
+
     /// <summary>Round the corners of this node's <see cref="Bg"/> (and a <see cref="Content.Box"/> leaf's
     /// own fill) by <paramref name="designUnits"/>. Chrome only -- arrange is unchanged, so a rounded node
     /// occupies exactly the rect a square one would. See <see cref="CornerRadius"/> for how each surface

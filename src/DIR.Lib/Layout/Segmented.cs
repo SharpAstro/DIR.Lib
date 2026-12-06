@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DIR.Lib.Layout;
 
@@ -77,6 +78,24 @@ public static partial class Builder
         UiTheme theme, ListCursor cursor, string listId, string? lockedReason, float fontSize = 14f)
         => Segmented(options, selected, onSelect, theme, cursor, listId, lockedReason, fillTrack: false, fontSize);
 
+    /// <summary>
+    /// <see cref="Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}?, UiTheme, ListCursor, string, float)"/> in a chosen
+    /// <paramref name="look"/>. <see cref="SegmentedLook.Neutral"/> is the DSN-1 v4 look and draws exactly as the overloads without
+    /// a look do. <see cref="SegmentedLook.Accent"/> (#380) fills the chosen segment with <see cref="UiPalette.Accent"/> and its
+    /// <see cref="UiPalette.InkOn"/> ink, gives the unchosen ones a tint of the accent with ink at 4.5:1, splits unchosen
+    /// neighbours with a thin divider, and rounds the bar and its segments fully (radius half of <see cref="UiMetrics.ButtonHeight"/>),
+    /// in the colours of <see cref="ControlStyles.SegmentedAccentOrDerived"/>. On a cell grid it stays one row, the chosen segment in
+    /// the accent. A <paramref name="lockedReason"/> draws the neutral locked look in either.
+    /// </summary>
+    /// <remarks>
+    /// <b>Neutral stays the default</b> because tianwen's screens and pilot's DesignRenderParityTests render the neutral look and must not
+    /// change; the accent form is opt-in, and this overload takes the look as a required parameter so existing calls keep binding to the old ones.
+    /// </remarks>
+    /// <param name="look">The look to draw.</param>
+    public static Node Segmented<T>(ReadOnlySpan<ButtonGroupOption<T>> options, T selected, Action<T>? onSelect,
+        UiTheme theme, ListCursor cursor, string listId, SegmentedLook look, string? lockedReason = null, bool fillTrack = false, float fontSize = 14f)
+        => SegmentedCore(options, selected, onSelect, theme, cursor, listId, lockedReason, fillTrack, fontSize, look);
+
     /// <inheritdoc cref="Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}?, UiTheme, ListCursor, string, float)"/>
     /// <param name="lockedReason">When not null the control is locked: dimmed, no press, and this is its tooltip.</param>
     /// <param name="fillTrack">When true the segments share the track equally, so a control given more width than its
@@ -84,21 +103,64 @@ public static partial class Builder
     /// as wide as its content.</param>
     public static Node Segmented<T>(ReadOnlySpan<ButtonGroupOption<T>> options, T selected, Action<T>? onSelect,
         UiTheme theme, ListCursor cursor, string listId, string? lockedReason, bool fillTrack, float fontSize = 14f)
+        => SegmentedCore(options, selected, onSelect, theme, cursor, listId, lockedReason, fillTrack, fontSize, SegmentedLook.Neutral);
+
+    /// <summary>
+    /// The multi-select form of <see cref="Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}?, UiTheme, ListCursor, string, SegmentedLook, string?, bool, float)"/>
+    /// (#380): a SET of <paramref name="chosen"/> values, and a press handed its <see cref="InputModifier"/>, so a plain click picks
+    /// one and Shift or Ctrl adds or removes, as <see cref="Chip(string, bool, Action{InputModifier}, UiTheme, IconKind?, string?, string?, HitResult?)"/> does.
+    /// </summary>
+    /// <remarks>
+    /// <para>The caller holds the set; the control only reports presses. <see cref="SegmentedSelection.Next{T}"/> computes the next set
+    /// from a press. Every enabled segment takes a press, chosen ones too (a toggle off). Chosen segments next to each other are drawn as
+    /// one run: one rounded fill with no divider or gap between them and square inner corners, round outer ends (the whole bar's radius
+    /// in <see cref="SegmentedLook.Accent"/>, the pill radius in Neutral).</para>
+    /// <para>The list is horizontal WITHOUT select-on-step: Left and Right only move the keyboard, Enter or Space presses the segment
+    /// under it (with the keys' modifiers). A segment's own <see cref="ButtonGroupOption{T}.Shortcut"/> is not declared (it would
+    /// toggle). Words, narrow form, cell form (one row), disabled and locked segments behave as in the single-select control.</para>
+    /// </remarks>
+    /// <param name="chosen">The chosen values.</param>
+    /// <param name="onPress">Called with the pressed value and the press's modifiers; null makes the control a display.</param>
+    public static Node SegmentedMany<T>(ReadOnlySpan<ButtonGroupOption<T>> options, IReadOnlySet<T> chosen, Action<T, InputModifier>? onPress,
+        UiTheme theme, ListCursor cursor, string listId, SegmentedLook look = SegmentedLook.Neutral, string? lockedReason = null,
+        bool fillTrack = false, float fontSize = 14f)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+        return SegmentedCore(options, default!, null, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, chosen, onPress);
+    }
+
+    private static Node SegmentedCore<T>(ReadOnlySpan<ButtonGroupOption<T>> options, T selected, Action<T>? onSelect,
+        UiTheme theme, ListCursor cursor, string listId, string? lockedReason, bool fillTrack, float fontSize, SegmentedLook look,
+        IReadOnlySet<T>? chosen = null, Action<T, InputModifier>? onPress = null)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(cursor);
         var locked = lockedReason is not null;
         var palette = theme.Palette;
+        var accentOn = look == SegmentedLook.Accent && !locked;
+        var accent = theme.Controls.SegmentedAccentOrDerived;
+        var pillRadius = theme.Metrics.ButtonHeight / 2f;
         var comparer = EqualityComparer<T>.Default;
 
+        var count = options.Length;
+        var many = chosen is not null;
+        var interactive = many ? onPress is not null : onSelect is not null;
         var selectedIndex = -1;
+        var isChosen = new bool[options.Length];
         for (var i = 0; i < options.Length; i++)
         {
-            if (comparer.Equals(options[i].Value, selected)) { selectedIndex = i; break; }
+            if (many ? chosen!.Contains(options[i].Value) : comparer.Equals(options[i].Value, selected))
+            {
+                isChosen[i] = true;
+                if (selectedIndex < 0) selectedIndex = i;
+                if (!many) break;
+            }
         }
 
         // An option with its own Hit is not on the arrow walk, so the cursor is not synced to its index.
-        if (onSelect is not null && !locked && selectedIndex >= 0 && options[selectedIndex].Hit is null)
+        // Multi-select: the keyboard is not the choice, and each segment paints its own focus ring where the cursor is, so the
+        // cursor is never opened here (a ring would show on a control nobody has touched); the first key opens it.
+        if (!many && interactive && !locked && selectedIndex >= 0 && options[selectedIndex].Hit is null)
         {
             cursor.Open(listId, selectedIndex);
         }
@@ -123,30 +185,116 @@ public static partial class Builder
         Node CellContainer(Node[] segments)
         {
             var row = HStack(segments);
-            if (onSelect is null || locked) return row;
-            return row.WithFocusRing(palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap)
-                .ListOf(cursor, listId, horizontal: true, selectOnStep: true);
+            if (!interactive || locked) return row;
+            return Keyed(row);
+        }
+
+        // The list that owns the segments. The single-select bar rings itself while it holds the keyboard; the multi-select
+        // one does not, since each of its segments rings itself under the cursor (as a Chip in a ChipRow does), and a ring
+        // on the bar as well would show two at once.
+        Node Keyed(Node container)
+        {
+            if (!many)
+            {
+                container = container.WithFocusRing(palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap);
+            }
+
+            return container.ListOf(cursor, listId, horizontal: true, selectOnStep: !many, activateOnSpace: many);
         }
 
         Node Container(Node[] segments)
         {
             var metrics = theme.Metrics;
-            var row = HStack(segments).WithGap(SegmentedInset)
+            if (accentOn)
+            {
+                // Fully round bar: the segments fill it edge to edge inside a one-unit ring (no inset, no gap), split by ring-coloured
+                // dividers; only the first and last segment are rounded, with the bar's inner radius, so a fill at an end is not clipped.
+                var bar = HStack(WithDividers(segments)).Bg(accent.TintFill)
+                    .Border(accent.Edge, accent.LineWidth, pillRadius).Radius(pillRadius).HFixed(metrics.ButtonHeight);
+                if (!interactive) return bar;
+                return Keyed(bar);
+            }
+
+            var row = HStack(Runs(segments)).WithGap(SegmentedInset)
                 .Pad(locked ? SegmentedInset - 1f : SegmentedInset)
                 .Bg(locked ? palette.PanelBg : palette.HeaderBg)
                 .Radius(SegmentTrackRadius)
                 .HFixed(metrics.ButtonHeight);
             if (locked) row = row.Border(palette.Separator, 1f, SegmentTrackRadius);
-            if (onSelect is null || locked) return row;
-            return row.WithFocusRing(palette.Focus, metrics.FocusRingWidth, metrics.FocusRingGap)
-                .ListOf(cursor, listId, horizontal: true, selectOnStep: true);
+            if (!interactive || locked) return row;
+            return Keyed(row);
         }
+
+        // Multi-select: chosen neighbours become ONE rounded run (a container holding the fill), so there is no gap or divider
+        // between them and the inner corners are square by construction; the outer ends keep the segment radius. The
+        // single-select control has at most one chosen segment, which keeps its own fill, so its tree is unchanged.
+        // Returns the items (segments and runs) with the index of each item's first segment.
+        List<(Node Node, int First, int Last)> RunItems(Node[] segments)
+        {
+            var items = new List<(Node, int, int)>(segments.Length);
+            for (var i = 0; i < segments.Length; i++)
+            {
+                if (!many || !isChosen[i]) { items.Add((segments[i], i, i)); continue; }
+                var end = i;
+                while (end + 1 < segments.Length && isChosen[end + 1]) end++;
+                var run = HStack(segments[i..(end + 1)]).HStar()
+                    .Bg(locked ? palette.Separator : accentOn ? accent.ChosenFill : palette.SeparatorStrong)
+                    .Radius(accentOn ? 0f : SegmentRadius);
+                if (fillTrack) run = run.WStar();
+                items.Add((run, i, end));
+                i = end;
+            }
+
+            return items;
+        }
+
+        Node[] Runs(Node[] segments) => [.. RunItems(segments).Select(x => x.Node)];
+
+        // Accent form: a 1 px divider in the bar's ring colour between every two items (chosen neighbours are one run, so none inside
+        // it), full height so the segments read as joined edge to edge. The first and last item are rounded on their outer side.
+        Node[] WithDividers(Node[] segments)
+        {
+            var result = new List<Node>(segments.Length * 2);
+            var runItems = RunItems(segments);
+            for (var i = 0; i < runItems.Count; i++)
+            {
+                if (i > 0)
+                {
+                    result.Add(Spacer().WFixed(accent.LineWidth).HStar().Bg(accent.Edge));
+                }
+
+                var item = runItems[i];
+                var fill = isChosen[item.First] ? accent.ChosenFill : accent.TintFill;
+                result.Add(RoundEnds(item.Node, i == 0, i == runItems.Count - 1, fill));
+            }
+
+            return [.. result];
+        }
+
+        // There is no per-corner radius, so an end item takes the full inner radius and a square patch of the same fill is laid under
+        // its inner half, which leaves only the outer corners round.
+        Node RoundEnds(Node item, bool first, bool last, RGBAColor32 fill)
+        {
+            if (!first && !last) return item;
+            var rounded = item.Radius(EndRadius(first ? 0 : count - 1));
+            if (first && last) return rounded;
+            var patch = first
+                ? HStack(Spacer().WStar().HStar(), Spacer().WStar().HStar().Bg(fill))
+                : HStack(Spacer().WStar().HStar().Bg(fill), Spacer().WStar().HStar());
+            patch = fillTrack ? patch.WStar().HStar() : patch.HStar();
+            var wrapped = Overlay(patch, rounded).HStar();
+            return fillTrack ? wrapped.WStar() : wrapped;
+        }
+
+        // In the accent form a segment is square; the first and last are rounded by RoundEnds, and again on the segment so a hover fill inside a run stays in the curve.
+        float EndRadius(int index) => index == 0 || index == count - 1 ? Math.Max(0f, pillRadius - accent.LineWidth) : 0f;
 
         Node Segment(ButtonGroupOption<T> option, int index, bool withWord, bool cells)
         {
-            var isSelected = index == selectedIndex;
+            var isSelected = isChosen[index];
             var enabled = option.DisabledReason is null;
             var ink = locked ? (isSelected ? palette.DimText : palette.SeparatorStrong)
+                : accentOn ? (isSelected ? accent.ChosenInk : accent.TintInk)
                 : isSelected ? palette.BodyText : palette.DimText;
 
             Node face;
@@ -163,28 +311,51 @@ public static partial class Builder
             }
 
             // Cells: one row, one column of padding a side, no radius, and a fill of its own on every segment.
-            var cell = cells ? face.Pad(SegmentCellPadding, 0f) : face.Pad(withWord ? 10f : 8f, 0f).HStar().Radius(SegmentRadius);
+            var cell = cells ? face.Pad(SegmentCellPadding, 0f) : face.Pad(withWord ? 10f : 8f, 0f).HStar().Radius(accentOn ? EndRadius(index) : SegmentRadius);
             if (fillTrack) cell = cell.WStar();
-            if (isSelected)
+            if (isSelected && many && !cells)
             {
-                cell = cell.Bg(locked ? palette.Separator : palette.SeparatorStrong);
+                // The fill sits on the run that holds this segment (RunItems), so neighbours join. A chosen segment takes
+                // a press (toggle off), so it gets a hover and pressed fill of its own, a step toward its ink.
+                if (interactive && enabled && !locked)
+                {
+                    var fill = accentOn ? accent.ChosenFill : palette.SeparatorStrong;
+                    var toward = accentOn ? accent.ChosenInk : palette.BodyText;
+                    cell = cell.BgHover(RGBAColor32.Mix(fill, toward, 0.10f)).BgPressed(RGBAColor32.Mix(fill, toward, 0.18f));
+                }
+            }
+            else if (isSelected)
+            {
+                cell = cell.Bg(locked ? palette.Separator : accentOn ? accent.ChosenFill : palette.SeparatorStrong);
+            }
+            else if (accentOn)
+            {
+                if (cells) cell = cell.Bg(accent.TintFill);
+                if (interactive && enabled) cell = cell.BgHover(accent.TintHoverFill).BgPressed(accent.TintPressedFill);
             }
             else if (cells)
             {
                 cell = cell.Bg(locked ? palette.PanelBg : palette.HeaderBg);
-                if (onSelect is not null && enabled && !locked) cell = cell.BgHover(palette.Separator);
+                if (interactive && enabled && !locked) cell = cell.BgHover(palette.Separator);
             }
-            else if (onSelect is not null && enabled && !locked)
+            else if (interactive && enabled && !locked)
             {
                 cell = cell.BgHover(palette.Separator);
             }
 
-            if (onSelect is null) return cell;
+            if (!interactive) return cell;
 
             var value = option.Value;
             var hit = option.Hit ?? new HitResult.ListItemHit(listId, index);
-            Action<InputModifier>? press = enabled && !locked && !isSelected ? _ => onSelect(value) : null;
+            Action<InputModifier>? press = !enabled || locked ? null
+                : many ? m => onPress!(value, m)
+                : !isSelected ? _ => onSelect!(value) : null;
             cell = cell.Clickable(hit, press);
+            // Multi-select: the cursor moves apart from the choice, so the segment under it declares its own ring (as a Chip does).
+            if (many && enabled && !locked)
+            {
+                cell = cell.WithFocusRing(palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap);
+            }
 
             if (locked)
             {
@@ -196,7 +367,7 @@ public static partial class Builder
             }
             else
             {
-                if (option.Shortcut is { } chord && !isSelected)
+                if (option.Shortcut is { } chord && !isSelected && !many)
                 {
                     cell = cell.WithShortcut(chord);
                 }
