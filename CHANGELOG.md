@@ -9,6 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.130
+
+`ButtonGroupOption<T>` takes an init-only `Ink` and `Dim`, so a host can draw one segment dimmer without disabling it (DIR.Lib #385; pilot #1713 is the consumer: a `SegmentedMany` in the Accent look dims the segment of an unreachable node, and the words still carry the meaning). Additive, and the record's constructor and `Deconstruct` keep their shape.
+
+`Ink` is the text and icon colour of that segment, drawn as stated (the caller owns its contrast) and winning over `Dim`. `Dim` keeps the segment pressable, with no disabled cursor and no `DisabledReason`, and draws an unchosen segment's ink dimmer; a chosen segment keeps its chosen ink. The dim ink is `SegmentedAccentStyle.TintDimInkOrDerived` in the Accent look (an optional init-only `TintDimInk` overrides it), derived by moving the tint ink toward its fill in tenths and stopping at the last step that keeps 4.5:1 on the rest, hover and pressed fills; the Neutral look derives it from `DimText` the same way. `Segmented` and `SegmentedMany` honour both in every look and form (pixel, wrapped, cell); `Builder.ButtonGroup` honours `Ink` only. Colour never carries meaning alone, so the label or tooltip must still say why the choice is dim.
+
+Console.Lib cells need nothing new: the ink is an ordinary per-segment colour in the tree.
+
 ## 11.129
 
 Opt-in wrap for `Segmented` and `SegmentedMany`, for pilot #1713 (DIR.Lib #389). The wrap changes nothing for a caller that does not opt in, and every existing baseline is unchanged. Two behaviours change for every caller, described next.
