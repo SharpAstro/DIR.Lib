@@ -1598,6 +1598,7 @@ public static class Engine
         var lineIndex = 0;
         var crossCursor = axis == Axis.Horizontal ? inner.Y : inner.X;
         var lineBars = wrap.LineBar is null ? null : ImmutableArray.CreateBuilder<Rect<T>>();
+        var lineJoints = wrap.LineBar is { DividerWidth: > 0f } && axis == Axis.Horizontal ? ImmutableArray.CreateBuilder<Rect<T>>() : null;
         // Narrow rule: when the first item does not fit beside the trailing node, line 1 holds only the
         // trailing node and the items start on line 2. (Without a trailing node the first child always
         // takes line 1, however wide it is.)
@@ -1689,6 +1690,10 @@ public static class Engine
                 {
                     barMainStart = mainCursor;
                 }
+                else
+                {
+                    lineJoints?.Add(new Rect<T>(barMainEnd, crossCursor, T.Zero, lineCross));
+                }
 
                 barMainEnd = mainCursor + childMain;
                 mainCursor += childMains[i] + gap;
@@ -1722,6 +1727,10 @@ public static class Engine
         if (lineBars is { Count: > 0 })
         {
             output[wrapIndex] = output[wrapIndex] with { LineBars = lineBars.ToImmutable() };
+            if (lineJoints is { Count: > 0 })
+            {
+                output[wrapIndex] = output[wrapIndex] with { LineJoints = lineJoints.ToImmutable() };
+            }
         }
     }
 

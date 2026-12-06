@@ -1754,6 +1754,19 @@ namespace DIR.Lib
                     }
                 }
 
+                // Dividers between neighbours on one line, over the bar's fill and under the items.
+                if (node is Layout.Node.Wrap { LineBar: { DividerWidth: > 0f } divBar } && divBar.Divider.Alpha > 0 && !arrangedNode.LineJoints.IsDefaultOrEmpty)
+                {
+                    var dw = (int)MathF.Max(1f, MathF.Round(ctx.ToSurface(divBar.DividerWidth)));
+                    foreach (var joint in arrangedNode.LineJoints)
+                    {
+                        if (joint.Height > 0)
+                        {
+                            FillRect(joint.X - dw / 2f, joint.Y, dw, joint.Height, divBar.Divider, 0);
+                        }
+                    }
+                }
+
                 // The focus ring strokes OUTSIDE the edge, after the border so nothing of the node covers it, and takes
                 // no layout space. Only while the list cursor is on the node's hit, never for a disabled node.
                 // A container that declares a list rings while that list holds the keyboard (Ui.KeyboardListId), so a

@@ -98,6 +98,22 @@ public static partial class Builder
         UiTheme theme, ListCursor cursor, string listId, SegmentedLook look, string? lockedReason = null, bool fillTrack = false, float fontSize = 14f)
         => SegmentedCore(options, selected, onSelect, theme, cursor, listId, lockedReason, fillTrack, fontSize, look);
 
+    /// <summary>
+    /// <see cref="Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}?, UiTheme, ListCursor, string, SegmentedLook, string?, bool, float)"/>
+    /// with the opt-in wrap (#389). With <paramref name="wrap"/> true, a bar whose full form does not fit its room breaks onto rows,
+    /// each as many whole segments as fit, each row a joined bar (a <see cref="Node.Wrap.LineBar"/>), never wider than the room.
+    /// </summary>
+    /// <remarks>
+    /// The engine takes one level of <see cref="Node.NarrowForm"/>, so with wrap the wrapped form IS the narrow form: the icon-only
+    /// form is not offered and every word is kept. A bar that fits stays one row and arranges as without wrap. The wrapped form
+    /// ignores <c>fillTrack</c>. On a cell grid the cell form wraps the same way onto one-cell rows. A new overload, because adding a
+    /// defaulted parameter to the existing ones would be a binary break.
+    /// </remarks>
+    /// <param name="wrap">True to wrap onto rows when the full form does not fit.</param>
+    public static Node Segmented<T>(ReadOnlySpan<ButtonGroupOption<T>> options, T selected, Action<T>? onSelect,
+        UiTheme theme, ListCursor cursor, string listId, SegmentedLook look, bool wrap, string? lockedReason = null, bool fillTrack = false, float fontSize = 14f)
+        => SegmentedCore(options, selected, onSelect, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, wrap: wrap);
+
     /// <inheritdoc cref="Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}?, UiTheme, ListCursor, string, float)"/>
     /// <param name="lockedReason">When not null the control is locked: dimmed, no press, and this is its tooltip.</param>
     /// <param name="fillTrack">When true the segments share the track equally, so a control given more width than its
@@ -131,9 +147,23 @@ public static partial class Builder
         return SegmentedCore(options, default!, null, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, chosen, onPress);
     }
 
+    /// <summary>
+    /// <see cref="SegmentedMany{T}(ReadOnlySpan{ButtonGroupOption{T}}, IReadOnlySet{T}, Action{T, InputModifier}?, UiTheme, ListCursor, string, SegmentedLook, string?, bool, float)"/>
+    /// with the opt-in wrap (see <see cref="Segmented{T}(ReadOnlySpan{ButtonGroupOption{T}}, T, Action{T}?, UiTheme, ListCursor, string, SegmentedLook, bool, string?, bool, float)"/>).
+    /// A chosen run splits at a row break: in the wrapped form every chosen segment carries its own fill.
+    /// </summary>
+    /// <param name="wrap">True to wrap onto rows when the full form does not fit.</param>
+    public static Node SegmentedMany<T>(ReadOnlySpan<ButtonGroupOption<T>> options, IReadOnlySet<T> chosen, Action<T, InputModifier>? onPress,
+        UiTheme theme, ListCursor cursor, string listId, SegmentedLook look, bool wrap, string? lockedReason = null,
+        bool fillTrack = false, float fontSize = 14f)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+        return SegmentedCore(options, default!, null, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, chosen, onPress, wrap);
+    }
+
     private static Node SegmentedCore<T>(ReadOnlySpan<ButtonGroupOption<T>> options, T selected, Action<T>? onSelect,
         UiTheme theme, ListCursor cursor, string listId, string? lockedReason, bool fillTrack, float fontSize, SegmentedLook look,
-        IReadOnlySet<T>? chosen = null, Action<T, InputModifier>? onPress = null)
+        IReadOnlySet<T>? chosen = null, Action<T, InputModifier>? onPress = null, bool wrap = false)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(cursor);
@@ -182,15 +212,63 @@ public static partial class Builder
         for (var i = 0; i < options.Length; i++)
         {
             wide[i] = Segment(options[i], i, withWord: true, cells: false);
-            narrow[i] = Segment(options[i], i, withWord: false, cells: false);
+            narrow[i] = wrap ? Segment(options[i], i, withWord: true, cells: false, wrapped: true) : Segment(options[i], i, withWord: false, cells: false);
             cellWide[i] = Segment(options[i], i, withWord: true, cells: true);
             cellNarrow[i] = Segment(options[i], i, withWord: false, cells: true);
+        }
+
+        if (wrap)
+        {
+            // The wrapped form IS the narrow form (the engine takes one level), so words are kept.
+            return Container(wide).OrWhenNarrow(WrappedContainer(narrow))
+                .OrInCells(CellContainer(cellWide).OrWhenNarrow(CellWrapped(cellWide)));
         }
 
         // On a character-cell grid the track cannot be drawn (a one-row filled container is a SolidStrip and the
         // inset and border leave the segments no row), so the cell form is bare segments, each with its own fill.
         return Container(wide).OrWhenNarrow(Container(narrow))
             .OrInCells(CellContainer(cellWide).OrWhenNarrow(CellContainer(cellNarrow)));
+
+        // Cells: the same segments (each with its own fill) flowing onto one-cell rows.
+        Node CellWrapped(Node[] segments)
+        {
+            var rows = WrapH(segments);
+            if (!interactive || locked) return rows;
+            return Keyed(rows);
+        }
+
+        // Pixel: each segment (never a run) in an item of the row's height, flowing onto rows ButtonHeight high, SegmentedInset
+        // apart, with the bar drawn behind each row by the Wrap's line bar. The item's padding keeps the segment inside the bar's
+        // edge (Accent: the ring width a side, so the segment's inner radius is concentric with the round end; Neutral: the
+        // track's inset, half either side as the neighbour supplies the other half).
+        Node WrappedContainer(Node[] segments)
+        {
+            var metrics = theme.Metrics;
+            Node[] items;
+            WrapLineBarStyle bar;
+            if (accentOn)
+            {
+                items = [.. segments.Select(x => HStack(x).Pad(accent.LineWidth, accent.LineWidth).HFixed(metrics.ButtonHeight))];
+                bar = new WrapLineBarStyle
+                {
+                    Fill = accent.TintFill, Edge = accent.Edge, EdgeWidth = accent.LineWidth, Radius = pillRadius,
+                    Divider = accent.Edge, DividerWidth = accent.LineWidth,
+                };
+            }
+            else
+            {
+                var across = SegmentedInset / 2f;
+                var down = locked ? SegmentedInset - 1f : SegmentedInset;
+                items = [.. segments.Select(x => HStack(x).Pad(across, down).HFixed(metrics.ButtonHeight))];
+                bar = locked
+                    ? new WrapLineBarStyle { Fill = palette.PanelBg, Edge = palette.Separator, EdgeWidth = 1f, Radius = SegmentTrackRadius }
+                    : new WrapLineBarStyle { Fill = palette.HeaderBg, Radius = SegmentTrackRadius };
+            }
+
+            var rows = WrapH(items).WithGap(0f).WithLineGap(SegmentedInset).WithLineBar(bar);
+            if (!interactive || locked) return rows;
+            return Keyed(rows);
+        }
 
         Node CellContainer(Node[] segments)
         {
@@ -300,7 +378,7 @@ public static partial class Builder
         // In the accent form a segment is square; the first and last are rounded by RoundEnds, and again on the segment so a hover fill inside a run stays in the curve.
         float EndRadius(int index) => index == 0 || index == count - 1 ? Math.Max(0f, pillRadius - accent.LineWidth) : 0f;
 
-        Node Segment(ButtonGroupOption<T> option, int index, bool withWord, bool cells)
+        Node Segment(ButtonGroupOption<T> option, int index, bool withWord, bool cells, bool wrapped = false)
         {
             var isSelected = isChosen[index];
             var enabled = option.DisabledReason is null;
@@ -322,9 +400,9 @@ public static partial class Builder
             }
 
             // Cells: one row, one column of padding a side, no radius, and a fill of its own on every segment.
-            var cell = cells ? face.Pad(SegmentCellPadding, 0f) : face.Pad(withWord ? 10f : 8f, 0f).HStar().Radius(accentOn ? EndRadius(index) : SegmentRadius);
+            var cell = cells ? face.Pad(SegmentCellPadding, 0f) : face.Pad(withWord ? 10f : 8f, 0f).HStar().Radius(accentOn ? (wrapped ? Math.Max(0f, pillRadius - accent.LineWidth) : EndRadius(index)) : SegmentRadius);
             if (fillTrack) cell = cell.WStar();
-            if (isSelected && many && !cells)
+            if (isSelected && many && !cells && !wrapped)
             {
                 // The fill sits on the run that holds this segment (RunItems), so neighbours join. A chosen segment takes
                 // a press (toggle off), so it gets a hover and pressed fill of its own, a step toward its ink.
