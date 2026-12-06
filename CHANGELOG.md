@@ -16,9 +16,12 @@ changed and why.
   rules of its `MapExtent`) and `CellAuthored` (1 x 1, plain rounding) and arranges `Segmented` and `SegmentedMany` (Neutral and Accent,
   enabled, locked and display, wide and narrow, and one node under both contexts in turn) in a 100x5 and a 14x5 rect: every control and
   segment is one row high, each word and `ListItemHit` has a non-empty rect, and no pixel-form `Overlay` is arranged. The reported
-  0-row segments did not reproduce against 11.127 source: the cell form is taken and the layout memo does not leak between the two
-  contexts, so no engine or builder change was needed. No API or rendering change; the release exists so pilot can pin a version that
-  carries the pin tests.
+  Diagnosis: the reported trace (`Overlay` nodes, a 23-wide bar, segments 0 rows high) is the PIXEL accent form, which only a context
+  whose `IsCellGrid` is false arranges; with it true the cell form is taken and arranges one row high (verified under 11.127 source, and
+  the layout memo cannot leak between the two contexts, since neither names a `MeasureKey`).
+  `A_context_that_is_not_a_cell_grid_arranges_the_pixel_form_zero_rows_high_the_issue_trace` reproduces the trace exactly. So no engine or
+  builder change: pilot #1713 must check the DIR.Lib version its restored Console.Lib was built against (`IsCellGrid` overrides need
+  11.116 or later) and that its context, or any wrapper of it, answers `IsCellGrid` true. No API or rendering change.
 
 ## 11.127
 
