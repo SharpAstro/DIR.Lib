@@ -42,6 +42,7 @@ public sealed class VectorIcon
 
     private readonly ConcurrentDictionary<(int Size, int Levels), IconBaker.CoverageMask> _masks = new();
     private readonly ConcurrentDictionary<(int Width, int Height), RgbaImage> _images = new();
+    private readonly ConcurrentQueue<(int, int)> _maskOrder = new(), _imageOrder = new();
     private int _maskBakes;
     private int _imageRasterisations;
 
@@ -50,7 +51,6 @@ public sealed class VectorIcon
 
     /// <summary>How many times <see cref="Image"/> has rasterised an image (a miss), for tests that assert a hit does not.</summary>
     internal int ImageRasterisations => Volatile.Read(ref _imageRasterisations);
-    private readonly ConcurrentQueue<(int, int)> _maskOrder = new(), _imageOrder = new();
 
     /// <summary>What the drawing is rasterised with: the decoder for its pictures and the shaper for its text.</summary>
     private readonly SceneRenderOptions _render;
