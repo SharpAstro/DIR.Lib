@@ -58,7 +58,9 @@ public class SegmentedAccentRingTests
     private sealed record Shot(RgbaImage Image, List<ArrangedNode<float>> Segments, List<ArrangedNode<float>> Dividers,
         ArrangedNode<float> Bar, SegmentedAccentStyle Style, RGBAColor32 Page);
 
-    private static Shot Draw(string palette, float scale, int chosen, bool many, int hover)
+    // top: the design-unit gap above the bar. The default 12 lands the bar's top on a whole pixel at 1.0, 1.25 and 1.5; a fractional
+    // one (FractionalCases) puts it part way into a pixel, so the stroke and the fills must truncate alike for the ring to hold.
+    private static Shot Draw(string palette, float scale, int chosen, bool many, int hover, float top = 12f)
     {
         var theme = ThemeOf(PaletteNamed(palette));
         var style = theme.Controls.SegmentedAccentOrDerived;
@@ -71,7 +73,7 @@ public class SegmentedAccentRingTests
         renderer.Surface.Clear(theme.Palette.ContentBg);
         var widget = new Widget(renderer) { FontPath = FontPath, Design = new DesignScale(scale) };
         widget.Tree = Builder.VStack(
-            Builder.Spacer().HFixed(12f),
+            Builder.Spacer().HFixed(top),
             Builder.HStack(Builder.Spacer().WFixed(12f), node, Builder.Spacer().WFixed(12f)).HFixed(theme.Metrics.ButtonHeight)
         ).Stretch();
         var arranged = widget.Render(width, 56f);
@@ -90,11 +92,13 @@ public class SegmentedAccentRingTests
         return new Shot(renderer.Surface, segments, dividers, bar, style, theme.Palette.ContentBg);
     }
 
-    private static bool IsEdge(RgbaImage img, int x, int y, RGBAColor32 edge)
+    private static bool IsEdge(RgbaImage img, int x, int y, RGBAColor32 edge) => IsColour(img, x, y, edge);
+
+    private static bool IsColour(RgbaImage img, int x, int y, RGBAColor32 c)
     {
         var o = (y * (int)img.Width + x) * 4;
         var p = img.Pixels;
-        return Math.Abs(p[o] - edge.Red) <= 2 && Math.Abs(p[o + 1] - edge.Green) <= 2 && Math.Abs(p[o + 2] - edge.Blue) <= 2;
+        return Math.Abs(p[o] - c.Red) <= 2 && Math.Abs(p[o + 1] - c.Green) <= 2 && Math.Abs(p[o + 2] - c.Blue) <= 2;
     }
 
     // Consecutive ring-colour pixels walking from (x, y) by (dx, dy).
@@ -109,6 +113,10 @@ public class SegmentedAccentRingTests
         return n;
     }
 
+    // The hover targets are none (-1), an unchosen segment and the chosen one. Single-select Segmented declares no hover fill on its
+    // chosen segment (only SegmentedMany does, on a chosen segment and on a chosen run), so the cases with many == false and
+    // hover == chosen draw the same frame as rest: they are kept as a check that hovering it changes nothing, and are not a
+    // chosen-segment hover check.
     public static TheoryData<string, float, int, bool, int> Cases()
     {
         var data = new TheoryData<string, float, int, bool, int>();
@@ -127,8 +135,10 @@ public class SegmentedAccentRingTests
     [Theory]
     [MemberData(nameof(Cases))]
     public void The_ring_is_one_whole_pixel_width_all_round(string palette, float scale, int chosen, bool many, int hover)
+        => AssertRing(Draw(palette, scale, chosen, many, hover), scale);
+
+    private static void AssertRing(Shot s, float scale)
     {
-        var s = Draw(palette, scale, chosen, many, hover);
         s.Segments.Count.ShouldBe(3);
         var top = (int)s.Bar.Bounds.Y;
         var bottom = (int)(s.Bar.Bounds.Y + s.Bar.Bounds.Height) - 1;
@@ -137,6 +147,8 @@ public class SegmentedAccentRingTests
         var mid = (top + bottom) / 2;
         var curve = (int)MathF.Ceiling(14f * scale);
         var measured = new List<(string Where, int Width)>();
+        // Where the walk leaves the ring, one step past its last ring pixel: (where, x, y).
+        var inside = new List<(string Where, int X, int Y)>();
 
         for (var i = 0; i < 3; i++)
         {
@@ -148,14 +160,26 @@ public class SegmentedAccentRingTests
                 measured.Add(($"segment {i} top x={x}", Run(s, x, top, 0, 1)));
                 measured.Add(($"segment {i} bottom x={x}", Run(s, x, bottom, 0, -1)));
             }
+
+            var centre = (int)(seg.X + seg.Width / 2f);
+            inside.Add(($"segment {i} top x={centre}", centre, top + Run(s, centre, top, 0, 1)));
+            inside.Add(($"segment {i} bottom x={centre}", centre, bottom - Run(s, centre, bottom, 0, -1)));
         }
 
         measured.Add(("left end", Run(s, left, mid, 1, 0)));
         measured.Add(("right end", Run(s, right, mid, -1, 0)));
+        inside.Add(("left end", left + Run(s, left, mid, 1, 0), mid));
+        inside.Add(("right end", right - Run(s, right, mid, -1, 0), mid));
 
         var expected = Math.Max(1, (int)MathF.Round(s.Style.LineWidth * scale));
         var wrong = measured.Where(m => m.Width != expected).Take(8).Select(m => $"{m.Where}: {m.Width}").ToList();
         wrong.ShouldBeEmpty($"expected a ring {expected} px wide everywhere; some places differ");
+
+        // A clear row between the ring and the fill would still read as a one-pixel ring above, so the pixel just inside the ring
+        // must be a fill or ink pixel: neither the page nor the ring colour.
+        var clear = inside.Where(p => IsColour(s.Image, p.X, p.Y, s.Page) || IsEdge(s.Image, p.X, p.Y, s.Style.Edge))
+            .Select(p => $"{p.Where} ({p.X}, {p.Y})").ToList();
+        clear.ShouldBeEmpty("the pixel just inside the ring is page or ring colour, so something other than a fill meets the ring");
     }
 
     public static TheoryData<string, float, int, bool> WrappedCases()
@@ -214,8 +238,10 @@ public class SegmentedAccentRingTests
     [Theory]
     [MemberData(nameof(Cases))]
     public void Each_divider_meets_the_ring_with_no_gap_or_step(string palette, float scale, int chosen, bool many, int hover)
+        => AssertDividers(Draw(palette, scale, chosen, many, hover));
+
+    private static void AssertDividers(Shot s)
     {
-        var s = Draw(palette, scale, chosen, many, hover);
         // One choice is one segment, so a divider sits between every two of the three.
         s.Dividers.Count.ShouldBe(2);
         var top = (int)s.Bar.Bounds.Y;
@@ -230,4 +256,37 @@ public class SegmentedAccentRingTests
             full.ShouldNotBeEmpty($"divider at x={d.Bounds.X}: no column of it is ring colour top to bottom");
         }
     }
+
+    // The bar laid at a fractional pixel position: 12.32 design units above it is 15.4 px at 1.25 and 18.48 px at 1.5, so its top
+    // edge falls part way into a pixel row. Segmented and SegmentedMany, at rest and with an unchosen segment hovered.
+    public static TheoryData<string, float, bool, int> FractionalCases()
+    {
+        var data = new TheoryData<string, float, bool, int>();
+        foreach (var palette in new[] { "dark", "light" })
+        foreach (var scale in new[] { 1.25f, 1.5f })
+        foreach (var many in new[] { false, true })
+        foreach (var hover in new[] { -1, 0 })
+        {
+            data.Add(palette, scale, many, hover);
+        }
+
+        return data;
+    }
+
+    private const float FractionalTop = 12.32f;
+
+    [Theory]
+    [MemberData(nameof(FractionalCases))]
+    public void At_a_fractional_position_the_ring_is_still_one_whole_pixel_width(string palette, float scale, bool many, int hover)
+    {
+        var s = Draw(palette, scale, 1, many, hover, FractionalTop);
+        // Prove the case is fractional, so it does not quietly test a whole-pixel bar.
+        (s.Bar.Bounds.Y % 1f).ShouldNotBe(0f);
+        AssertRing(s, scale);
+    }
+
+    [Theory]
+    [MemberData(nameof(FractionalCases))]
+    public void At_a_fractional_position_each_divider_meets_the_ring(string palette, float scale, bool many, int hover)
+        => AssertDividers(Draw(palette, scale, 1, many, hover, FractionalTop));
 }
