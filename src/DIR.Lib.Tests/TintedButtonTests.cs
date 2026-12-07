@@ -93,6 +93,36 @@ public class TintedButtonTests
         c.LitOrDerived.Ink.ShouldBe(theme.Palette.InkOn(theme.Palette.Accent), name);
     }
 
+    // Every palette the tests draw tinted pills in, the render baselines' one-hue palette included.
+    public static IEnumerable<object[]> AllThemes()
+    {
+        foreach (var t in Themes()) yield return t;
+        yield return [ThemeOf(NotificationsRenderTests.OneHue), "onehue"];
+    }
+
+    [Theory]
+    [MemberData(nameof(AllThemes))]
+    public void A_disabled_pill_reads_at_3_to_1_on_its_fill_and_is_dimmer_than_rest(UiTheme theme, string name)
+    {
+        var c = theme.Controls;
+        var styles = new List<(string, ButtonStyle)>
+        {
+            ("pass", c.PassOrDerived), ("pending", c.PendingOrDerived), ("fail", c.FailOrDerived), ("lit", c.LitOrDerived),
+            // The host-tinted purple of TintedButtonRenderTests.
+            ("purple", ButtonStyle.Tinted(new RGBAColor32(120, 90, 200, 255), new RGBAColor32(140, 110, 220, 255), theme.Palette, theme.Metrics)),
+        };
+        foreach (var (_, rest, hover) in HostFills) styles.Add(("host", ButtonStyle.Tinted(rest, hover, theme.Palette, theme.Metrics)));
+
+        foreach (var (kind, s) in styles)
+        {
+            var fill = s.RestFill!.Value;
+            var disabled = s.DisabledInk!.Value;
+            var dim = RGBAColor32.ContrastRatio(disabled, fill);
+            dim.ShouldBeGreaterThanOrEqualTo(3f, $"{name} {kind} disabled {disabled} on {fill}");
+            dim.ShouldBeLessThan(RGBAColor32.ContrastRatio(s.Ink, fill), $"{name} {kind}: disabled ink is dimmer than rest");
+        }
+    }
+
     // ---- states through real events ----
 
     private sealed class StubRenderer(uint w, uint h) : RgbaImageRenderer(w, h)

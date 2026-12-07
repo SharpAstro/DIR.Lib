@@ -13,7 +13,7 @@ changed and why.
 
 Additive (#396): status pills and a lit chosen pill from `Builder.Button`.
 
-- `ButtonStyle.Tinted(fill, hover, palette, metrics, pressed?)`: a host-given fill and hover, pill-round, with the ink moved toward black or white until it reads 4.5:1 on rest, hover and pressed; its disabled ink is the ink mixed toward the fill so it stays visible.
+- `ButtonStyle.Tinted(fill, hover, palette, metrics, pressed?)`: a host-given fill and hover, pill-round, with the ink moved toward black or white until it reads 4.5:1 on rest, hover and pressed; its disabled ink is the ink mixed toward the fill, backed off in tenths so it keeps 3:1 on the rest fill (the same rule gives `Lit` its disabled ink), so a disabled pill is dim, never unreadable.
 - `Builder.Button(label, ButtonStyle, ...)`: an overload taking a style the caller holds.
 - `ButtonKind.Pass`, `Pending`, `Fail` (Success, Warn, Error tints) and `Lit` (accent, pill-round), appended; `ControlStyles.Pass`, `Pending`, `Fail`, `Lit` with `*OrDerived` accessors, set by `For`.
 - A button label wider than its room now ends in an ellipsis (one-line `Wrap.Ellipsis`) instead of being cut by the edge, and a label over 32 characters is the tooltip when none is given.

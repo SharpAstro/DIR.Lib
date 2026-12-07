@@ -75,11 +75,31 @@ public sealed record ButtonStyle
             PaddingX = metrics.Padding,
             Ink = ink,
             // Toward the fill, not the panel: DimText or the panel can vanish on an accent or tinted fill.
-            DisabledInk = RGBAColor32.Mix(ink, fill, TintedDisabledMix),
+            DisabledInk = TintedDisabledInk(ink, fill),
         };
     }
 
     internal const float TintedDisabledMix = 0.45f;
+
+    // A disabled pill is flat and dim, never unreadable: its ink keeps this on the rest fill.
+    internal const float TintedDisabledMinContrast = 3f;
+
+    /// <summary>
+    /// The disabled ink of a tinted or lit pill: <paramref name="ink"/> moved <see cref="TintedDisabledMix"/> toward
+    /// <paramref name="fill"/>, then back toward <paramref name="ink"/> in tenths while it reads below 3:1 on the fill, so it stays
+    /// dimmer than the rest ink and never vanishes into the fill it is drawn on.
+    /// </summary>
+    internal static RGBAColor32 TintedDisabledInk(RGBAColor32 ink, RGBAColor32 fill)
+    {
+        var mix = TintedDisabledMix;
+        var dim = RGBAColor32.Mix(ink, fill, mix);
+        while (mix > 0f && RGBAColor32.ContrastRatio(dim, fill) < TintedDisabledMinContrast)
+        {
+            mix = MathF.Max(0f, mix - TintedInkStep);
+            dim = RGBAColor32.Mix(ink, fill, mix);
+        }
+        return dim;
+    }
 
     private static float Least(RGBAColor32 ink, RGBAColor32 a, RGBAColor32 b, RGBAColor32 c)
         => MathF.Min(RGBAColor32.ContrastRatio(ink, a), MathF.Min(RGBAColor32.ContrastRatio(ink, b), RGBAColor32.ContrastRatio(ink, c)));
@@ -743,7 +763,7 @@ public sealed record ControlStyles
             Pass = StatusPill(palette, metrics, palette.Success),
             Pending = StatusPill(palette, metrics, palette.Warn),
             Fail = StatusPill(palette, metrics, palette.Error),
-            Lit = accentStyle with { Radius = metrics.ButtonHeight / 2f, DisabledInk = RGBAColor32.Mix(accentStyle.Ink, accentStyle.RestFill ?? palette.Accent, ButtonStyle.TintedDisabledMix) },
+            Lit = accentStyle with { Radius = metrics.ButtonHeight / 2f, DisabledInk = ButtonStyle.TintedDisabledInk(accentStyle.Ink, accentStyle.RestFill ?? palette.Accent) },
             Chip = new ChipStyle
             {
                 OnFill = palette.Accent,
