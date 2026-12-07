@@ -203,7 +203,7 @@ is the DSN-1 v4 sized switch: only the switch itself is the press, never the wor
 | `label` | string | beside the track and part of its press (not the sized switch) |
 | `labelBefore` | bool | the label before the track |
 | `disabled` | string | the reason, shown as the tooltip; the switch is flat (locked, on the sized switch) and does nothing |
-| `switchSize` | enum | `regular` (default, 40 by 22) or `small` (30 by 16) |
+| `switchSize` | enum | `regular` (default, 40 by 22), `small` (30 by 16) or `row` (36 by 20 with its ring room inside a `ButtonHeight` row, so it shares a row with a Standard button) |
 | `stateLabel` | string | the state in words beside the sized switch, which takes no press |
 | `locked` | bool | dimmed with its value kept, and it takes no press |
 | `changing` | bool | the knob parked in the middle, and it takes no press |

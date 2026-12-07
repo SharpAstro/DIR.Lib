@@ -10,6 +10,14 @@ public enum SwitchSize
     Regular,
     /// <summary>30 by 16 design units, knob 12: dense rows such as an equipment list.</summary>
     Small,
+    /// <summary>
+    /// The row-height form (11.132): the outer box, ring room included, is exactly <see cref="UiMetrics.ButtonHeight"/> high, so
+    /// the switch shares top, bottom and middle with a Standard <see cref="Builder.Button"/> beside it. The track is
+    /// ButtonHeight less the ring room (focus ring width plus gap) on both sides (20 at the defaults) and its width keeps the
+    /// Regular 40 to 22 proportion (36 at the defaults), rather than the Regular track squeezed into the ring room; the knob is
+    /// the track's height less the inset both sides (16 at the defaults). Appended, so Regular and Small keep their numbers.
+    /// </summary>
+    Row,
 }
 
 public static partial class Builder
@@ -140,8 +148,11 @@ public static partial class Builder
         var palette = theme.Palette;
         var metrics = theme.Metrics;
         var small = size == SwitchSize.Small;
-        var width = small ? SwitchSmallWidth : SwitchRegularWidth;
-        var height = small ? SwitchSmallHeight : SwitchRegularHeight;
+        // The ring (focus width plus gap) is reserved on every side, so the asking ring never moves the layout.
+        var ring = metrics.FocusRingWidth + metrics.FocusRingGap;
+        var row = size == SwitchSize.Row;
+        var height = row ? MathF.Max(metrics.ButtonHeight - 2f * ring, 2f * SwitchInset + 1f) : small ? SwitchSmallHeight : SwitchRegularHeight;
+        var width = row ? MathF.Round(SwitchRegularWidth * height / SwitchRegularHeight) : small ? SwitchSmallWidth : SwitchRegularWidth;
         var knob = height - 2f * SwitchInset;
         var locked = lockedReason is not null;
         var interactive = onToggle is not null && !locked && !changing;
@@ -199,8 +210,6 @@ public static partial class Builder
         var tip = lockedReason ?? refusedReason ?? tooltip;
         if (tip is not null) track = track.WithTooltip(tip);
 
-        // The ring (focus width plus gap) is reserved on every side, so the asking ring never moves the layout.
-        var ring = metrics.FocusRingWidth + metrics.FocusRingGap;
         var outerHeight = height + 2f * ring;
         var outer = HStack(track).CrossCenter().Pad(asking ? ring - metrics.FocusRingWidth : ring).WFixed(width + 2f * ring).HFixed(outerHeight).Radius(outerHeight / 2f);
         if (asking) outer = outer.Border(style.AskingRingOrDerived, metrics.FocusRingWidth, outerHeight / 2f);

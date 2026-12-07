@@ -143,7 +143,7 @@ public static class PrototypeVocabulary
             P("style", PrototypePropertyType.Enum, values: W("accent", "standard", "subtle", "link")),
             P("disabled", PrototypePropertyType.String), P("icon", PrototypePropertyType.String), P("opens", PrototypePropertyType.Bool)),
         K("switch", 0, 0, true, P("label", PrototypePropertyType.String), P("labelBefore", PrototypePropertyType.Bool),
-            P("disabled", PrototypePropertyType.String), P("switchSize", PrototypePropertyType.Enum, values: W("regular", "small")),
+            P("disabled", PrototypePropertyType.String), P("switchSize", PrototypePropertyType.Enum, values: W("regular", "small", "row")),
             P("stateLabel", PrototypePropertyType.String), P("locked", PrototypePropertyType.Bool), P("changing", PrototypePropertyType.Bool)),
         Of(K("tree", 0, -1, true), childKind: "treeRow"),
         Of(K("treeRow", 0, 0, false, P("text", PrototypePropertyType.String, true), new PrototypeProperty("depth", PrototypePropertyType.Integer) { NonNegative = true },

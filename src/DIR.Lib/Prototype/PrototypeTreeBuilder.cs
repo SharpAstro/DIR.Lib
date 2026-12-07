@@ -623,7 +623,7 @@ public sealed class PrototypeTreeBuilder
         var name = n.Bind;
         var on = name is not null && _state.GetBool(name);
         Action<bool>? toggle = name is null ? null : v => _state.Set(name, v);
-        var size = Str(p, "switchSize", "regular") == "small" ? SwitchSize.Small : SwitchSize.Regular;
+        var size = Str(p, "switchSize", "regular") switch { "small" => SwitchSize.Small, "row" => SwitchSize.Row, _ => SwitchSize.Regular };
         var locked = p.TryGetValue("disabled", out var d) ? d.Text : Flag(p, "locked", false) ? "Locked" : null;
         return B.Switch(on, toggle, _theme, size, p.TryGetValue("stateLabel", out var l) ? l.Text : null,
             locked, Flag(p, "changing", false),

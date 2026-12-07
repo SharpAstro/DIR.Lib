@@ -9,6 +9,19 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.132
+
+- **`Builder.RemovableChip` (#394):** a chip that owns its close mark as a second hit (the body and the close are separate hits, so
+  a press on the cross removes and a press on the label does not), elides a long label with the whole text on hover, and takes
+  every colour from `ChipStyle` and palette roles, so a night palette works. `RemovableChipTests` pins it.
+- **`SwitchSize.Row`:** a sized `Builder.Switch` whose outer box, ring room included, is exactly `UiMetrics.ButtonHeight` high, so
+  it shares top, bottom and middle with a Standard `Button` beside it (Regular is 30 high at the defaults, taller than a 28 row).
+  The track is ButtonHeight less the ring room both sides (20), its width keeps the 40 to 22 proportion (36), the knob is 16; asking
+  and focus never move the layout. Appended, so Regular and Small keep their numbers and baselines; the prototype `switchSize`
+  accepts `row`. `SwitchControlTests` pins it beside a Button (`switch_row_height.png`).
+- Per-segment ink for an accent `Segmented` is `ButtonGroupOption.Ink` from 11.130.
+- Additive. Pilot (PIL1288) adopts it in its own flight. Console.Lib's cell painter needs nothing new (no new `IconKind`).
+
 ## 11.131
 
 - **Segmented accent bar: the ring is one whole-pixel width all round (#392).** At a fractional scale (125%, 150%) the border

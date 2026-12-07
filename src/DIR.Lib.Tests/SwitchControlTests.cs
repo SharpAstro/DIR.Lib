@@ -271,6 +271,51 @@ public class SwitchControlTests
         Arrange(Builder.Switch(true, _ => { }, Dark, SwitchSize.Regular)).Any(n => n.Node.HitHoverBackground is not null).ShouldBeFalse();
     }
 
+    // ---- row-height form (11.132) ----
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Row_form_is_exactly_ButtonHeight_high_with_the_track_centred_and_a_knob_of_16(int which)
+    {
+        var theme = new[] { Dark, Light, Night }[which];
+        foreach (var asking in new[] { false, true })
+        {
+            var sw = Builder.Switch(true, _ => { }, theme, SwitchSize.Row, asking: asking);
+            var a = Arrange(Builder.VStack(sw).CrossCenter());
+            var outer = a.First(n => ReferenceEquals(n.Node, sw)).Bounds;
+            outer.Height.ShouldBe(theme.Metrics.ButtonHeight);
+            var track = Track(a);
+            track.Bounds.Height.ShouldBe(20f);
+            track.Bounds.Width.ShouldBe(36f);
+            (track.Bounds.Y + track.Bounds.Height / 2f).ShouldBe(outer.Y + outer.Height / 2f);
+            Knob(a, 16f).Bounds.Height.ShouldBe(16f);
+        }
+    }
+
+    [Fact]
+    public void Row_form_and_a_Standard_Button_in_one_HStack_share_top_and_bottom()
+    {
+        var button = Builder.Button("Apply", ButtonKind.Standard, () => { }, Dark);
+        var a = Arrange(Builder.HStack(button, Builder.Switch(false, _ => { }, Dark, SwitchSize.Row)).WithGap(8f).CrossCenter().HFixed(28f));
+        var btn = a.First(n => ReferenceEquals(n.Node, button));
+        var outer = a.Where(n => n.Node is Node.Stack && n.Bounds.Height == 28f && n.Bounds.X > btn.Bounds.X).First();
+        outer.Bounds.Y.ShouldBe(btn.Bounds.Y);
+        outer.Bounds.Height.ShouldBe(btn.Bounds.Height);
+    }
+
+    private static Node RowPanel(UiTheme t)
+        => Builder.HStack(
+                Builder.Button("Apply", ButtonKind.Standard, () => { }, t),
+                Builder.Switch(true, _ => { }, t, SwitchSize.Row),
+                Builder.Switch(false, _ => { }, t, SwitchSize.Row),
+                Builder.Text(t.Palette.Accent == LightPalette.Accent ? "Light" : "Dark", t.Metrics.BaseFontSize, t.Palette.DimText).WAuto())
+            .WithGap(10f).CrossCenter().Pad(14f, 0f).WFixed(300f).HFixed(48f).Bg(t.Palette.PanelBg).Radius(8f);
+
+    [Fact]
+    public void Row_height() => CompareBaseline(Draw(Dark, Builder.VStack(RowPanel(Dark), RowPanel(Light)).WithGap(10f).Pad(20f), 340, 140), "switch_row_height.png");
+
     // ---- baselines ----
 
     private static UiTheme WithTrackFills(UiTheme theme)
