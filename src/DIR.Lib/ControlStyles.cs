@@ -96,6 +96,45 @@ public sealed record ChipStyle
     /// <summary>Text and icon colour when the chip is disabled; null means the host dims the ink itself.</summary>
     public RGBAColor32? DisabledInk { get; init; }
 
+    /// <summary>Side of the close mark's round hit in a removable chip, as a multiple of <see cref="UiMetrics.ButtonHeight"/>; null means <see cref="RemoveMarkDefaultScale"/>.</summary>
+    public float? RemoveMarkScale { get; init; }
+
+    /// <summary>Fill of the close mark while the pointer is over it; null derives it from <see cref="OffFill"/> and <see cref="OffInk"/>.</summary>
+    public RGBAColor32? RemoveHoverFill { get; init; }
+
+    /// <summary>Fill of the close mark while the primary button is held down on it; null derives it from <see cref="OffFill"/> and <see cref="OffInk"/>.</summary>
+    public RGBAColor32? RemovePressedFill { get; init; }
+
+    /// <summary>Default of <see cref="RemoveMarkScale"/>.</summary>
+    public const float RemoveMarkDefaultScale = 0.7f;
+
+    /// <summary>Inset of the close mark's hit from the chip's trailing edge, in design units.</summary>
+    public const float RemoveMarkInset = 3f;
+
+    /// <summary>Side of the close mark's hit as a multiple of the button height.</summary>
+    public float RemoveMarkScaleOrDerived => RemoveMarkScale ?? RemoveMarkDefaultScale;
+
+    /// <summary>
+    /// The close mark's hover fill: <see cref="OffFill"/> moved toward <see cref="OffInk"/> in tenths, as far as the ink
+    /// keeps 3:1 on it (and no further than a fifth of the way).
+    /// </summary>
+    public RGBAColor32 RemoveHoverFillOrDerived => RemoveHoverFill ?? RemoveStep(0.12f);
+
+    /// <summary>The close mark's pressed fill: deeper than hover, as far as the ink still holds 3:1.</summary>
+    public RGBAColor32 RemovePressedFillOrDerived => RemovePressedFill ?? RemoveStep(0.24f);
+
+    private RGBAColor32 RemoveStep(float most)
+    {
+        var amount = most;
+        var fill = RGBAColor32.Mix(OffFill, OffInk, amount);
+        while (amount > 0.02f && RGBAColor32.ContrastRatio(OffInk, fill) < 3f)
+        {
+            amount -= 0.02f;
+            fill = RGBAColor32.Mix(OffFill, OffInk, MathF.Max(amount, 0f));
+        }
+        return fill;
+    }
+
     /// <summary>Derives a chip style from the Accent and Standard button styles of a <see cref="ControlStyles"/>.</summary>
     internal static ChipStyle From(ButtonStyle accent, ButtonStyle standard) => new()
     {
