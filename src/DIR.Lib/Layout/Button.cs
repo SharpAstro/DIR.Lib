@@ -31,6 +31,9 @@ public static partial class Builder
     internal const float DisabledInkMix = 0.5f;
 
     /// <summary>The disclosure mark of a button that opens something: the small chevron at the text's size (design language), not the large filled caret icon.</summary>
+    // A label longer than this (characters) is shown whole as the tooltip when the caller names none, since it may end in an ellipsis.
+    internal const int LongLabelTooltipLength = 32;
+
     internal const string OpensChevron = "›";
 
     /// <summary>
@@ -91,7 +94,8 @@ public static partial class Builder
 
         var parts = new List<Node>(3);
         if (icon is { } kindOfIcon) parts.Add(Icon(kindOfIcon, fontSize, ink));
-        parts.Add(Text(label, fontSize, ink, TextAlign.Near, TextAlign.Center));
+        // One line: a label wider than the room ends in an ellipsis (Wrap.Ellipsis) instead of being cut by the button's edge.
+        parts.Add(WrapH(Text(label, fontSize, ink, TextAlign.Near, TextAlign.Center).WAuto()).WithMaxLines(1, true));
         if (opens) parts.Add(Text(OpensChevron, fontSize, ink, TextAlign.Near, TextAlign.Center));
 
         // IconWordGap is the one size not taken from the theme: the icon-to-word gap Segmented and IconToggle share, kept
@@ -114,6 +118,8 @@ public static partial class Builder
         cell = cell.Clickable(hit ?? new HitResult.ButtonHit(label), enabled ? _ => onClick() : null);
         if (!enabled) return cell.Disabled(disabledReason!);
 
+        // A long label may end in an ellipsis, so it is the tooltip unless the caller gave one.
+        tooltip ??= label.Length > LongLabelTooltipLength ? label : null;
         cell = cell.BgHover(style.HoverFill).WithFocusRing(theme.Palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap).BgPressed(style.PressedFill)
             .WithCursor(CursorKind.Pointer);
         return tooltip is null ? cell : cell.WithTooltip(tooltip);
