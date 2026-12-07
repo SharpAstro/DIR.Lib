@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace DIR.Lib.Layout;
 
-/// <summary>Which themed look a <see cref="Builder.Button"/> takes from <see cref="UiTheme.Controls"/>.</summary>
+/// <summary>Which themed look a <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?)"/> takes from <see cref="UiTheme.Controls"/>.</summary>
 public enum ButtonKind
 {
     /// <summary>The one primary action: accent fill.</summary>
@@ -15,6 +15,14 @@ public enum ButtonKind
     /// <summary>A destroying action at rest: the standard button with its label in <see cref="UiPalette.Error"/>.</summary>
     /// <remarks>Appended last so the values of the earlier members do not move.</remarks>
     Destructive,
+    /// <summary>A passed status pill: <see cref="UiPalette.Success"/> tinted, pill-round.</summary>
+    Pass,
+    /// <summary>A pending status pill: <see cref="UiPalette.Warn"/> tinted, pill-round.</summary>
+    Pending,
+    /// <summary>A failed status pill: <see cref="UiPalette.Error"/> tinted, pill-round.</summary>
+    Fail,
+    /// <summary>A lit chosen pill: the accent fill, pill-round.</summary>
+    Lit,
 }
 
 public static partial class Builder
@@ -40,12 +48,20 @@ public static partial class Builder
         IconKind? icon = null, bool opens = false, string? disabledReason = null, string? tooltip = null, HitResult? hit = null)
         => ButtonCore(label, kind, onClick, theme, icon, opens, disabledReason, tooltip, hit, null);
 
-    // The button itself; a fixed width (design units) centres the label in it instead of sizing the button to the label.
+    /// <summary>
+    /// A button drawn from a <see cref="ButtonStyle"/> the caller holds (for example <see cref="ButtonStyle.Tinted"/>) instead of one of
+    /// the theme's kinds; otherwise as the <see cref="ButtonKind"/> overload.
+    /// </summary>
+    public static Node Button(string label, ButtonStyle style, Action onClick, UiTheme theme,
+        IconKind? icon = null, bool opens = false, string? disabledReason = null, string? tooltip = null, HitResult? hit = null)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        return ButtonCore(label, style, onClick, theme, icon, opens, disabledReason, tooltip, hit, null);
+    }
+
     internal static Node ButtonCore(string label, ButtonKind kind, Action onClick, UiTheme theme,
         IconKind? icon, bool opens, string? disabledReason, string? tooltip, HitResult? hit, float? fixedWidth, bool fill = false)
     {
-        ArgumentNullException.ThrowIfNull(label);
-        ArgumentNullException.ThrowIfNull(onClick);
         ArgumentNullException.ThrowIfNull(theme);
         var controls = theme.Controls;
         var style = kind switch
@@ -53,8 +69,22 @@ public static partial class Builder
             ButtonKind.Accent => controls.Accent,
             ButtonKind.Standard => controls.Standard,
             ButtonKind.Destructive => controls.DestructiveOrDerived,
+            ButtonKind.Pass => controls.PassOrDerived,
+            ButtonKind.Pending => controls.PendingOrDerived,
+            ButtonKind.Fail => controls.FailOrDerived,
+            ButtonKind.Lit => controls.LitOrDerived,
             _ => controls.Subtle,
         };
+        return ButtonCore(label, style, onClick, theme, icon, opens, disabledReason, tooltip, hit, fixedWidth, fill);
+    }
+
+    // The button itself; a fixed width (design units) centres the label in it instead of sizing the button to the label.
+    internal static Node ButtonCore(string label, ButtonStyle style, Action onClick, UiTheme theme,
+        IconKind? icon, bool opens, string? disabledReason, string? tooltip, HitResult? hit, float? fixedWidth, bool fill = false)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(onClick);
+        ArgumentNullException.ThrowIfNull(theme);
         var enabled = disabledReason is null;
         var ink = enabled ? style.Ink : style.DisabledInk ?? RGBAColor32.Mix(style.Ink, theme.Palette.PanelBg, DisabledInkMix);
         var fontSize = theme.Metrics.BaseFontSize;

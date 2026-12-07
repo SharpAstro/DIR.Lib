@@ -12,7 +12,7 @@ public enum SwitchSize
     Small,
     /// <summary>
     /// The row-height form (11.132): the outer box, ring room included, is exactly <see cref="UiMetrics.ButtonHeight"/> high, so
-    /// the switch shares top, bottom and middle with a Standard <see cref="Builder.Button"/> beside it. The track is
+    /// the switch shares top, bottom and middle with a Standard <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?)"/> beside it. The track is
     /// ButtonHeight less the ring room (focus ring width plus gap) on both sides (20 at the defaults) and its width keeps the
     /// Regular 40 to 22 proportion (36 at the defaults), rather than the Regular track squeezed into the ring room; the knob is
     /// the track's height less the inset both sides (16 at the defaults). Appended, so Regular and Small keep their numbers.
@@ -126,7 +126,7 @@ public static partial class Builder
     /// on, left off, middle while <paramref name="changing"/>). On and off differ by knob side and fill, never by colour alone.
     /// Only the track is the hit (<paramref name="hit"/>, default <c>ButtonHit("switch")</c>); the optional
     /// <paramref name="stateLabel"/> beside it is plain text and takes no press. Hover and pressed are declared fills (the
-    /// off knob lightens with its track) and keyboard focus a <see cref="Node.FocusRing"/>, as on <see cref="Button"/>.
+    /// off knob lightens with its track) and keyboard focus a <see cref="Node.FocusRing"/>, as on <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?)"/>.
     /// </summary>
     /// <remarks>
     /// A press, or Space or Enter, calls <paramref name="onToggle"/> with the NEW value (<c>!on</c>). The caller flips its value

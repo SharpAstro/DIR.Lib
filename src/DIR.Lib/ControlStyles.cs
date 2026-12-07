@@ -36,6 +36,60 @@ public sealed record ButtonStyle
 
     /// <summary>Text and icon colour when the button is disabled; null means the host dims <see cref="Ink"/> itself.</summary>
     public RGBAColor32? DisabledInk { get; init; }
+
+    // Ink must reach this on every fill of a tinted pill.
+    private const float TintedMinContrast = 4.5f;
+    private const float TintedPressedStep = 0.12f;
+    private const float TintedInkStep = 0.1f;
+    private const int TintedInkMaxSteps = 10;
+
+    /// <summary>
+    /// A tinted pill (a status such as pass, pending or fail, or a lit chosen pill): the host's <paramref name="fill"/> at rest and
+    /// <paramref name="hover"/> while hovered, <paramref name="pressed"/> when held (else <paramref name="hover"/> moved away from
+    /// the ink by one more step, as the accent's is), no edge, fully round (radius half of <see cref="UiMetrics.ButtonHeight"/>).
+    /// The ink starts at <see cref="UiPalette.InkOn"/> of the fill and is moved in tenths toward black or white (whichever reads better on the
+    /// worst of the three fills) until it reaches 4.5:1 on all of them (bounded).
+    /// </summary>
+    public static ButtonStyle Tinted(RGBAColor32 fill, RGBAColor32 hover, UiPalette palette, UiMetrics metrics, RGBAColor32? pressed = null)
+    {
+        var start = palette.InkOn(fill);
+        // Pressed moves away from the ink the rest fill takes, so it never loses contrast with it.
+        var away = start == palette.BodyText ? palette.ContentBg : palette.BodyText;
+        var pressedFill = pressed ?? RGBAColor32.Mix(hover, away, TintedPressedStep);
+        var ink = start;
+        for (int i = 0; i < TintedInkMaxSteps && Least(ink, fill, hover, pressedFill) < TintedMinContrast; i++)
+        {
+            // Toward black or white, whichever reads better on the worst of the three fills (a mid fill has no palette pole that does).
+            var worst = WorstOf(ink, fill, hover, pressedFill);
+            var pole = RGBAColor32.ContrastRatio(RGBAColor32.Black, worst) >= RGBAColor32.ContrastRatio(RGBAColor32.White, worst)
+                ? RGBAColor32.Black : RGBAColor32.White;
+            ink = RGBAColor32.Mix(start, pole, TintedInkStep * (i + 1));
+        }
+        return new ButtonStyle
+        {
+            RestFill = fill,
+            HoverFill = hover,
+            PressedFill = pressedFill,
+            EdgeWidth = metrics.ControlEdgeWidth,
+            Radius = metrics.ButtonHeight / 2f,
+            PaddingX = metrics.Padding,
+            Ink = ink,
+            DisabledInk = palette.DimText,
+        };
+    }
+
+    private static float Least(RGBAColor32 ink, RGBAColor32 a, RGBAColor32 b, RGBAColor32 c)
+        => MathF.Min(RGBAColor32.ContrastRatio(ink, a), MathF.Min(RGBAColor32.ContrastRatio(ink, b), RGBAColor32.ContrastRatio(ink, c)));
+
+    private static RGBAColor32 WorstOf(RGBAColor32 ink, RGBAColor32 a, RGBAColor32 b, RGBAColor32 c)
+    {
+        var worst = a;
+        foreach (var f in new[] { b, c })
+        {
+            if (RGBAColor32.ContrastRatio(ink, f) < RGBAColor32.ContrastRatio(ink, worst)) worst = f;
+        }
+        return worst;
+    }
 }
 
 /// <summary>How a hyperlink looks: its colour, and whether it is underlined on hover.</summary>
@@ -548,6 +602,30 @@ public sealed record ControlStyles
     /// <summary>The destroying button style: <see cref="Destructive"/> when set, else <see cref="Standard"/>.</summary>
     public ButtonStyle DestructiveOrDerived => Destructive ?? Standard;
 
+    /// <summary>A passed status pill: <see cref="UiPalette.Success"/> tinted over the control fill. Init-only; <see cref="For"/> sets it.</summary>
+    public ButtonStyle? Pass { get; init; }
+
+    /// <summary>A pending status pill: <see cref="UiPalette.Warn"/> tinted over the control fill. Init-only; <see cref="For"/> sets it.</summary>
+    public ButtonStyle? Pending { get; init; }
+
+    /// <summary>A failed status pill: <see cref="UiPalette.Error"/> tinted over the control fill. Init-only; <see cref="For"/> sets it.</summary>
+    public ButtonStyle? Fail { get; init; }
+
+    /// <summary>A lit chosen pill: the accent fill with its <see cref="UiPalette.InkOn"/> ink, pill-round (the chip's on look). Init-only; <see cref="For"/> sets it.</summary>
+    public ButtonStyle? Lit { get; init; }
+
+    /// <summary>The pass style: <see cref="Pass"/> when set, else <see cref="Standard"/> (a bare <c>ControlStyles</c> has no Success role).</summary>
+    public ButtonStyle PassOrDerived => Pass ?? Standard;
+
+    /// <summary>The pending style: <see cref="Pending"/> when set, else <see cref="Standard"/>.</summary>
+    public ButtonStyle PendingOrDerived => Pending ?? Standard;
+
+    /// <summary>The fail style: <see cref="Fail"/> when set, else <see cref="Standard"/>.</summary>
+    public ButtonStyle FailOrDerived => Fail ?? Standard;
+
+    /// <summary>The lit style: <see cref="Lit"/> when set, else <see cref="Accent"/>.</summary>
+    public ButtonStyle LitOrDerived => Lit ?? Accent;
+
     /// <summary>
     /// The filter chip. Init-only and not required, so a <c>new ControlStyles { Accent, Standard, Subtle, Hyperlink }</c>
     /// written before chips existed still compiles; when unset, <see cref="ChipOrDerived"/> derives it from
@@ -659,6 +737,10 @@ public sealed record ControlStyles
             },
             Hyperlink = new HyperlinkStyle { Color = LinkColor(palette), ArrowGap = metrics.LinkArrowGap },
             Destructive = standardStyle with { Ink = ErrorInk(palette, standardStyle) },
+            Pass = StatusPill(palette, metrics, palette.Success),
+            Pending = StatusPill(palette, metrics, palette.Warn),
+            Fail = StatusPill(palette, metrics, palette.Error),
+            Lit = accentStyle with { Radius = metrics.ButtonHeight / 2f },
             Chip = new ChipStyle
             {
                 OnFill = palette.Accent,
@@ -691,6 +773,13 @@ public sealed record ControlStyles
             SettingRow = DeriveSettingRow(standardStyle, palette.PanelBg, palette.BodyText, palette.DimText, metrics.ControlRadius, metrics.Padding * 2f, metrics.Padding),
         };
     }
+
+    // A hue mixed over the control fill: rest, then a further step toward the hue for hover.
+    private static ButtonStyle StatusPill(UiPalette p, UiMetrics m, RGBAColor32 hue)
+        => ButtonStyle.Tinted(RGBAColor32.Mix(p.ControlFill, hue, StatusTintRest), RGBAColor32.Mix(p.ControlFill, hue, StatusTintHover), p, m);
+
+    private const float StatusTintRest = 0.25f;
+    private const float StatusTintHover = 0.4f;
 
     private static SettingRowStyle DeriveSettingRow(ButtonStyle standard, RGBAColor32 rest, RGBAColor32 title, RGBAColor32 subtitle,
         float radius, float paddingX, float paddingY) => new()
