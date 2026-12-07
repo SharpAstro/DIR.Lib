@@ -186,7 +186,7 @@ The themed button; its `action` runs on a press.
 | Property | Type | Notes |
 |---|---|---|
 | `text` | string | required |
-| `style` | enum | `accent`, `standard` (default), `subtle` or `link` (a hyperlink) |
+| `style` | enum | `accent`, `standard` (default), `subtle`, `link` (a hyperlink), or a pill: `pass`, `pending`, `fail` (status tints, pill-round) and `lit` (the accent fill, pill-round) |
 | `disabled` | string | the reason, shown as the tooltip; the button is flat and does nothing |
 | `icon` | string | an `IconKind` name |
 | `opens` | bool | adds a right-pointing caret |

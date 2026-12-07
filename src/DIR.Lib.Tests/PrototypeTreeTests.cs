@@ -225,6 +225,17 @@ public sealed class PrototypeTreeTests
         state.Get("m").ShouldBe("2", "a disabled button runs nothing");
     }
 
+    [Theory]
+    [InlineData("pass", ButtonKind.Pass)]
+    [InlineData("pending", ButtonKind.Pending)]
+    [InlineData("fail", ButtonKind.Fail)]
+    [InlineData("lit", ButtonKind.Lit)]
+    public void ButtonPillStylesBuildTheThemedKind(string style, ButtonKind kind)
+    {
+        var tree = PrototypeKit.Build($$"""{ "kind": "button", "text": "Go", "style": "{{style}}", "action": "set:m=1" }""");
+        tree.Background.ShouldBe(Builder.Button("Go", kind, () => { }, PrototypeKit.Theme).Background);
+    }
+
     [Fact]
     public void ASwitchReadsAndWritesItsBind()
     {

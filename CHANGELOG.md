@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.134
+
+Additive (#396): status pills and a lit chosen pill from `Builder.Button`.
+
+- `ButtonStyle.Tinted(fill, hover, palette, metrics, pressed?)`: a host-given fill and hover, pill-round, with the ink moved toward black or white until it reads 4.5:1 on rest, hover and pressed; its disabled ink is the ink mixed toward the fill so it stays visible.
+- `Builder.Button(label, ButtonStyle, ...)`: an overload taking a style the caller holds.
+- `ButtonKind.Pass`, `Pending`, `Fail` (Success, Warn, Error tints) and `Lit` (accent, pill-round), appended; `ControlStyles.Pass`, `Pending`, `Fail`, `Lit` with `*OrDerived` accessors, set by `For`.
+- A button label wider than its room now ends in an ellipsis (one-line `Wrap.Ellipsis`) instead of being cut by the edge, and a label over 32 characters is the tooltip when none is given.
+- Prototype: button `style` accepts `pass`, `pending`, `fail` and `lit` (`prototype-format.md`).
+- `TintedButtonRenderTests` pins six baselines (dark, light, one-hue; wide and narrow).
+
 ## 11.133
 
 - **New package `DIR.Lib.Testing`: the hand-made text button scan, shared (#395).** `HandMadeTextButtonScan` (namespace
