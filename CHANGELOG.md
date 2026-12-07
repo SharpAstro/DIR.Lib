@@ -9,6 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.135
+
+Additive (#397). The new `UiPalette.ControlText` role (init-only) is the ink of the neutral controls. On a dark one-hue
+palette (a chromatic `BodyText`, e.g. red on black) the control fills and edge are stepped toward the ink's hue and the
+ink reads 4.5:1 on rest, hover and pressed; the DSN-1 v4 switch draws its off knob, hover knob and off edge in that hue
+(3:1 on the off track and the panel) with the label in the control ink and no grey. Multi-hue palettes derive exactly as
+before. Pilot may drop both Night blocks in `UiThemes.Build`.
+
 ## 11.134
 
 Additive (#396): status pills and a lit chosen pill from `Builder.Button`.
