@@ -74,9 +74,12 @@ public sealed record ButtonStyle
             Radius = metrics.ButtonHeight / 2f,
             PaddingX = metrics.Padding,
             Ink = ink,
-            DisabledInk = palette.DimText,
+            // Toward the fill, not the panel: DimText or the panel can vanish on an accent or tinted fill.
+            DisabledInk = RGBAColor32.Mix(ink, fill, TintedDisabledMix),
         };
     }
+
+    internal const float TintedDisabledMix = 0.45f;
 
     private static float Least(RGBAColor32 ink, RGBAColor32 a, RGBAColor32 b, RGBAColor32 c)
         => MathF.Min(RGBAColor32.ContrastRatio(ink, a), MathF.Min(RGBAColor32.ContrastRatio(ink, b), RGBAColor32.ContrastRatio(ink, c)));
@@ -740,7 +743,7 @@ public sealed record ControlStyles
             Pass = StatusPill(palette, metrics, palette.Success),
             Pending = StatusPill(palette, metrics, palette.Warn),
             Fail = StatusPill(palette, metrics, palette.Error),
-            Lit = accentStyle with { Radius = metrics.ButtonHeight / 2f },
+            Lit = accentStyle with { Radius = metrics.ButtonHeight / 2f, DisabledInk = RGBAColor32.Mix(accentStyle.Ink, accentStyle.RestFill ?? palette.Accent, ButtonStyle.TintedDisabledMix) },
             Chip = new ChipStyle
             {
                 OnFill = palette.Accent,
