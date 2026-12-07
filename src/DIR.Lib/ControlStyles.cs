@@ -115,24 +115,30 @@ public sealed record ChipStyle
     public float RemoveMarkScaleOrDerived => RemoveMarkScale ?? RemoveMarkDefaultScale;
 
     /// <summary>
-    /// The close mark's hover fill: <see cref="OffFill"/> moved toward <see cref="OffInk"/>, starting at 0.12 of the way
-    /// (0.24 pressed) and backing off in steps of 0.02 until the ink keeps 3:1 on it.
+    /// The close mark's hover fill: <see cref="OffFill"/> moved toward <see cref="OffInk"/> by half the amount the pressed
+    /// fill ended on, so hover and pressed stay apart on every palette, the one-hue night palette included; backed off in
+    /// steps of 0.01 should the ink fall below 3:1 on it.
     /// </summary>
-    public RGBAColor32 RemoveHoverFillOrDerived => RemoveHoverFill ?? RemoveStep(0.12f);
+    public RGBAColor32 RemoveHoverFillOrDerived => RemoveHoverFill ?? RemoveStep(RemovePressedAmount * 0.5f, 0.01f).Fill;
 
-    /// <summary>The close mark's pressed fill: deeper than hover, as far as the ink still holds 3:1.</summary>
-    public RGBAColor32 RemovePressedFillOrDerived => RemovePressedFill ?? RemoveStep(0.24f);
+    /// <summary>
+    /// The close mark's pressed fill: <see cref="OffFill"/> moved toward <see cref="OffInk"/>, starting at 0.24 of the way
+    /// and backing off in steps of 0.02 until the ink keeps 3:1 on it.
+    /// </summary>
+    public RGBAColor32 RemovePressedFillOrDerived => RemovePressedFill ?? RemoveStep(0.24f, 0.02f).Fill;
 
-    private RGBAColor32 RemoveStep(float most)
+    private float RemovePressedAmount => RemoveStep(0.24f, 0.02f).Amount;
+
+    private (RGBAColor32 Fill, float Amount) RemoveStep(float most, float step)
     {
         var amount = most;
         var fill = RGBAColor32.Mix(OffFill, OffInk, amount);
-        while (amount > 0.02f && RGBAColor32.ContrastRatio(OffInk, fill) < 3f)
+        while (amount > step && RGBAColor32.ContrastRatio(OffInk, fill) < 3f)
         {
-            amount -= 0.02f;
-            fill = RGBAColor32.Mix(OffFill, OffInk, MathF.Max(amount, 0f));
+            amount = MathF.Max(amount - step, 0f);
+            fill = RGBAColor32.Mix(OffFill, OffInk, amount);
         }
-        return fill;
+        return (fill, amount);
     }
 
     /// <summary>Derives a chip style from the Accent and Standard button styles of a <see cref="ControlStyles"/>.</summary>

@@ -20,7 +20,7 @@ public enum ButtonKind
 public static partial class Builder
 {
     // Fraction of the way from the ink to the ground when a style names no disabled ink.
-    private const float DisabledInkMix = 0.5f;
+    internal const float DisabledInkMix = 0.5f;
 
     /// <summary>The disclosure mark of a button that opens something: the small chevron at the text's size (design language), not the large filled caret icon.</summary>
     internal const string OpensChevron = "›";
