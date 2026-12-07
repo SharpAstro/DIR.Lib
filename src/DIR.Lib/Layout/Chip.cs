@@ -50,6 +50,70 @@ public static partial class Builder
     }
 
     /// <summary>
+    /// A removable chip: the label and a trailing close mark as one control with TWO hits. The body is
+    /// <c>ButtonHit(label)</c> (or <paramref name="hit"/>) and runs <paramref name="onClick"/>; a null
+    /// <paramref name="onClick"/> leaves the label with no hit. The mark is <c>ButtonHit(label + ":remove")</c> (or
+    /// <paramref name="removeHit"/>), the only part that calls <paramref name="onRemove"/>, with its own round hover and
+    /// pressed fill, the pointer cursor and the tooltip "Remove <paramref name="label"/>". Colours and sizes come from
+    /// <see cref="ControlStyles.ChipOrDerived"/> (the off look), so a night palette needs nothing here.
+    /// </summary>
+    /// <remarks>
+    /// A label wider than <paramref name="maxWidth"/> (or than the room) ends in an ellipsis through a one-line
+    /// <see cref="Node.Wrap.Ellipsis"/> wrap, never a cut string; when <paramref name="maxWidth"/> is set the chip's tooltip
+    /// is the whole label unless <paramref name="tooltip"/> says otherwise. A <paramref name="disabledReason"/> makes both
+    /// parts flat and press-less and shows the reason.
+    /// </remarks>
+    public static Node RemovableChip(string label, Action onRemove, UiTheme theme, Action<InputModifier>? onClick = null,
+        string? disabledReason = null, string? tooltip = null, HitResult? hit = null, HitResult? removeHit = null,
+        float? maxWidth = null)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(onRemove);
+        ArgumentNullException.ThrowIfNull(theme);
+        var style = theme.Controls.ChipOrDerived;
+        var enabled = disabledReason is null;
+        var height = theme.Metrics.ButtonHeight;
+        var radius = style.Radius ?? height / 2f;
+        var ink = style.OffInk;
+        if (!enabled) ink = style.DisabledInk ?? RGBAColor32.Mix(ink, theme.Palette.PanelBg, DisabledInkMix);
+        var fontSize = theme.Metrics.BaseFontSize;
+
+        var side = height * style.RemoveMarkScaleOrDerived;
+        var mark = Icon(IconKind.Close, side * 0.6f, ink).WFixed(side).HFixed(side).Radius(side / 2f)
+            .Clickable(removeHit ?? new HitResult.ButtonHit(label + ":remove"), enabled ? _ => onRemove() : null);
+        if (enabled)
+        {
+            mark = mark.BgHover(style.RemoveHoverFillOrDerived).BgPressed(style.RemovePressedFillOrDerived)
+                .WithCursor(CursorKind.Pointer).WithTooltip("Remove " + label);
+        }
+        else
+        {
+            mark = mark.Disabled(disabledReason!);
+        }
+
+        // Padding is symmetric, so the mark's small inset from the trailing edge is the padding and the label's lead-in
+        // (PaddingX less that inset) is a spacer before it.
+        var leadWidth = MathF.Max(0f, style.PaddingX - ChipStyle.RemoveMarkInset);
+        // The label's own cap: maxWidth less everything else in the row, so the one-line Ellipsis wrap is what ends it.
+        var text = WrapH(Text(label, fontSize, ink, TextAlign.Near, TextAlign.Center).WAuto())
+            .WithMaxLines(1, true);
+        if (maxWidth is { } room)
+            text = text.WClamp(0f, MathF.Max(0f, room - leadWidth - 2f * IconWordGap - side - 2f * ChipStyle.RemoveMarkInset));
+        var lead = Spacer().WFixed(leadWidth).HStar();
+        var cell = HStack(lead, text, mark).WithGap(IconWordGap).CrossCenter()
+            .Pad(ChipStyle.RemoveMarkInset, 0f).HFixed(height).Radius(radius).Bg(style.OffFill);
+        if (maxWidth is { } cap) cell = cell.WClamp(0f, cap);
+        if (style.OffEdge is { } edge) cell = cell.Border(edge, style.EdgeWidth, radius);
+
+        if (onClick is not null) cell = cell.Clickable(hit ?? new HitResult.ButtonHit(label), enabled ? onClick : null);
+        if (!enabled) return cell.Disabled(disabledReason!);
+        cell = cell.BgHover(style.OffHoverFill).BgPressed(style.OffPressedFill);
+        if (onClick is not null) cell = cell.WithCursor(CursorKind.Pointer);
+        var shown = tooltip ?? (maxWidth is null ? null : label);
+        return shown is null ? cell : cell.WithTooltip(shown);
+    }
+
+    /// <summary>
     /// Lays <paramref name="chips"/> out in a row and declares them a horizontal list on <paramref name="cursor"/>, so
     /// Left and Right move the keyboard between chips. A step never toggles a chip (<c>selectOnStep</c> stays false); Enter
     /// presses the chip under the cursor. Give each chip <c>new HitResult.ListItemHit(listId, index)</c> as its hit.
