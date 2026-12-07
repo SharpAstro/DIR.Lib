@@ -89,4 +89,24 @@ public sealed class OneHueControlInkTests
         ControlStyles.For(MultiHueDark(), new UiMetrics()).Standard.Ink.ShouldBe(MultiHueDark().BodyText);
         ControlStyles.For(Light(), new UiMetrics()).Standard.Ink.ShouldBe(Light().BodyText);
     }
+
+    [Fact]
+    public void NightSwitchOffKnobEdgeAndLabelReadAndStayInTheHue()
+    {
+        var p = Night();
+        var sw = ControlStyles.For(p, new UiMetrics()).SwitchOrDerived;
+
+        RGBAColor32.ContrastRatio(sw.OffKnob, sw.OffFill).ShouldBeGreaterThanOrEqualTo(3f);
+        RGBAColor32.ContrastRatio(sw.OffKnob, sw.OffHoverFill).ShouldBeGreaterThanOrEqualTo(3f);
+        RGBAColor32.ContrastRatio(sw.OffHoverKnobOrDerived, sw.OffHoverFill).ShouldBeGreaterThanOrEqualTo(3f);
+        RGBAColor32.ContrastRatio(sw.OffEdge!.Value, p.PanelBg).ShouldBeGreaterThanOrEqualTo(3f);
+        RGBAColor32.ContrastRatio(sw.LabelInk, p.PanelBg).ShouldBeGreaterThanOrEqualTo(4.5f);
+        sw.OffKnobEdge.ShouldBeNull();
+        sw.LabelInk.ShouldBe(p.ControlText);
+        sw.DisabledInkOrDerived.ShouldBe(p.DimText);
+        foreach (var c in new[] { sw.OffKnob, sw.OffHoverKnobOrDerived, sw.OffEdge.Value, sw.LabelInk, sw.OffFill, sw.OffHoverFill })
+        {
+            InOneHue(c).ShouldBeTrue(Hex(c));
+        }
+    }
 }

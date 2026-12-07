@@ -68,7 +68,7 @@ public sealed record UiPalette
         return new RGBAColor32((byte)(c.Red * 255 / max), (byte)(c.Green * 255 / max), (byte)(c.Blue * 255 / max), c.Alpha);
     }
 
-    private bool IsChromaticOneHueDark()
+    internal bool IsChromaticOneHueDark()
     {
         if (!IsDark || !IsOneHue) return false;
         var c = BodyText;

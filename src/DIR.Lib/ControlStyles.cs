@@ -414,16 +414,28 @@ public sealed record SwitchStyle
         var offTrack = p.HeaderBg;
         // DSN-1 v4 wins over the 11.104 3:1 knob rule (the person's choice, 11.105): white on tianwen's orange is about
         // 2.9:1, and on and off are told apart by the knob's side and the track's fill, never by the knob's colour alone.
+        var oneHue = p.IsChromaticOneHueDark();
+        var ink = p.ControlText;
+        var offHoverFill = RGBAColor32.Mix(offTrack, p.SeparatorStrong, V4OffHoverStep);
+        // A one-hue palette keeps the off knob and edge in the ink's hue (no grey): the knob 3:1 on the off track at rest and
+        // hovered, the edge 3:1 on the panel. Stepped in tenths from the middle towards the ink; the ink is the last resort.
+        var hueKnob = ink;
+        var hueEdge = ink;
+        if (oneHue)
+        {
+            hueKnob = HueStep(ink, offTrack, offTrack, offHoverFill);
+            hueEdge = HueStep(ink, p.PanelBg, p.PanelBg, p.PanelBg);
+        }
         return From(accent, standard) with
         {
             OnFill = p.Accent,
             OnHoverFill = RGBAColor32.Mix(p.Accent, onKnob, V4HoverStep),
             OnKnob = onKnob,
             OffFill = offTrack,
-            OffHoverFill = RGBAColor32.Mix(offTrack, p.SeparatorStrong, V4OffHoverStep),
-            OffEdge = p.SeparatorStrong,
-            OffKnob = p.IsDark ? p.DimText : onKnob,
-            OffHoverKnob = onKnob,
+            OffHoverFill = offHoverFill,
+            OffEdge = oneHue ? hueEdge : p.SeparatorStrong,
+            OffKnob = oneHue ? hueKnob : p.IsDark ? p.DimText : onKnob,
+            OffHoverKnob = oneHue ? ink : onKnob,
             OffKnobEdge = p.IsDark ? null : p.SeparatorStrong,
             LockedOnFill = RGBAColor32.Mix(p.Accent, p.PanelBg, V4LockedMix),
             LockedOnKnob = p.DimText,
@@ -436,6 +448,17 @@ public sealed record SwitchStyle
             LabelInk = p.ControlText,
             DisabledInk = p.DimText,
         };
+    }
+
+    // The dimmest mix of the background towards the ink (tenths from 0.3) that reads 3:1 on both backgrounds; at most 8 steps.
+    private static RGBAColor32 HueStep(RGBAColor32 ink, RGBAColor32 from, RGBAColor32 a, RGBAColor32 b)
+    {
+        for (int i = 3; i <= 10; i++)
+        {
+            var c = RGBAColor32.Mix(from, ink, i / 10f);
+            if (RGBAColor32.ContrastRatio(c, a) >= 3f && RGBAColor32.ContrastRatio(c, b) >= 3f) return c;
+        }
+        return ink;
     }
 
     // Fractions of the way to the other colour, not colours.
