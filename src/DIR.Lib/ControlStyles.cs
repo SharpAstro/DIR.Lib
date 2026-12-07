@@ -433,7 +433,7 @@ public sealed record SwitchStyle
             RefusedEdge = p.Error,
             AskingRing = p.Warn,
             EdgeWidth = edgeWidth,
-            LabelInk = p.BodyText,
+            LabelInk = p.ControlText,
             DisabledInk = p.DimText,
         };
     }
@@ -741,7 +741,7 @@ public sealed record ControlStyles
                 EdgeWidth = metrics.ControlEdgeWidth,
                 Radius = metrics.ControlRadius,
                 PaddingX = metrics.Padding,
-                Ink = palette.BodyText,
+                Ink = palette.ControlText,
                 DisabledInk = palette.DimText,
         };
         return new ControlStyles
@@ -755,7 +755,7 @@ public sealed record ControlStyles
                 EdgeWidth = metrics.ControlEdgeWidth,
                 Radius = metrics.ControlRadius,
                 PaddingX = metrics.Padding,
-                Ink = palette.BodyText,
+                Ink = palette.ControlText,
                 DisabledInk = palette.DimText,
             },
             Hyperlink = new HyperlinkStyle { Color = LinkColor(palette), ArrowGap = metrics.LinkArrowGap },
@@ -773,7 +773,7 @@ public sealed record ControlStyles
                 OffFill = palette.ControlFill,
                 OffHoverFill = palette.ControlFillHover,
                 OffPressedFill = palette.ControlFillPressed,
-                OffInk = palette.BodyText,
+                OffInk = palette.ControlText,
                 OffEdge = palette.ControlEdge,
                 EdgeWidth = metrics.ControlEdgeWidth,
                 Radius = metrics.ButtonHeight / 2f,
@@ -781,7 +781,7 @@ public sealed record ControlStyles
                 DisabledInk = palette.DimText,
             },
             SegmentedAccent = SegmentedAccentStyle.For(palette),
-            Tile = DeriveTile(accentStyle, standardStyle, TileSideScale, standardStyle.PaddingX / 2f, palette.BodyText),
+            Tile = DeriveTile(accentStyle, standardStyle, TileSideScale, standardStyle.PaddingX / 2f, palette.ControlText),
             Switch = SwitchStyle.For(palette, accentStyle, standardStyle, metrics.ControlEdgeWidth),
             Slider = new SliderStyle
             {
@@ -793,7 +793,7 @@ public sealed record ControlStyles
                 ThumbSize = metrics.ButtonHeight * SliderThumbHeightScale,
             },
             Dropdown = DeriveDropdown(standardStyle, palette.RaisedBg, metrics.CornerRadius, metrics.Shadow),
-            SettingRow = DeriveSettingRow(standardStyle, palette.PanelBg, palette.BodyText, palette.DimText, metrics.ControlRadius, metrics.Padding * 2f, metrics.Padding),
+            SettingRow = DeriveSettingRow(standardStyle, palette.PanelBg, palette.ControlText, palette.DimText, metrics.ControlRadius, metrics.Padding * 2f, metrics.Padding),
         };
     }
 
@@ -883,9 +883,9 @@ public sealed record ControlStyles
         var c = p.Error;
         for (int i = 0; i < LinkMaxSteps && LeastContrast(c, standard) < LinkMinContrast; i++)
         {
-            c = RGBAColor32.Mix(c, p.BodyText, LinkStep);
+            c = RGBAColor32.Mix(c, p.ControlText, LinkStep);
         }
-        return LeastContrast(c, standard) < LinkMinContrast ? p.BodyText : c;
+        return LeastContrast(c, standard) < LinkMinContrast ? p.ControlText : c;
     }
 
     private static float LeastContrast(RGBAColor32 c, ButtonStyle s)
