@@ -15,7 +15,11 @@ Additive (#397). The new `UiPalette.ControlText` role (init-only) is the ink of 
 palette (a chromatic `BodyText`, e.g. red on black) the control fills and edge are stepped toward the ink's hue and the
 ink reads 4.5:1 on rest, hover and pressed; the DSN-1 v4 switch draws its off knob, hover knob and off edge in that hue
 (3:1 on the off track and the panel) with the label in the control ink and no grey. Multi-hue palettes derive exactly as
-before. Pilot may drop both Night blocks in `UiThemes.Build`.
+before: `ControlText` is `BodyText` unchanged on every palette that is not a dark one-hue one, even when `BodyText` misses 4.5:1 on a fill.
+Pilot may drop both Night blocks in `UiThemes.Build`, with one limit: the neutral Segmented chosen label, the off `IconToggle`,
+the `ConfirmStrip` Cancel label and the switch `stateLabel` still draw `BodyText`, not `ControlText`, so keep whatever Night
+override those need. `TintedButtonRenderTests` baselines `tinted_button_onehue_wide.png` and `tinted_button_onehue_narrow.png`
+are regenerated (the Standard buttons now have a red edge and fill, not grey).
 
 ## 11.134
 

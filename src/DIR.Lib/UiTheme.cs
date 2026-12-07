@@ -56,7 +56,6 @@ public sealed record UiPalette
     private const float OneHueEdgeStep = 0.1f;
     private const int OneHueMaxSteps = 8;
     private const float ControlInkMinContrast = 4.5f;
-    private const int ControlInkMaxSteps = 10;
     private const int OneHueMinChroma = 24;
 
     // BodyText with its channels scaled so the largest is 255: the same hue at full brightness (red stays red).
@@ -154,15 +153,17 @@ public sealed record UiPalette
 
     /// <summary>
     /// Edge of a standard button. Defaults to <see cref="ControlFill"/> stepped further in the same direction until it
-    /// reaches 3:1 against <see cref="PanelBg"/> (at most 12 steps, then the last value; no loop waits on anything).
+    /// reaches 3:1 against <see cref="PanelBg"/> (at most 12 steps, then the last value; no loop waits on anything); on a dark
+    /// one-hue palette it is in the ink's hue, whether or not a fill is stated.
     /// </summary>
     public RGBAColor32 ControlEdge
     {
         get
         {
             if (_controlEdge is { } e) return e;
-            if (TryOneHueFills(out var hue, out _))
+            if (IsChromaticOneHueDark())
             {
+                var hue = HueBright();
                 var edge = RGBAColor32.Mix(PanelBg, hue, OneHueEdgeStart);
                 for (int i = 0; i < OneHueMaxSteps && RGBAColor32.ContrastRatio(edge, PanelBg) < ControlEdgeMinContrast; i++)
                 {
@@ -182,11 +183,10 @@ public sealed record UiPalette
 
     /// <summary>
     /// Ink of the neutral controls (standard and subtle buttons, an off chip, a tile, a setting row's title, a switch's
-    /// label). Defaults to <see cref="BodyText"/> when that reads 4.5:1 on <see cref="ControlFill"/>,
-    /// <see cref="ControlFillHover"/> and <see cref="ControlFillPressed"/>. Otherwise, on a dark one-hue palette, it is
-    /// <see cref="BodyText"/> with its channels scaled so the largest is 255 (the same hue, so red stays red); on any other
-    /// palette it is <see cref="BodyText"/> moved toward white (dark) or black (light) in tenths until 4.5:1 holds (at most
-    /// ten steps, then the last value; nothing waits). Init-only, so a palette may state it.
+    /// label). Always <see cref="BodyText"/>, exactly as before, except on a dark one-hue palette (a chromatic
+    /// <see cref="BodyText"/>) where <see cref="BodyText"/> misses 4.5:1 on a control fill: there it is
+    /// <see cref="BodyText"/> with its channels scaled so the largest is 255 (the same hue, so red stays red). A
+    /// multi-hue palette is never changed. Init-only, so a palette may state it.
     /// </summary>
     public RGBAColor32 ControlText
     {
@@ -194,16 +194,8 @@ public sealed record UiPalette
         {
             if (_controlText is { } t) return t;
             var body = BodyText;
-            if (ControlInkReads(body)) return body;
-            if (IsChromaticOneHueDark()) return HueBright();
-            var target = IsDark ? new RGBAColor32(0xff, 0xff, 0xff, 0xff) : new RGBAColor32(0, 0, 0, 0xff);
-            var c = body;
-            for (int i = 1; i <= ControlInkMaxSteps; i++)
-            {
-                c = RGBAColor32.Mix(body, target, i / (float)ControlInkMaxSteps);
-                if (ControlInkReads(c)) return c;
-            }
-            return c;
+            if (!IsChromaticOneHueDark() || ControlInkReads(body)) return body;
+            return HueBright();
         }
         init => _controlText = value;
     }
