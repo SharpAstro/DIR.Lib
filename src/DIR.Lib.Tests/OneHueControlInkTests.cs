@@ -113,15 +113,25 @@ public sealed class OneHueControlInkTests
     [Fact]
     public void NightBacksOffTheFillsWhenEvenTheBrightHueMissesOnTheStrongestFill()
     {
-        // A bright, dark-ish hue whose BodyText is already at full brightness: scale < 1 must keep 4.5:1 or exhaust cleanly.
-        var p = Night() with { BodyText = C(0x70, 0, 0), PanelBg = C(0, 0, 0) };
+        // On a black PanelBg pure red already reads on every fill at full scale, so the back-off never runs. A PanelBg of
+        // 14_00_00 makes ff0000 miss 4.5:1 on the strongest fill (3e0000, 4.36:1) until the fills are scaled to 0.8.
+        var p = Night() with { BodyText = C(0x70, 0, 0), PanelBg = C(0x14, 0, 0) };
         p.IsOneHue.ShouldBeTrue();
+        var red = C(0xff, 0, 0);
+        RGBAColor32.ContrastRatio(red, RGBAColor32.Mix(p.PanelBg, red, 0.18f)).ShouldBeLessThan(4.5f);
+
+        p.ControlFillPressed.Red.ShouldBeLessThan(RGBAColor32.Mix(p.PanelBg, red, 0.18f).Red);
+        p.ControlFillPressed.Red.ShouldBeGreaterThan(p.ControlFillHover.Red);
+        p.ControlFillHover.Red.ShouldBeGreaterThan(p.ControlFill.Red);
         foreach (var c in new[] { p.ControlFill, p.ControlFillHover, p.ControlFillPressed, p.ControlEdge, p.ControlText })
         {
             InOneHue(c).ShouldBeTrue(Hex(c));
         }
-        RGBAColor32.ContrastRatio(p.ControlText, p.ControlFill).ShouldBeGreaterThanOrEqualTo(4.5f);
-        RGBAColor32.ContrastRatio(p.ControlText, p.ControlFillPressed).ShouldBeGreaterThanOrEqualTo(4.5f);
+        foreach (var fill in new[] { p.ControlFill, p.ControlFillHover, p.ControlFillPressed })
+        {
+            RGBAColor32.ContrastRatio(p.ControlText, fill).ShouldBeGreaterThanOrEqualTo(4.5f, Hex(fill));
+        }
+        RGBAColor32.ContrastRatio(p.ControlEdge, p.PanelBg).ShouldBeGreaterThanOrEqualTo(3f);
     }
 
     [Fact]
