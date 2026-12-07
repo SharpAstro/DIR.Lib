@@ -196,7 +196,7 @@ public class RemovableChipTests
         chip.DisabledReason.ShouldBe("Locked by the plan");
         ((Node.Stack)chip).Children[1].DisabledReason.ShouldBe("Locked by the plan");
         var s = theme.Controls.ChipOrDerived;
-        var ink = s.DisabledInk ?? RGBAColor32.Mix(s.OffInk, theme.Palette.PanelBg, 0.5f); // 0.5 is Builder.DisabledInkMix (private in the library)
+        var ink = s.DisabledInk ?? RGBAColor32.Mix(s.OffInk, theme.Palette.PanelBg, Builder.DisabledInkMix);
         // A disabled mark is meant to be dim; the pure-red night palette cannot dim and stay at 3:1, so it is not held to it.
         if (name != "night") RGBAColor32.ContrastRatio(ink, s.OffFill).ShouldBeGreaterThanOrEqualTo(3f, name + " disabled mark ink");
     }
@@ -236,8 +236,7 @@ public class RemovableChipTests
         }
         s.RemoveHoverFillOrDerived.ShouldNotBe(s.OffFill, name);
         s.RemovePressedFillOrDerived.ShouldNotBe(s.OffFill, name);
-        // Pure red on black has 3.46:1 of headroom, so hover and pressed meet at the 3:1 limit there; every other palette steps.
-        if (name != "night") s.RemovePressedFillOrDerived.ShouldNotBe(s.RemoveHoverFillOrDerived, name);
+        s.RemovePressedFillOrDerived.ShouldNotBe(s.RemoveHoverFillOrDerived, name);
     }
 
     [Theory]
