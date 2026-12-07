@@ -17,6 +17,7 @@ Additive (#396): status pills and a lit chosen pill from `Builder.Button`.
 - `Builder.Button(label, ButtonStyle, ...)`: an overload taking a style the caller holds.
 - `ButtonKind.Pass`, `Pending`, `Fail` (Success, Warn, Error tints) and `Lit` (accent, pill-round), appended; `ControlStyles.Pass`, `Pending`, `Fail`, `Lit` with `*OrDerived` accessors, set by `For`.
 - A button label wider than its room now ends in an ellipsis (one-line `Wrap.Ellipsis`) instead of being cut by the edge, and a label over 32 characters is the tooltip when none is given.
+- Tree shape: every `Builder.Button` label is now inside a one-line `Wrap`, one node level deeper than before, so a consumer test that reads a button's label as a direct child of the button stack must look through the Wrap (Console.Lib, tianwen and pilot, when you move your pin). The ellipsis covers a one-line pill only; pilot's wrapped multi-line `ChoicePill` form stays its own. A label of 32 characters or fewer that is cut in a very narrow room has no tooltip unless the caller gives one.
 - Prototype: button `style` accepts `pass`, `pending`, `fail` and `lit` (`prototype-format.md`).
 - `TintedButtonRenderTests` pins six baselines (dark, light, one-hue; wide and narrow).
 

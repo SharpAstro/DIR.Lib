@@ -30,10 +30,11 @@ public static partial class Builder
     // Fraction of the way from the ink to the ground when a style names no disabled ink.
     internal const float DisabledInkMix = 0.5f;
 
-    /// <summary>The disclosure mark of a button that opens something: the small chevron at the text's size (design language), not the large filled caret icon.</summary>
     // A label longer than this (characters) is shown whole as the tooltip when the caller names none, since it may end in an ellipsis.
+    // A shorter label cut in a very narrow room has no hover text unless the caller gives a tooltip.
     internal const int LongLabelTooltipLength = 32;
 
+    /// <summary>The disclosure mark of a button that opens something: the small chevron at the text's size (design language), not the large filled caret icon.</summary>
     internal const string OpensChevron = "›";
 
     /// <summary>

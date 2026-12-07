@@ -78,8 +78,16 @@ public class LayoutBorderGiveBackTests
     private static ArrangedNode<T> Of<T>(IEnumerable<ArrangedNode<T>> arranged, Node node) where T : System.Numerics.INumber<T>
         => arranged.Single(a => ReferenceEquals(a.Node, node));
 
+    // The button's label sits inside a one-line Wrap (so it can end in an ellipsis); find the text leaf through it.
     private static Node LabelOf(Node button)
-        => button is Node.Stack s ? s.Children.Single(c => c is Node.Leaf { Content: Content.Text }) : throw new InvalidOperationException();
+        => button is Node.Stack s
+            ? s.Children.Select(c => c is Node.Wrap w ? w.Children.Single() : c).Single(c => c is Node.Leaf { Content: Content.Text })
+            : throw new InvalidOperationException();
+
+    // The node holding the label: the one-line Wrap round the text leaf. In a context that is no cell grid the ring still takes
+    // the row twice over, so this box has no rows; the leaf inside is laid out on a line of its own and keeps its one row.
+    private static Node LabelBoxOf(Node button)
+        => button is Node.Stack s ? s.Children.Single(c => c is Node.Wrap) : throw new InvalidOperationException();
 
     [Fact]
     public void A_one_row_button_on_a_cell_grid_arranges_its_label_in_its_row_and_drops_its_ring()
@@ -123,7 +131,7 @@ public class LayoutBorderGiveBackTests
         var arranged = Arrange(button, new PixelAuthoredCellCtx());
 
         Of(arranged, button).BorderDropped.ShouldBeFalse();
-        Of(arranged, LabelOf(button)).Bounds.Height.ShouldBe(0, "today's arrangement: the ring takes the row twice over");
+        Of(arranged, LabelBoxOf(button)).Bounds.Height.ShouldBe(0, "today's arrangement: the ring takes the row twice over");
     }
 
     [Fact]
