@@ -91,6 +91,40 @@ public sealed class OneHueControlInkTests
     }
 
     [Fact]
+    public void MultiHuePaletteWhoseBodyTextMissesOnAFillKeepsBodyText()
+    {
+        // #666666 on d4d4d4 is about 3.9:1: it misses 4.5:1 on the pressed fill, and must still be used as is.
+        var p = Light() with { BodyText = C(0x66, 0x66, 0x66) };
+        RGBAColor32.ContrastRatio(p.BodyText, p.ControlFillPressed).ShouldBeLessThan(4.5f);
+        p.ControlText.ShouldBe(p.BodyText);
+        ControlStyles.For(p, new UiMetrics()).Standard.Ink.ShouldBe(p.BodyText);
+        ControlStyles.For(p, new UiMetrics()).Subtle.Ink.ShouldBe(p.BodyText);
+    }
+
+    [Fact]
+    public void NightStatingOneFillKeepsTheHueEdgeAndTheOtherFillsStayStepped()
+    {
+        var p = Night() with { ControlFill = C(0x20, 0, 0) };
+        InOneHue(p.ControlEdge).ShouldBeTrue(Hex(p.ControlEdge));
+        p.ControlEdge.ShouldBe(Night().ControlEdge);
+        RGBAColor32.ContrastRatio(p.ControlEdge, p.PanelBg).ShouldBeGreaterThanOrEqualTo(3f);
+    }
+
+    [Fact]
+    public void NightBacksOffTheFillsWhenEvenTheBrightHueMissesOnTheStrongestFill()
+    {
+        // A bright, dark-ish hue whose BodyText is already at full brightness: scale < 1 must keep 4.5:1 or exhaust cleanly.
+        var p = Night() with { BodyText = C(0x70, 0, 0), PanelBg = C(0, 0, 0) };
+        p.IsOneHue.ShouldBeTrue();
+        foreach (var c in new[] { p.ControlFill, p.ControlFillHover, p.ControlFillPressed, p.ControlEdge, p.ControlText })
+        {
+            InOneHue(c).ShouldBeTrue(Hex(c));
+        }
+        RGBAColor32.ContrastRatio(p.ControlText, p.ControlFill).ShouldBeGreaterThanOrEqualTo(4.5f);
+        RGBAColor32.ContrastRatio(p.ControlText, p.ControlFillPressed).ShouldBeGreaterThanOrEqualTo(4.5f);
+    }
+
+    [Fact]
     public void NightSwitchOffKnobEdgeAndLabelReadAndStayInTheHue()
     {
         var p = Night();
