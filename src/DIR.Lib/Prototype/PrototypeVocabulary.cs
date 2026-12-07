@@ -140,7 +140,7 @@ public static class PrototypeVocabulary
             P("face", PrototypePropertyType.Enum, values: W("ui", "mono")),
             P("style", PrototypePropertyType.Enum, values: W("body", "heading", "label"))),
         K("button", 0, 0, false, P("text", PrototypePropertyType.String, true),
-            P("style", PrototypePropertyType.Enum, values: W("accent", "standard", "subtle", "link")),
+            P("style", PrototypePropertyType.Enum, values: W("accent", "standard", "subtle", "link", "pass", "pending", "fail", "lit")),
             P("disabled", PrototypePropertyType.String), P("icon", PrototypePropertyType.String), P("opens", PrototypePropertyType.Bool)),
         K("switch", 0, 0, true, P("label", PrototypePropertyType.String), P("labelBefore", PrototypePropertyType.Bool),
             P("disabled", PrototypePropertyType.String), P("switchSize", PrototypePropertyType.Enum, values: W("regular", "small", "row")),

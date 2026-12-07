@@ -357,7 +357,7 @@ public sealed class PrototypeTreeBuilder
         HitResult hit = new HitResult.ButtonHit(n.Id ?? Str(p, "key", null!) ?? action ?? text);
         var style = Str(p, "style", "standard");
         if (style == "link") return B.Hyperlink(text, click, _theme, hit: hit);
-        var kind = style switch { "accent" => ButtonKind.Accent, "subtle" => ButtonKind.Subtle, _ => ButtonKind.Standard };
+        var kind = style switch { "accent" => ButtonKind.Accent, "subtle" => ButtonKind.Subtle, "pass" => ButtonKind.Pass, "pending" => ButtonKind.Pending, "fail" => ButtonKind.Fail, "lit" => ButtonKind.Lit, _ => ButtonKind.Standard };
         IconKind? icon = null;
         if (p.TryGetValue("icon", out var ic) && Enum.TryParse<IconKind>(ic.Text, out var parsed)) icon = parsed;
         return B.Button(text, kind, click, _theme, icon, Flag(p, "opens", false),
