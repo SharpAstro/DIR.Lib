@@ -9,6 +9,26 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.133
+
+- **New package `DIR.Lib.Testing`: the hand-made text button scan, shared (#395).** `HandMadeTextButtonScan` (namespace
+  `DIR.Lib.Testing`) finds a text button made by hand, a `Builder.Text` leaf made clickable with `.Clickable(`, `.Follows(` or
+  `.Pressable(` instead of `Builder.Button`. It is the union of tianwen's `EveryTextButtonIsABuilderButtonTests` scanner and
+  pilot's PIL1288 copy: the three markers, the walk back to the chain root, and the walk through a local variable the leaf was
+  assigned to. It reads source text only, so it finds a button written in source and does not see one built at run time or in a
+  generated file.
+- API: `FindHandMadeTextButtons` (a source text, optionally with its own markers) returning `Site`s, `DefaultMarkers`,
+  `SourceFiles` (the files of the named projects under a source root), `CountSites`, `Tally`, and the two list comparisons
+  `Unlisted` (a site not on the allowed list) and `Stale` (an allowed entry that no longer matches).
+- The package has no dependency: no xunit, no Shouldly, no `DIR.Lib`. `TestingPackageTests` opens the nupkg and pins
+  `lib/net10.0/DIR.Lib.Testing.dll`, its XML docs and an empty dependency list.
+- Adoption, one consumer flight each (named here, not done here): tianwen's `EveryTextButtonIsABuilderButtonTests` and pilot's
+  (PIL1288) delete their scanners, reference `DIR.Lib.Testing`, and keep only their `NotAButtonSites` list, their projects and
+  their source root. For tianwen: the shared scan also follows `.Follows(`, `.Pressable(` and locals, so its list may need new
+  entries on adoption: one is known, the `Move` helper in `TianWen.UI.Abstractions/MountJogControls.cs`, a `Builder.Text` leaf made
+  `.Pressable(new HitResult.ButtonHit($"{idPrefix}MountMove{glyph}"), ...)`, which its list does not carry. A consumer that must
+  keep its old marker set passes it to `CountSites(files, markers)`.
+
 ## 11.132
 
 - **`Builder.RemovableChip` (#394):** a chip that owns its close mark as a second hit (the body and the close are separate hits, so
