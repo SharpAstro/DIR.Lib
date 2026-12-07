@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DIR.Lib\DIR.Lib.csproj" />
+    <ProjectReference Include="..\DIR.Lib.Testing\DIR.Lib.Testing.csproj" />
     <!-- A plain reference, not an analyzer: SignalDirectoryGeneratorTests drives the generator itself, with
          DEBUG defined, because the generator emits nothing in the Release build CI tests. -->
     <ProjectReference Include="..\DIR.Lib.SourceGenerators\DIR.Lib.SourceGenerators.csproj" />
@@ -32,6 +33,11 @@
   <!-- The directory the Release build of src/DIR.Lib packs its nupkg into, baked in for InspectorPackageTests. -->
   <ItemGroup>
     <AssemblyMetadata Include="DirLibPackageDir" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\DIR.Lib\bin\Release\'))" />
+  </ItemGroup>
+
+  <!-- Where the Release build of src/DIR.Lib.Testing packs its nupkg, baked in for TestingPackageTests. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DirLibTestingPackageDir" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\DIR.Lib.Testing\bin\Release\'))" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Source-scanning guards for the test suites of DIR.Lib's consumers. It reads source text only, so it has no
+         PackageReference (no xunit, no Shouldly) and must never reference DIR.Lib. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsAotCompatible>true</IsAotCompatible>
+    <RootNamespace>DIR.Lib.Testing</RootNamespace>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageID>DIR.Lib.Testing</PackageID>
+    <Description>Source-scanning guards for the test suites of DIR.Lib's consumers, such as the scan that finds a text button made by hand from a Builder.Text leaf instead of Builder.Button. Reads source text only. No dependencies.</Description>
+    <PackageTags>testing source-scan guard invariant aot</PackageTags>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/SharpAstro/DIR.Lib.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

@@ -315,6 +315,12 @@ collides with nothing. It records at the draw call, so text drawn by hand into a
 `WireframeOptions.IgnoreText` leaves out labels that lie where data puts them (a map, a chart). It cannot
 see what a GPU pipeline draws, and it only finds what the state it is given produces: feed it long names.
 
+## Test helpers (`DIR.Lib.Testing`)
+
+A separate package with no dependency (no xunit, no Shouldly, no `DIR.Lib`) for the test suites of DIR.Lib's consumers.
+`HandMadeTextButtonScan` finds a text button made by hand from a `Builder.Text` leaf instead of `Builder.Button`; a consumer
+keeps its list of allowed sites and source root and lets the scan do the finding.
+
 ## Debug builds (`DIR.Lib.Debug`)
 
 Since 11.70 the published (Release) `DIR.Lib` carries the inspector core (`DebugInspectorCore`), inert by default.
