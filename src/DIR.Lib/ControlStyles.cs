@@ -115,8 +115,8 @@ public sealed record ChipStyle
     public float RemoveMarkScaleOrDerived => RemoveMarkScale ?? RemoveMarkDefaultScale;
 
     /// <summary>
-    /// The close mark's hover fill: <see cref="OffFill"/> moved toward <see cref="OffInk"/> in tenths, as far as the ink
-    /// keeps 3:1 on it (and no further than a fifth of the way).
+    /// The close mark's hover fill: <see cref="OffFill"/> moved toward <see cref="OffInk"/>, starting at 0.12 of the way
+    /// (0.24 pressed) and backing off in steps of 0.02 until the ink keeps 3:1 on it.
     /// </summary>
     public RGBAColor32 RemoveHoverFillOrDerived => RemoveHoverFill ?? RemoveStep(0.12f);
 
