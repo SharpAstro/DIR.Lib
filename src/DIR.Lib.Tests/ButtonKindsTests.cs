@@ -40,7 +40,7 @@ public class ButtonKindsTests
     private static UiTheme ThemeOf(UiPalette p) => new() { Palette = p, Metrics = new UiMetrics(14f, 6f, 28f, 24f, 28f) };
 
     private static ButtonStyle StyleOf(UiTheme t, ButtonKind k)
-        => k switch { ButtonKind.Accent => t.Controls.Accent, ButtonKind.Standard => t.Controls.Standard, ButtonKind.Destructive => t.Controls.DestructiveOrDerived, _ => t.Controls.Subtle };
+        => k switch { ButtonKind.Accent => t.Controls.Accent, ButtonKind.Standard => t.Controls.Standard, ButtonKind.Destructive => t.Controls.DestructiveOrDerived, ButtonKind.Pass => t.Controls.PassOrDerived, ButtonKind.Pending => t.Controls.PendingOrDerived, ButtonKind.Fail => t.Controls.FailOrDerived, ButtonKind.Lit => t.Controls.LitOrDerived, _ => t.Controls.Subtle };
 
     // ---- contrast ----
 

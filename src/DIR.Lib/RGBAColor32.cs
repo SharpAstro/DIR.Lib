@@ -25,6 +25,12 @@ public readonly record struct RGBAColor32(byte Red, byte Green, byte Blue, byte 
         (byte)Math.Round(a.Blue + (b.Blue - a.Blue) * t),
         (byte)Math.Round(a.Alpha + (b.Alpha - a.Alpha) * t));
 
+    /// <summary>Opaque black, the far end an ink is moved toward when no palette colour reads on a fill.</summary>
+    public static RGBAColor32 Black => new(0, 0, 0, 255);
+
+    /// <summary>Opaque white, the far end an ink is moved toward when no palette colour reads on a fill.</summary>
+    public static RGBAColor32 White => new(255, 255, 255, 255);
+
     /// <summary>
     /// Mixes <paramref name="b"/> into <paramref name="a"/>: <paramref name="fraction"/> 0 is exactly <paramref name="a"/>,
     /// 1 is exactly <paramref name="b"/>, in between is the per-channel (alpha included) linear blend. The fraction is
