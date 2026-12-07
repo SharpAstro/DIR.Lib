@@ -58,6 +58,7 @@ public static partial class Builder
     /// <see cref="ControlStyles.ChipOrDerived"/> (the off look), so a night palette needs nothing here.
     /// </summary>
     /// <remarks>
+    /// The cross is not reachable by keyboard; only the body takes the list cursor and its focus ring.
     /// A label wider than <paramref name="maxWidth"/> (or than the room) ends in an ellipsis through a one-line
     /// <see cref="Node.Wrap.Ellipsis"/> wrap, never a cut string; when <paramref name="maxWidth"/> is set the chip's tooltip
     /// is the whole label unless <paramref name="tooltip"/> says otherwise. A <paramref name="disabledReason"/> makes both
@@ -91,24 +92,34 @@ public static partial class Builder
             mark = mark.Disabled(disabledReason!);
         }
 
-        // Padding is symmetric, so the mark's small inset from the trailing edge is the padding and the label's lead-in
-        // (PaddingX less that inset) is a spacer before it.
-        var leadWidth = MathF.Max(0f, style.PaddingX - ChipStyle.RemoveMarkInset);
+        // The chip is two parts side by side: the body (lead-in and label), which alone carries the body's hit, hover and
+        // pressed fills, cursor and focus ring, and the cross. So a label with no click never lights, and the cross
+        // never lights the body. The widths add up to the single-node form: PaddingX each side, a gap before and after
+        // the label, the cross inset from the trailing edge.
+        var leadWidth = style.PaddingX + IconWordGap;
         // The label's own cap: maxWidth less everything else in the row, so the one-line Ellipsis wrap is what ends it.
         var text = WrapH(Text(label, fontSize, ink, TextAlign.Near, TextAlign.Center).WAuto())
             .WithMaxLines(1, true);
         if (maxWidth is { } room)
-            text = text.WClamp(0f, MathF.Max(0f, room - leadWidth - 2f * IconWordGap - side - 2f * ChipStyle.RemoveMarkInset));
-        var lead = Spacer().WFixed(leadWidth).HStar();
-        var cell = HStack(lead, text, mark).WithGap(IconWordGap).CrossCenter()
-            .Pad(ChipStyle.RemoveMarkInset, 0f).HFixed(height).Radius(radius).Bg(style.OffFill);
+            text = text.WClamp(0f, MathF.Max(0f, room - leadWidth - IconWordGap - side - ChipStyle.RemoveMarkInset));
+        var body = HStack(Spacer().WFixed(leadWidth).HStar(), text, Spacer().WFixed(IconWordGap).HStar())
+            .CrossCenter().HFixed(height).Radius(radius);
+        if (onClick is not null)
+        {
+            body = body.Clickable(hit ?? new HitResult.ButtonHit(label), enabled ? onClick : null);
+            if (enabled)
+            {
+                body = body.BgHover(style.OffHoverFill).BgPressed(style.OffPressedFill)
+                    .WithCursor(CursorKind.Pointer)
+                    .WithFocusRing(theme.Palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap);
+            }
+        }
+        var cell = HStack(body, mark, Spacer().WFixed(ChipStyle.RemoveMarkInset).HStar()).CrossCenter()
+            .HFixed(height).Radius(radius).Bg(style.OffFill);
         if (maxWidth is { } cap) cell = cell.WClamp(0f, cap);
         if (style.OffEdge is { } edge) cell = cell.Border(edge, style.EdgeWidth, radius);
 
-        if (onClick is not null) cell = cell.Clickable(hit ?? new HitResult.ButtonHit(label), enabled ? onClick : null);
         if (!enabled) return cell.Disabled(disabledReason!);
-        cell = cell.BgHover(style.OffHoverFill).BgPressed(style.OffPressedFill);
-        if (onClick is not null) cell = cell.WithCursor(CursorKind.Pointer);
         var shown = tooltip ?? (maxWidth is null ? null : label);
         return shown is null ? cell : cell.WithTooltip(shown);
     }

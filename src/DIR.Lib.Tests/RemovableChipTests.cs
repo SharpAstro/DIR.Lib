@@ -142,17 +142,43 @@ public class RemovableChipTests
     }
 
     [Fact]
+    public void A_label_with_no_click_never_lights_and_the_cross_never_lights_the_body()
+    {
+        // The painter decides hover and pressed from a node's rectangle, so the fills sit only on the node that is a hit.
+        var theme = Named("dark");
+        var s = theme.Controls.ChipOrDerived;
+        var plain = (Node.Stack)Builder.RemovableChip("Tag", () => { }, theme);
+        plain.HoverBackground.ShouldBeNull();
+        plain.PressedBackground.ShouldBeNull();
+        plain.Background.ShouldBe(s.OffFill);
+        var plainBody = plain.Children[0];
+        plainBody.Hit.ShouldBeNull();
+        plainBody.HoverBackground.ShouldBeNull();
+        plainBody.PressedBackground.ShouldBeNull();
+        plainBody.Cursor.ShouldNotBe(CursorKind.Pointer);
+
+        var live = (Node.Stack)Builder.RemovableChip("Tag", () => { }, theme, _ => { });
+        live.HoverBackground.ShouldBeNull("the whole chip never takes the body's hover, so the cross cannot light it");
+        live.PressedBackground.ShouldBeNull();
+        live.Children[0].HoverBackground.ShouldBe(s.OffHoverFill);
+        live.Children[0].PressedBackground.ShouldBe(s.OffPressedFill);
+        live.Children[0].Cursor.ShouldBe(CursorKind.Pointer);
+        live.Children[1].HoverBackground.ShouldBe(s.RemoveHoverFillOrDerived);
+        live.Children[1].HoverBackground.ShouldNotBe(s.OffHoverFill);
+    }
+
+    [Fact]
     public void The_hits_default_to_ButtonHits_and_the_overrides_win()
     {
         var theme = Named("dark");
         var chip = Builder.RemovableChip("Tag", () => { }, theme, _ => { });
-        chip.Hit.ShouldBe(new HitResult.ButtonHit("Tag"));
+        ((Node.Stack)chip).Children[0].Hit.ShouldBe(new HitResult.ButtonHit("Tag"));
         var custom = Builder.RemovableChip("Tag", () => { }, theme, _ => { },
             hit: new HitResult.ListItemHit("l", 1), removeHit: new HitResult.ListItemHit("l", 2));
-        custom.Hit.ShouldBe(new HitResult.ListItemHit("l", 1));
-        var mark = ((Node.Stack)chip).Children[^1];
+        ((Node.Stack)custom).Children[0].Hit.ShouldBe(new HitResult.ListItemHit("l", 1));
+        var mark = ((Node.Stack)chip).Children[1];
         mark.Hit.ShouldBe(new HitResult.ButtonHit("Tag:remove"));
-        ((Node.Stack)custom).Children[^1].Hit.ShouldBe(new HitResult.ListItemHit("l", 2));
+        ((Node.Stack)custom).Children[1].Hit.ShouldBe(new HitResult.ListItemHit("l", 2));
         mark.Tooltip.ShouldBe("Remove Tag");
         mark.Cursor.ShouldBe(CursorKind.Pointer);
     }
@@ -168,9 +194,9 @@ public class RemovableChipTests
         mark.ShouldBeEmpty(name);
         var chip = Builder.RemovableChip("A", () => { }, theme, _ => { }, disabledReason: "Locked by the plan");
         chip.DisabledReason.ShouldBe("Locked by the plan");
-        ((Node.Stack)chip).Children[^1].DisabledReason.ShouldBe("Locked by the plan");
+        ((Node.Stack)chip).Children[1].DisabledReason.ShouldBe("Locked by the plan");
         var s = theme.Controls.ChipOrDerived;
-        var ink = s.DisabledInk ?? RGBAColor32.Mix(s.OffInk, theme.Palette.PanelBg, 0.5f);
+        var ink = s.DisabledInk ?? RGBAColor32.Mix(s.OffInk, theme.Palette.PanelBg, 0.5f); // 0.5 is Builder.DisabledInkMix (private in the library)
         // A disabled mark is meant to be dim; the pure-red night palette cannot dim and stay at 3:1, so it is not held to it.
         if (name != "night") RGBAColor32.ContrastRatio(ink, s.OffFill).ShouldBeGreaterThanOrEqualTo(3f, name + " disabled mark ink");
     }
