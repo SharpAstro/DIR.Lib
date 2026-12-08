@@ -51,6 +51,8 @@ public class SwitchControlTests
     };
 
     private static readonly UiTheme Dark = ThemeOf(DarkPalette);
+    private static readonly UiTheme CyanDark = ThemeOf(DarkPalette with { Accent = Hex(0x1CF2D8), Focus = Hex(0x1CF2D8) });
+    private static readonly UiTheme CyanLight = ThemeOf(LightPalette with { Accent = Hex(0x1CF2D8), Focus = Hex(0x1CF2D8) });
     private static readonly UiTheme Light = ThemeOf(LightPalette);
     private static readonly UiTheme Night = ThemeOf(NightPalette);
 
@@ -240,6 +242,29 @@ public class SwitchControlTests
     }
 
     [Fact]
+    public void A_bright_accent_gets_the_darker_on_knob_and_orange_keeps_white()
+    {
+        var dark = CyanDark.Controls.SwitchOrDerived;
+        dark.OnKnob.ShouldBe(DarkPalette.ContentBg);
+        RGBAColor32.ContrastRatio(dark.OnKnob, dark.OnFill).ShouldBeGreaterThanOrEqualTo(SwitchStyle.OnKnobMinContrast);
+        RGBAColor32.ContrastRatio(DarkPalette.BodyText, Hex(0x1CF2D8)).ShouldBeLessThan(SwitchStyle.OnKnobMinContrast);
+        Dark.Controls.SwitchOrDerived.OnKnob.ShouldBe(DarkPalette.BodyText);
+        // The hovered off knob stays light on the dark off track.
+        RGBAColor32.ContrastRatio(dark.OffHoverKnobOrDerived, dark.OffHoverFill).ShouldBeGreaterThanOrEqualTo(3f);
+    }
+
+    [Fact]
+    public void On_a_light_palette_with_a_bright_accent_the_off_knob_still_reads_on_the_off_track()
+    {
+        var s = CyanLight.Controls.SwitchOrDerived;
+        s.OnKnob.ShouldBe(LightPalette.BodyText);
+        s.OffKnob.ShouldBe(s.OnKnob);
+        RGBAColor32.ContrastRatio(s.OffKnob, s.OffFill).ShouldBeGreaterThanOrEqualTo(3f);
+        RGBAColor32.ContrastRatio(s.OffHoverKnobOrDerived, s.OffHoverFill).ShouldBeGreaterThanOrEqualTo(3f);
+        s.OffKnobEdge.ShouldBe(LightPalette.SeparatorStrong);
+    }
+
+    [Fact]
     public void The_off_knob_is_dim_on_a_dark_palette_and_an_outlined_on_knob_on_a_light_one()
     {
         Dark.Controls.SwitchOrDerived.OffKnob.ShouldBe(DarkPalette.DimText);
@@ -385,6 +410,22 @@ public class SwitchControlTests
     [Fact] public void States_dark() => CompareBaseline(Draw(Dark, StatesPanel(Dark), 820, 230, "states"), "switch_v4_states_dark.png");
 
     [Fact] public void Sizes_and_themes() => CompareBaseline(Draw(Dark, SizesThemesPanel(Dark), 620, 164), "switch_v4_sizes_themes.png");
+
+    private static Node KnobFloorCard(UiTheme t, string name)
+    {
+        var hover = WithTrackFills(t);
+        Node Sw(UiTheme th, bool on) => Builder.Switch(on, _ => { }, th, SwitchSize.Regular);
+        return Builder.VStack(
+                Builder.Text(name, 12f, t.Palette.DimText).WStar(),
+                Builder.HStack(Sw(t, true), Sw(t, false), Sw(hover, true), Sw(hover, false)).WithGap(16f).CrossCenter().HFixed(30f))
+            .WithGap(8f).Pad(12f).WFixed(260f).HFixed(80f).Bg(t.Palette.PanelBg).Radius(8f);
+    }
+
+    [Fact]
+    public void Knob_floor() => CompareBaseline(Draw(Dark, Builder.VStack(
+        Builder.HStack(KnobFloorCard(CyanDark, "Cyan, dark: on, off, on hover, off hover"), KnobFloorCard(CyanLight, "Cyan, light")).WithGap(10f).HFixed(80f),
+        Builder.HStack(KnobFloorCard(Dark, "Orange, dark"), KnobFloorCard(Light, "Orange, light")).WithGap(10f).HFixed(80f)).WithGap(10f).Pad(20f), 590, 230),
+        "switch_knob_floor.png");
 
     private static void CompareBaseline(RgbaImage img, string name)
     {
