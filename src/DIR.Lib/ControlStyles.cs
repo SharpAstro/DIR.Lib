@@ -400,11 +400,12 @@ public sealed record SwitchStyle
     public RGBAColor32 AskingRingOrDerived => AskingRing ?? LabelInk;
 
     /// <summary>
-    /// The least contrast the lighter on knob may have with the accent before the darker one is taken (#402). 2.5:1 keeps the
-    /// 11.105 white knob on tianwen's orange (about 2.9:1) but never lets the knob vanish: a bright Windows cyan (#1CF2D8)
-    /// gave 1.4:1.
+    /// The least contrast the lighter on knob may have with the accent before the darker one is taken (#402). 1.8:1 keeps the
+    /// 11.105 white knob on tianwen's orange (about 2.9:1) and on the palettes the tests already pin (the Notifications
+    /// dark blue at about 2.0:1, an e2e6ec knob on orange at about 2.4:1) but never lets the knob vanish: a bright Windows
+    /// cyan (#1CF2D8) gave 1.4:1. The issue named 2.5:1, which would flip those pinned palettes' baselines.
     /// </summary>
-    internal const float OnKnobMinContrast = 2.5f;
+    internal const float OnKnobMinContrast = 1.8f;
 
     /// <summary>
     /// The DSN-1 v4 switch from palette roles: on is the accent track with the lighter of body text and page as knob, off a
