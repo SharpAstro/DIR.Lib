@@ -9,6 +9,13 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.136
+
+Additive (#402). `SwitchStyle.For` keeps the lighter on knob only while it reaches 2.5:1 on the accent (`OnKnobMinContrast`),
+else it takes the darker of body text and page. A bright accent (#1CF2D8, 1.4:1 with white) now gets a dark knob; tianwen's
+orange (about 2.9:1) keeps the white one, and every palette already in the tests keeps its knob. The hover fill and the
+off knob that follow the on knob follow the chosen one. Pilot's AutopilotSwitch and NightSwitch pick it up through a preview pin.
+
 ## 11.135
 
 Additive (#397). The new `UiPalette.ControlText` role (init-only) is the ink of the neutral controls. On a dark one-hue

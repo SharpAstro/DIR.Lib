@@ -400,6 +400,13 @@ public sealed record SwitchStyle
     public RGBAColor32 AskingRingOrDerived => AskingRing ?? LabelInk;
 
     /// <summary>
+    /// The least contrast the lighter on knob may have with the accent before the darker one is taken (#402). 2.5:1 keeps the
+    /// 11.105 white knob on tianwen's orange (about 2.9:1) but never lets the knob vanish: a bright Windows cyan (#1CF2D8)
+    /// gave 1.4:1.
+    /// </summary>
+    internal const float OnKnobMinContrast = 2.5f;
+
+    /// <summary>
     /// The DSN-1 v4 switch from palette roles: on is the accent track with the lighter of body text and page as knob, off a
     /// <see cref="UiPalette.HeaderBg"/> track with a <see cref="UiPalette.SeparatorStrong"/> edge, the off knob lightening
     /// under the pointer, locked dimmed with its side kept, refused in Error and asking in Warn. The pressed fills come from
@@ -410,7 +417,8 @@ public sealed record SwitchStyle
         // The lighter of BodyText and ContentBg, unless that colour is chromatic (a one-hue palette), then the darker.
         var lighter = p.BodyText.RelativeLuminance >= p.ContentBg.RelativeLuminance ? p.BodyText : p.ContentBg;
         var darker = lighter == p.BodyText ? p.ContentBg : p.BodyText;
-        var onKnob = p.IsOneHue ? darker : lighter;
+        // The lighter knob only while it reaches OnKnobMinContrast on the accent, else the darker one (#402).
+        var onKnob = p.IsOneHue || RGBAColor32.ContrastRatio(lighter, p.Accent) < OnKnobMinContrast ? darker : lighter;
         var offTrack = p.HeaderBg;
         // DSN-1 v4 wins over the 11.104 3:1 knob rule (the person's choice, 11.105): white on tianwen's orange is about
         // 2.9:1, and on and off are told apart by the knob's side and the track's fill, never by the knob's colour alone.
@@ -435,7 +443,9 @@ public sealed record SwitchStyle
             OffHoverFill = offHoverFill,
             OffEdge = oneHue ? hueEdge : p.SeparatorStrong,
             OffKnob = oneHue ? hueKnob : p.IsDark ? p.DimText : onKnob,
-            OffHoverKnob = oneHue ? ink : onKnob,
+            // On a dark palette the off track is dark, so the hovered off knob stays on the lighter colour even when a bright
+            // accent made the on knob the darker one (#402); on a light palette the darker knob reads on the light track.
+            OffHoverKnob = oneHue ? ink : p.IsDark ? lighter : onKnob,
             OffKnobEdge = p.IsDark ? null : p.SeparatorStrong,
             LockedOnFill = RGBAColor32.Mix(p.Accent, p.PanelBg, V4LockedMix),
             LockedOnKnob = p.DimText,
