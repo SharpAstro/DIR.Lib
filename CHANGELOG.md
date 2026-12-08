@@ -14,7 +14,11 @@ changed and why.
 Additive (#402). `SwitchStyle.For` keeps the lighter on knob only while it reaches 1.8:1 on the accent (`OnKnobMinContrast`),
 else it takes the darker of body text and page. A bright accent (#1CF2D8, 1.4:1 with white) now gets a dark knob; tianwen's
 orange (about 2.9:1) keeps the white one, and every palette already in the tests keeps its knob. The hover fill and the
-off knob that follow the on knob follow the chosen one. Pilot's AutopilotSwitch and NightSwitch pick it up through a preview pin.
+off knob that follow the on knob follow the chosen one.
+On a dark palette the hovered off knob stays the lighter colour (the off track is dark), so only the on knob changes there;
+on a light palette the off knob and its hover follow the darker on knob, which reads on the light off track (3:1, pinned by a
+test). `OnKnobMinContrast` is pinned at its boundary by a grey-accent walk. Consumers (Console.Lib, SdlVulkan.Renderer,
+WebGl.Renderer, tianwen, pilot) read the same `SwitchStyle` and need no change; none was built here. Pilot's AutopilotSwitch and NightSwitch pick it up through a preview pin.
 
 ## 11.135
 

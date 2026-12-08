@@ -254,6 +254,27 @@ public class SwitchControlTests
     }
 
     [Fact]
+    public void The_floor_is_the_boundary_between_the_lighter_and_the_darker_on_knob()
+    {
+        // Walk grey accents from dark to light: the knob is the lighter one exactly while it reaches the floor on the accent,
+        // and the walk crosses the floor once (#402).
+        var lighter = DarkPalette.BodyText.RelativeLuminance >= DarkPalette.ContentBg.RelativeLuminance ? DarkPalette.BodyText : DarkPalette.ContentBg;
+        var darker = lighter == DarkPalette.BodyText ? DarkPalette.ContentBg : DarkPalette.BodyText;
+        int flips = 0;
+        bool? previous = null;
+        for (var g = 0; g <= 255; g++)
+        {
+            var accent = Hex((g << 16) | (g << 8) | g);
+            var knob = ThemeOf(DarkPalette with { Accent = accent }).Controls.SwitchOrDerived.OnKnob;
+            var reaches = RGBAColor32.ContrastRatio(lighter, accent) >= SwitchStyle.OnKnobMinContrast;
+            knob.ShouldBe(reaches ? lighter : darker);
+            if (previous is { } was && was != reaches) flips++;
+            previous = reaches;
+        }
+        flips.ShouldBe(1);
+    }
+
+    [Fact]
     public void On_a_light_palette_with_a_bright_accent_the_off_knob_still_reads_on_the_off_track()
     {
         var s = CyanLight.Controls.SwitchOrDerived;
