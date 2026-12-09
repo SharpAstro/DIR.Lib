@@ -163,6 +163,89 @@ public class MarkdownCopyButtonTests
     [Fact] public void DarkBaselines() => Baselines("dark", Dark);
     [Fact] public void LightBaselines() => Baselines("light", Light);
 
+    // Presses the button at motion time t0 with the pointer inside the block, then paints at `at`.
+    private static Rig Pressed(MarkdownStyle style, long t0, out List<string> got)
+    {
+        var copied = new List<string>();
+        got = copied;
+        var rig = new Rig(Short, style, 300f, copied.Add);
+        rig.Widget.Ui.MotionMilliseconds = t0;
+        var (x, y) = Centre(rig.Arrange().Single(IsCopy).Bounds);
+        rig.MoveTo(20f, y);
+        rig.Click(x, y);
+        return rig;
+    }
+
+    [Fact]
+    public void AfterAPressCopiedShowsUntilItExpiresAndTheIconReturns()
+    {
+        var rig = Pressed(Dark, 1000, out var got);
+        got.ShouldBe(["dotnet build"]);
+        var (_, y) = Centre(rig.Arrange().Single(IsCopy).Bounds);
+
+        rig.Widget.Ui.MotionMilliseconds = 1000;
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeTrue("the confirmation shows");
+
+        // The pointer leaves the block: the confirmation stays until it expires.
+        rig.Widget.Ui.MotionMilliseconds = 1700;
+        rig.Router.Handle(new InputEvent.MouseMove(290f, H - 2f));
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeTrue("still shown with the pointer outside, until it expires");
+
+        rig.Widget.Ui.MotionMilliseconds = 1000 + MarkdownStyle.CopiedMilliseconds;
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeFalse("expired: nothing moves, an idle window costs no frames");
+
+        rig.MoveTo(20f, y);
+        rig.Widget.Ui.IsMoving.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void WithoutAMovingClockTheConfirmationLandsAtOnce()
+    {
+        var rig = Pressed(Dark, 1000, out _);
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeTrue();
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeFalse("a later cycle on an unmoved clock ends it, as a knob lands");
+    }
+
+    [Fact]
+    public void TheButtonAndEveryTextBoundAreTheSameInBothStates()
+    {
+        var rig = Pressed(Dark, 1000, out _);
+        var icon = rig.Arrange().Select(n => n.Bounds).ToList();
+        rig.Paint();
+        rig.Arrange().Select(n => n.Bounds).ShouldBe(icon, "arrangement never reads the confirmation");
+
+        var style = Dark;
+        var measured = new RgbaImageRenderer(300, (uint)H);
+        var word = measured.MeasureText("Copied", FontPath, style.CopiedFontSize * 1f);
+        word.Width.ShouldBeLessThan(style.CopyButtonWidth, "the word fits the reserved button");
+        style.CopyButtonWidth.ShouldBeGreaterThanOrEqualTo(MarkdownStyle.CopyButtonSize);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CopiedReaches4To1OnTheBlockAndOnItsHoverFill(bool light)
+    {
+        var style = light ? Light : Dark;
+        RGBAColor32.ContrastRatio(style.CopiedInk, style.CodeBackground).ShouldBeGreaterThanOrEqualTo(4.5f);
+        RGBAColor32.ContrastRatio(style.CopiedInk, style.CopyHoverFill).ShouldBeGreaterThanOrEqualTo(4.5f);
+    }
+
+    private static void CopiedBaseline(string theme, MarkdownStyle style)
+    {
+        var rig = Pressed(style, 1000, out _);
+        rig.Paint();
+        CompareBaseline(rig.Renderer.Surface, $"markdown_copy_{theme}_copied.png");
+    }
+
+    [Fact] public void DarkCopiedBaseline() => CopiedBaseline("dark", Dark);
+    [Fact] public void LightCopiedBaseline() => CopiedBaseline("light", Light);
+
     private static void CompareBaseline(RgbaImage img, string name)
     {
         var baselinePath = Path.Combine(BaselineDir, name);
