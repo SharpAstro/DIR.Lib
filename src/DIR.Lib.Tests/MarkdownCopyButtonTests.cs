@@ -280,7 +280,7 @@ public class MarkdownCopyButtonTests
         rig.Click(x, y);
         got.ShouldBe(["make"]);
         rig.Paint();
-        rig.Widget.GetRegisteredRegions().Count(r => r.Hit is HitResult.ButtonHit b && b.Action.StartsWith("markdown-copy:", StringComparison.Ordinal))
+        rig.Widget.GetRegisteredRegions().Count(r => r.Result is HitResult.ButtonHit b && b.Action.StartsWith("markdown-copy:", StringComparison.Ordinal))
             .ShouldBe(1, "the other block's button is hidden and registers no region");
         SameOutside(rest, Snapshot(rig), buttons[0]).ShouldBeTrue("the second block paints nothing of the confirmation");
     }
