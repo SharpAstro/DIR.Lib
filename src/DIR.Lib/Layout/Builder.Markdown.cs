@@ -42,8 +42,8 @@ public sealed record MarkdownStyle
     /// pointer is inside the block; pressing it calls this with the fenced text exactly (lines joined with
     /// <c>\n</c>, no fence lines, no language tag). Null (the default) draws no button and reserves no room.
     /// With a button the block keeps a fixed right reserve of <see cref="CopyReserve"/> units, so a long line is cut
-    /// before it, never under the button, and showing or hiding the button moves nothing. A cell grid keeps no reserve (its cell form takes no column), so a block's
-    /// lines are as wide as with a null OnCopy; cells draw no marker yet.
+    /// before it, never under the button, and showing or hiding the button moves nothing. A cell grid keeps no reserve
+    /// (its cell form takes no column), so a block's lines are as wide as with a null OnCopy; cells draw no marker yet.
     /// </summary>
     public Action<string>? OnCopy { get; init; }
 

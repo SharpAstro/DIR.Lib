@@ -170,25 +170,23 @@ public class MarkdownCopyButtonTests
         public bool IsCellGrid => true;
     }
 
-    private static (int Block, int Line) CellWidths(Action<string>? onCopy)
+    private static int LineWidth(Action<string>? onCopy)
     {
         var tree = Builder.Markdown(Long, Dark with { OnCopy = onCopy });
         var arranged = Engine.Arrange(tree, new Rect<int>(0, 0, 60, 20), new CellGridCtx());
         var line = arranged.First(n => n.Node is Node.Leaf { Content: Content.Text { Face: TextFace.Mono } });
-        // The block is the node that paints the code background, not arranged[0] (the whole page, always 60 wide) and not
-        // the line stack inside it, which sits inside the block's padding.
-        var block = arranged.Single(n => n.Node.Background == Dark.CodeBackground);
-        return (block.Bounds.Width, line.Bounds.Width);
+        // Only the code line is measured: the block itself is WStar, so it is the full root width with or without the
+        // reserve and could not tell the two apart.
+        return line.Bounds.Width;
     }
 
     [Fact]
     public void OnACellGridTheCopyReserveTakesNoColumn()
     {
-        var without = CellWidths(null);
-        var with = CellWidths(_ => { });
-        without.Line.ShouldBeGreaterThan(0);
-        with.Line.ShouldBe(without.Line, "the code line is as wide as without OnCopy");
-        with.Block.ShouldBe(without.Block, "the code block is as wide as without OnCopy");
+        var without = LineWidth(null);
+        var with = LineWidth(_ => { });
+        without.ShouldBeGreaterThan(0);
+        with.ShouldBe(without, "the code line is as wide as without OnCopy");
     }
 
     [Theory]
