@@ -36,6 +36,44 @@ public sealed record MarkdownStyle
 
     /// <summary>Opens a link's target; null leaves links as coloured text with nothing to click.</summary>
     public Action<string>? OnLink { get; init; }
+
+    /// <summary>
+    /// When set, each fenced code block gets a Copy button at its top right, inside the block, shown only while the
+    /// pointer is inside the block; pressing it calls this with the fenced text exactly (lines joined with
+    /// <c>\n</c>, no fence lines, no language tag). Null (the default) draws no button and reserves no room.
+    /// With a button the block keeps a fixed right reserve of <see cref="CopyReserve"/> units, so a long line is cut
+    /// before it, never under the button, and showing or hiding the button moves nothing. Cells draw no marker yet.
+    /// </summary>
+    public Action<string>? OnCopy { get; init; }
+
+    /// <summary>The Copy button's square side, in design units.</summary>
+    internal const float CopyButtonSize = 24f;
+
+    /// <summary>The room a code block keeps on the right for the Copy button: its width plus a gap.</summary>
+    public float CopyReserve => CopyButtonSize + FontSize * 0.4f;
+
+    /// <summary>The Copy button's fill while hovered: <see cref="CodeBackground"/> moved toward <see cref="Text"/>.</summary>
+    public RGBAColor32 CopyHoverFill => RGBAColor32.Mix(CodeBackground, Text, 0.18f);
+
+    /// <summary>
+    /// The Copy icon's ink: <see cref="Muted"/>, moved in tenths toward <see cref="Text"/> (then black or white) until it
+    /// reaches 3:1 on <see cref="CodeBackground"/> and on <see cref="CopyHoverFill"/>.
+    /// </summary>
+    public RGBAColor32 CopyInk
+    {
+        get
+        {
+            var hover = CopyHoverFill;
+            bool Ok(RGBAColor32 c) => RGBAColor32.ContrastRatio(c, CodeBackground) >= 3f && RGBAColor32.ContrastRatio(c, hover) >= 3f;
+            var ink = Muted;
+            for (var i = 1; i <= 10 && !Ok(ink); i++) ink = RGBAColor32.Mix(Muted, Text, i / 10f);
+            if (Ok(ink)) return ink;
+            var pole = RGBAColor32.ContrastRatio(RGBAColor32.Black, hover) >= RGBAColor32.ContrastRatio(RGBAColor32.White, hover)
+                ? RGBAColor32.Black : RGBAColor32.White;
+            for (var i = 1; i <= 10 && !Ok(ink); i++) ink = RGBAColor32.Mix(Text, pole, i / 10f);
+            return ink;
+        }
+    }
 }
 
 public static partial class Builder
@@ -89,13 +127,36 @@ public static partial class Builder
     {
         MdHeading h => Paragraph(h.Content, style, style.FontSize * (h.Level switch { 1 => 1.45f, 2 => 1.25f, 3 => 1.1f, _ => 1f }), style.Strong),
         MdParagraph p => Paragraph(p.Content, style, style.FontSize, style.Text),
-        MdCodeFence code => VStack([.. MarkdownCodeLines(code.Lines, style)]).Pad(style.FontSize * 0.6f, style.FontSize * 0.35f).Bg(style.CodeBackground),
+        MdCodeFence code => MarkdownCodeBlock(code, style),
         MdMathBlock math => Text(math.Unicode, style.FontSize, style.Code),
         MdList list => MarkdownList(list, style),
         MdTable table => MarkdownTable(table, style),
         MdThematicBreak => Box(1f, 1f, style.Muted).WStar(),
         _ => Text(block.ToString() ?? "", style.FontSize, style.Text),
     };
+
+    private static Node MarkdownCodeBlock(MdCodeFence code, MarkdownStyle style)
+    {
+        var lines = VStack([.. MarkdownCodeLines(code.Lines, style)]);
+        if (style.OnCopy is not { } copy)
+        {
+            return lines.Pad(style.FontSize * 0.6f, style.FontSize * 0.35f).Bg(style.CodeBackground);
+        }
+
+        var text = string.Join("\n", code.Lines);
+        var button = Icon(IconKind.Copy, 14f, style.CopyInk)
+            .WFixed(MarkdownStyle.CopyButtonSize).HFixed(MarkdownStyle.CopyButtonSize).Radius(4f)
+            .BgHover(style.CopyHoverFill)
+            .Clickable(new HitResult.ButtonHit("markdown-copy:" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(code)), _ => copy(text))
+            .WithTooltip("Copy")
+            .RevealOnRowHover()
+            // A terminal draws no marker for now; Console.Lib decides ([copy] or none) in its own flight.
+            .OrInCells(Spacer());
+        // The reserve is a fixed column the lines never enter; the button sits at its top.
+        var reserve = VStack(button).WFixed(style.CopyReserve);
+        return HStack(lines.WStar(), reserve).HAuto().HoverRow()
+            .Pad(style.FontSize * 0.6f, style.FontSize * 0.35f).Bg(style.CodeBackground);
+    }
 
     private static IEnumerable<Node> MarkdownCodeLines(IReadOnlyList<string> lines, MarkdownStyle style)
     {
