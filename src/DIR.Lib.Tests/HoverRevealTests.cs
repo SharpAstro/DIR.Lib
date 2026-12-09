@@ -217,13 +217,13 @@ public class HoverRevealTests
         damage.ShouldAllBe(r => r.Y < RowHeight + 0.5f, "rows 1 and 2 did not change");
     }
 
-    private static Node HoverRowBlock(Action<int> onRun) => Builder.VStack(
+    private static Node HoverRowBlock(Action<int> onRun) => Builder.VStack(Builder.VStack(
             Builder.HStack(
                 Builder.Text("code", 14f, Ink).WStar(),
                 Builder.Text("Copy", 12f, Accent, TextAlign.Center).WFixed(40f)
                     .Clickable(new HitResult.ButtonHit("copy"), _ => onRun(0))
                     .RevealOnRowHover()).RowH(RowHeight).Pad(8f, 0f).CrossCenter())
-        .HoverRow().Bg(Paper);
+        .HoverRow().RowH(RowHeight)).Bg(Paper);
 
     [Fact]
     public void AHoverRowWithNoHitRevealsItsChildWhileThePointerIsInside()
