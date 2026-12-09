@@ -253,9 +253,9 @@ public class HoverRevealTests
 
         var rig = new Rig { Build = () => HoverRowBlock(_ => { }) };
         rig.Paint();
-        rig.Widget.Regions.ShouldBeEmpty("a hidden child registers no region, and the container has no hit");
+        rig.Widget.GetRegisteredRegions().ShouldBeEmpty("a hidden child registers no region, and the container has no hit");
         rig.MoveTo(20f, RowY(0));
-        rig.Widget.Regions.ShouldNotBeEmpty();
+        rig.Widget.GetRegisteredRegions().ShouldNotBeEmpty();
     }
 
     [Fact]
