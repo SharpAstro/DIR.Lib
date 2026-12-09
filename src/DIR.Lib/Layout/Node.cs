@@ -185,8 +185,8 @@ public abstract partial record Node
 
     /// <summary>
     /// This node, and everything under it, is painted and hit ONLY while the pointer is inside the nearest
-    /// enclosing ROW (the nearest ancestor with a <see cref="Hit"/>, a <see cref="HoverBackground"/> or
-    /// <see cref="IsSelected"/>; this node's own rect when it has no such ancestor), or always while that row
+    /// enclosing ROW (the nearest ancestor with a <see cref="Hit"/>, a <see cref="HoverBackground"/>,
+    /// <see cref="IsSelected"/> or <see cref="IsHoverRow"/>; this node's own rect when it has no such ancestor), or always while that row
     /// <see cref="IsSelected"/>. For a tree row's run button, shown on hover. The node still takes its room when
     /// hidden, so nothing moves when it appears, and a hidden node registers no region, so it cannot be pressed
     /// unseen. A disabled row is no different: the node's own disabled state is what it is.
@@ -199,6 +199,14 @@ public abstract partial record Node
     /// </para>
     /// </summary>
     public bool RevealsOnRowHover { get; init; }
+
+    /// <summary>
+    /// This node is a ROW for <see cref="RevealsOnRowHover"/> and nothing else: a container with no <see cref="Hit"/>,
+    /// <see cref="HoverBackground"/> or selection (a code block) reveals a child while the pointer is anywhere in it.
+    /// Paints nothing itself and registers no region. Resolved like a hit row by the pixel painter and
+    /// <see cref="LayoutDamage"/>; Console.Lib's cell painter needs the same rule. Init-only, set with <c>HoverRow()</c>.
+    /// </summary>
+    public bool IsHoverRow { get; init; }
 
     /// <summary>
     /// This node is the selected row: a node under it that <see cref="RevealOnRowHover"/> shows without the pointer

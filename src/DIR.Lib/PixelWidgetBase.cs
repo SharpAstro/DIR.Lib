@@ -1609,7 +1609,7 @@ namespace DIR.Lib
                 // (WindowUiSettings.IsCoveredBySurface), and the surface's own note when it is one.
                 var paintOrder = Ui.NotePaintedNode();
 
-                if (node.Hit is not null || node.HoverBackground is not null || node.FocusHoverBackground is not null || node.IsSelected)
+                if (node.Hit is not null || node.HoverBackground is not null || node.FocusHoverBackground is not null || node.IsSelected || node.IsHoverRow)
                 {
                     rowScopes.Push((arrangedNode.Depth, bounds, node.IsSelected, paintOrder));
                 }
