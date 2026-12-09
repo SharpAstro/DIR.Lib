@@ -42,7 +42,8 @@ public sealed record MarkdownStyle
     /// pointer is inside the block; pressing it calls this with the fenced text exactly (lines joined with
     /// <c>\n</c>, no fence lines, no language tag). Null (the default) draws no button and reserves no room.
     /// With a button the block keeps a fixed right reserve of <see cref="CopyReserve"/> units, so a long line is cut
-    /// before it, never under the button, and showing or hiding the button moves nothing. Cells draw no marker yet.
+    /// before it, never under the button, and showing or hiding the button moves nothing. A cell grid keeps no reserve (its cell form takes no column), so a block's lines are as wide as
+    /// with a null OnCopy; cells draw no marker yet.
     /// </summary>
     public Action<string>? OnCopy { get; init; }
 
@@ -188,7 +189,9 @@ public static partial class Builder
             // A terminal draws no marker for now; Console.Lib decides ([copy] or none) in its own flight.
             .OrInCells(Spacer());
         // The reserve is a fixed column the lines never enter; the button sits at its top.
-        var reserve = VStack(button).WFixed(style.CopyReserve);
+        // On a cell grid the button is a Spacer and the reserve takes no column either: the cell form carries its own
+        // WFixed(0), since a parent reads the cell form's Width, not the pixel form's.
+        var reserve = VStack(button).WFixed(style.CopyReserve).OrInCells(Spacer().WFixed(0));
         return HStack(lines.WStar(), reserve).HAuto().HoverRow()
             .Pad(style.FontSize * 0.6f, style.FontSize * 0.35f).Bg(style.CodeBackground);
     }

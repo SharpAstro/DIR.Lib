@@ -160,6 +160,32 @@ public class MarkdownCopyButtonTests
         (line.X + line.Width).ShouldBeLessThanOrEqualTo(button.X, "the line is cut before the reserve, never under the button");
     }
 
+    /// <summary>One cell per character and one row per line, 8 x 16 design units a cell, so the reserve is a few columns wide.</summary>
+    private sealed class CellGridCtx : IMeasureContext<int>
+    {
+        public Size<int> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length, 1);
+        public int ToSurface(float designUnits) => (int)MathF.Round(designUnits / 8f);
+        public int ToSurfaceX(float designUnits) => (int)MathF.Round(designUnits / 8f);
+        public int ToSurfaceY(float designUnits) => (int)MathF.Round(designUnits / 16f);
+        public bool IsCellGrid => true;
+    }
+
+    private static (int Block, int Line) CellWidths(Action<string>? onCopy)
+    {
+        var tree = Builder.Markdown(Long, Dark with { OnCopy = onCopy });
+        var arranged = Engine.Arrange(tree, new Rect<int>(0, 0, 60, 20), new CellGridCtx());
+        return (arranged[0].Bounds.Width, arranged.First(n => n.Node is Node.Leaf { Content: Content.Text { Face: TextFace.Mono } }).Bounds.Width);
+    }
+
+    [Fact]
+    public void OnACellGridTheCopyReserveTakesNoColumn()
+    {
+        var without = CellWidths(null);
+        var with = CellWidths(_ => { });
+        with.Line.ShouldBe(without.Line, "the code line is as wide as without OnCopy");
+        with.Block.ShouldBe(without.Block);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
