@@ -174,7 +174,11 @@ public class MarkdownCopyButtonTests
     {
         var tree = Builder.Markdown(Long, Dark with { OnCopy = onCopy });
         var arranged = Engine.Arrange(tree, new Rect<int>(0, 0, 60, 20), new CellGridCtx());
-        return (arranged[0].Bounds.Width, arranged.First(n => n.Node is Node.Leaf { Content: Content.Text { Face: TextFace.Mono } }).Bounds.Width);
+        var line = arranged.First(n => n.Node is Node.Leaf { Content: Content.Text { Face: TextFace.Mono } });
+        // The block is the node that paints the code background, not arranged[0] (the whole page, always 60 wide) and not
+        // the line stack inside it, which sits inside the block's padding.
+        var block = arranged.Single(n => n.Node.Background == Dark.CodeBackground);
+        return (block.Bounds.Width, line.Bounds.Width);
     }
 
     [Fact]
@@ -182,8 +186,9 @@ public class MarkdownCopyButtonTests
     {
         var without = CellWidths(null);
         var with = CellWidths(_ => { });
+        without.Line.ShouldBeGreaterThan(0);
         with.Line.ShouldBe(without.Line, "the code line is as wide as without OnCopy");
-        with.Block.ShouldBe(without.Block);
+        with.Block.ShouldBe(without.Block, "the code block is as wide as without OnCopy");
     }
 
     [Theory]
