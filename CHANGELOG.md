@@ -9,6 +9,13 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.138
+
+A code block with `MarkdownStyle.OnCopy` keeps no Copy reserve column on a character-cell grid (#406). Additive.
+
+- On a cell grid the reserve column (`WFixed(CopyReserve)`) takes a cell form that takes no column (`OrInCells(Spacer().WFixed(0))`), so a block's lines arrange exactly as wide as with `OnCopy` null. The 11.137 follow-up line named only the missing marker; the reserve also cost a terminal block about `CopyReserve` / units-per-column columns on its right. The pixel form, `HoverRow` and every pixel baseline are unchanged. Unblocks Console.Lib #125 (CON125).
+- `MarkdownCopyButtonTests.OnACellGridTheCopyReserveTakesNoColumn` pins it with an `IsCellGrid` int context.
+
 ## 11.137
 
 Markdown code blocks get a Copy button (#404). Additive.
