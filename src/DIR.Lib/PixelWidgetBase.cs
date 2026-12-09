@@ -141,9 +141,9 @@ namespace DIR.Lib
     /// </summary>
     public abstract partial class PixelWidgetBase<TSurface>(Renderer<TSurface> renderer) : IPixelWidget
     {
-        private Action<InputModifier> PressNoting(HitResult hit, Action<InputModifier>? inner) => m =>
+        private Action<InputModifier> PressNoting(HitResult hit, int ordinal, Action<InputModifier>? inner) => m =>
         {
-            Ui.NotePressed(hit);
+            Ui.NotePressed(hit, ordinal);
             inner?.Invoke(m);
         };
 
@@ -1436,8 +1436,9 @@ namespace DIR.Lib
                 var (node, bounds) = arrangedNode;
                 // A pressed node shows its confirmation form in its own rect for a while (Node.PressConfirm), and stays shown
                 // where a row's hover would hide it.
+                var pressOrdinal = node is { PressConfirm: not null, Hit: { } ordinalHit } ? Ui.NextPressOrdinal(ordinalHit) : 0;
                 var confirming = node is { PressConfirm: { } confirmation, Hit: { } confirmHit }
-                    && Ui.NotePressConfirm(confirmHit, confirmation.Milliseconds);
+                    && Ui.NotePressConfirm(confirmHit, confirmation.Milliseconds, pressOrdinal);
                 if (confirming && node is Layout.Node.Leaf confirmLeaf) node = confirmLeaf with { Content = node.PressConfirm!.Form };
                 // A list inside a hover-revealed subtree that is hidden this frame is not a list on the frame (see below).
                 if (node.DeclaredList is { } declaredList && (hiddenDepth < 0 || arrangedNode.Depth <= hiddenDepth)) _declaredLists.Add(declaredList);
@@ -1888,7 +1889,7 @@ namespace DIR.Lib
 
                     RegisterClickable(new ClickableRegion(
                         region.X, region.Y, region.Width, region.Height, hit,
-                        disabled ? null : node.PressConfirm is not null ? PressNoting(hit, node.OnClick) : node.OnClick, cursor)
+                        disabled ? null : node.PressConfirm is not null ? PressNoting(hit, pressOrdinal, node.OnClick) : node.OnClick, cursor)
                     {
                         OnPress = disabled ? null : node.OnPress,
                         OnActivate = disabled ? null : node.OnActivate,
