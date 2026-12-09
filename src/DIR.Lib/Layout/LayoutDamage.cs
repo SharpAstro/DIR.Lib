@@ -316,7 +316,7 @@ namespace DIR.Lib
                 }
 
                 var hidden = hiddenDepth >= 0;
-                if (!hidden && (node.Node.Hit is not null || node.Node.HoverBackground is not null || node.Node.FocusHoverBackground is not null || node.Node.IsSelected))
+                if (!hidden && (node.Node.Hit is not null || node.Node.HoverBackground is not null || node.Node.FocusHoverBackground is not null || node.Node.IsSelected || node.Node.IsHoverRow))
                 {
                     rows.Push((node.Depth, node.Bounds, node.Node.IsSelected));
                 }

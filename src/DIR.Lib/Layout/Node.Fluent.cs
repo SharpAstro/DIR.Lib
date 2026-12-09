@@ -112,6 +112,9 @@ public abstract partial record Node
     /// <summary>Shows this node only while the pointer is in its row, or the row is selected. See <see cref="Node.RevealsOnRowHover"/>.</summary>
     public Node RevealOnRowHover() => this with { RevealsOnRowHover = true };
 
+    /// <summary>Makes this node a row for <see cref="Node.RevealsOnRowHover"/> children without a hit. See <see cref="Node.IsHoverRow"/>.</summary>
+    public Node HoverRow() => this with { IsHoverRow = true };
+
     /// <summary>Marks this node as the selected row, which keeps a <see cref="Node.RevealsOnRowHover"/> node under it shown. See <see cref="Node.IsSelected"/>.</summary>
     public Node Selected(bool selected = true) => this with { IsSelected = selected };
 

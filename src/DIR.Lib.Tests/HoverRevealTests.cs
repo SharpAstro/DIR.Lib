@@ -67,12 +67,14 @@ public class HoverRevealTests
             Router = new InputRouter(Widget.Ui, new BackgroundTaskTracker(), static () => { }) { Widgets = () => [Widget] };
         }
 
-        public Node Build() => Tree(Runs.Add);
+        public Func<Node>? Build { get; set; }
+
+        private Node BuildTree() => Build is { } b ? b() : Tree(Runs.Add);
 
         public void Paint()
         {
             Renderer.Surface.Clear(Paper);
-            Widget.Render(Build());
+            Widget.Render(BuildTree());
             Router.AfterPaint();
         }
 
@@ -213,6 +215,57 @@ public class HoverRevealTests
         LayoutDamage.Compute(arranged, arranged, null, (20f, RowY(0)), null, damage);
         damage.ShouldContain(r => r.X + r.Width > W - 48f && r.Y < RowHeight, "the run button of row 0 appeared");
         damage.ShouldAllBe(r => r.Y < RowHeight + 0.5f, "rows 1 and 2 did not change");
+    }
+
+    private static Node HoverRowBlock(Action<int> onRun) => Builder.VStack(
+            Builder.HStack(
+                Builder.Text("code", 14f, Ink).WStar(),
+                Builder.Text("Copy", 12f, Accent, TextAlign.Center).WFixed(40f)
+                    .Clickable(new HitResult.ButtonHit("copy"), _ => onRun(0))
+                    .RevealOnRowHover()).RowH(RowHeight).Pad(8f, 0f).CrossCenter())
+        .HoverRow().Bg(Paper);
+
+    [Fact]
+    public void AHoverRowWithNoHitRevealsItsChildWhileThePointerIsInside()
+    {
+        var runs = new List<int>();
+        var rig = new Rig { Build = () => HoverRowBlock(runs.Add) };
+        rig.Paint();
+        rig.Click(RunX, RowY(0));
+        runs.ShouldBeEmpty("hidden at rest, so the press reaches no button");
+
+        rig.MoveTo(20f, RowY(0));
+        rig.Click(RunX, RowY(0));
+        runs.ShouldBe([0], "the pointer anywhere in the container shows the child");
+
+        rig.MoveTo(20f, RowY(2));
+        rig.Click(RunX, RowY(0));
+        runs.ShouldBe([0], "leaving the container hides it again");
+    }
+
+    [Fact]
+    public void AHoverRowChildKeepsItsRoomAndAHiddenOneRegistersNoRegion()
+    {
+        var ctx = new PixelMeasureContext<RgbaImage>(new RgbaImageRenderer((uint)W, (uint)H), FontPath);
+        var arranged = Engine.Arrange(HoverRowBlock(_ => { }), new Rect<float>(0, 0, W, H), ctx);
+        var copy = arranged.Single(n => n.Node is Node.Leaf { Content: Content.Text { Value: "Copy" } });
+        copy.Bounds.Width.ShouldBe(40f);
+
+        var rig = new Rig { Build = () => HoverRowBlock(_ => { }) };
+        rig.Paint();
+        rig.Widget.Regions.ShouldBeEmpty("a hidden child registers no region, and the container has no hit");
+        rig.MoveTo(20f, RowY(0));
+        rig.Widget.Regions.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public void TheHoverEdgeOfAHoverRowDamagesTheRevealedChild()
+    {
+        var ctx = new PixelMeasureContext<RgbaImage>(new RgbaImageRenderer((uint)W, (uint)H), FontPath);
+        var arranged = Engine.Arrange(HoverRowBlock(_ => { }), new Rect<float>(0, 0, W, H), ctx);
+        var damage = new List<Rect<float>>();
+        LayoutDamage.Compute(arranged, arranged, null, (20f, RowY(0)), null, damage);
+        damage.ShouldContain(r => r.X + r.Width > W - 48f && r.Y < RowHeight);
     }
 
     [Fact]
