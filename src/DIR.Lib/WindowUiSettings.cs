@@ -521,36 +521,60 @@ public sealed class WindowUiSettings
 
     private long _knobCycle;
 
-    // When each hit with a Node.PressConfirm was pressed, on the motion clock, and the cycle that first painted its
-    // confirmation (-1 until then). Entries leave when their confirmation expires.
-    private readonly Dictionary<HitResult, PressTrack> _presses = new();
+    // When each painted instance of a hit with a Node.PressConfirm was pressed, on the motion clock, and the cycle that
+    // first painted its confirmation. Keyed by the hit and its ordinal among the same hits painted this cycle (as the
+    // knobs are), so two nodes sharing a hit are two memories. A press is pending (Since = long.MinValue) until the next
+    // paint stamps it with that paint's clock: the host sets the clock only per committed frame, so the clock at the click
+    // can be long stale. Entries not painted in a whole cycle are dropped at the next boundary.
+    private readonly Dictionary<(HitResult Hit, int Ordinal), PressTrack> _presses = new();
+    private readonly HashSet<(HitResult Hit, int Ordinal)> _pressesSeen = new();
+    private readonly Dictionary<HitResult, int> _pressOrdinals = new();
 
     private record struct PressTrack(long Since, long FirstCycle);
 
-    /// <summary>Records that <paramref name="hit"/> was pressed now (<see cref="MotionMilliseconds"/>); the painter wraps the click of a node with <see cref="Layout.Node.PressConfirm"/> to call it.</summary>
-    public void NotePressed(HitResult hit) => _presses[hit] = new PressTrack(MotionMilliseconds, -1);
+    /// <summary>
+    /// The ordinal of the next node painted with <paramref name="hit"/> and a <see cref="Layout.Node.PressConfirm"/> in this
+    /// cycle, in the tree's order. The painter takes one per such node and passes it to <see cref="NotePressConfirm"/> and
+    /// <see cref="NotePressed"/>.
+    /// </summary>
+    public int NextPressOrdinal(HitResult hit)
+    {
+        _pressOrdinals.TryGetValue(hit, out var ordinal);
+        _pressOrdinals[hit] = ordinal + 1;
+        return ordinal;
+    }
 
     /// <summary>
-    /// Whether <paramref name="hit"/>'s press confirmation is showing: pressed less than <paramref name="milliseconds"/>
-    /// ago on the motion clock. Raises <see cref="IsMoving"/> while it shows, so the host draws the frame that ends it.
-    /// A later paint cycle whose clock has not moved since the press ends it at once, as a knob lands: the host does not
-    /// run that clock, so the confirmation would never end.
+    /// Records that the node painted with <paramref name="hit"/> and <paramref name="ordinal"/> was pressed. The press is
+    /// timed from the next paint's clock, not this one's (<see cref="NotePressConfirm"/> stamps it).
     /// </summary>
-    public bool NotePressConfirm(HitResult hit, int milliseconds)
+    public void NotePressed(HitResult hit, int ordinal = 0) => _presses[(hit, ordinal)] = new PressTrack(long.MinValue, -1);
+
+    /// <summary>
+    /// Whether the press confirmation of <paramref name="hit"/> at <paramref name="ordinal"/> is showing: pressed less than
+    /// <paramref name="milliseconds"/> before the paint that first showed it, on the motion clock. Raises
+    /// <see cref="IsMoving"/> while it shows, so the host draws the frame that ends it. A later paint cycle whose clock has
+    /// not moved since that first paint ends it at once, as a knob lands: the host does not run that clock, so the
+    /// confirmation would never end.
+    /// </summary>
+    public bool NotePressConfirm(HitResult hit, int milliseconds, int ordinal = 0)
     {
-        if (!_presses.TryGetValue(hit, out var track)) return false;
+        var key = (hit, ordinal);
+        _pressesSeen.Add(key);
+        if (!_presses.TryGetValue(key, out var track)) return false;
+        if (track.Since == long.MinValue)
+        {
+            track = new PressTrack(MotionMilliseconds, _knobCycle);
+            _presses[key] = track;
+        }
         if (MotionMilliseconds - track.Since >= milliseconds)
         {
-            _presses.Remove(hit);
+            _presses.Remove(key);
             return false;
         }
-        if (track.FirstCycle < 0)
+        if (track.FirstCycle != _knobCycle && MotionMilliseconds == track.Since)
         {
-            _presses[hit] = track with { FirstCycle = _knobCycle };
-        }
-        else if (track.FirstCycle != _knobCycle && MotionMilliseconds == track.Since)
-        {
-            _presses.Remove(hit);
+            _presses.Remove(key);
             return false;
         }
         NoteMoving();
@@ -572,6 +596,17 @@ public sealed class WindowUiSettings
         }
         _knobsSeen.Clear();
         _knobOrdinals.Clear();
+        if (_presses.Count > 0)
+        {
+            List<(HitResult Hit, int Ordinal)>? over = null;
+            foreach (var key in _presses.Keys)
+            {
+                if (!_pressesSeen.Contains(key)) (over ??= []).Add(key);
+            }
+            if (over is not null) foreach (var key in over) _presses.Remove(key);
+        }
+        _pressesSeen.Clear();
+        _pressOrdinals.Clear();
     }
 
     /// <summary>

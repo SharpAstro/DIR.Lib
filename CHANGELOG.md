@@ -15,16 +15,18 @@ Markdown code blocks get a Copy button (#404). Additive.
 
 - `MarkdownStyle.OnCopy` (init-only `Action<string>?`): when set, each fenced code block in `Builder.Markdown` draws a Copy
   button (`IconKind.Copy`, tooltip "Copy") at its top right, inside the block, shown only while the pointer is inside the
-  block. A press (or Enter/Space with the keyboard on it) calls `OnCopy` with the fenced text exactly: lines joined with
+  block. A press calls `OnCopy` with the fenced text exactly: lines joined with
   `\n`, no fence lines, no language tag. Null changes nothing. The block keeps a fixed right reserve (`CopyReserve`), so a
   long line is cut before it and showing the button moves nothing. The button is as wide as "Copied" needs
-  (`CopyButtonWidth`), so the six `markdown_copy_*` baselines with the button showing were regenerated.
+  (`CopyButtonWidth`). The button is mouse-only: it is revealed by the pointer and sits in no declared list, so there is
+  no keyboard reach yet (that needs a focus model).
 - `Node.IsHoverRow` / `HoverRow()`: a container with no hit, hover fill or selection is a row for `RevealsOnRowHover`, so a
   child can be revealed while the pointer is inside it. Not Markdown-specific.
 - Copied state: after a press the icon is replaced by "Copied" in the same rect for 1.5 s (`MarkdownStyle.CopiedMilliseconds`),
   4.5:1 on the block and on the hover fill (`CopiedInk`). General mechanism: init-only `Node.PressConfirm` (set with
-  `ConfirmPress(form, ms)`) on a leaf with a hit, with the press time kept per hit by `WindowUiSettings.NotePressed` /
-  `NotePressConfirm` against `MotionMilliseconds`, like `NoteKnob`. No timer and no thread: `IsMoving` is up only while it
+  `ConfirmPress(form, ms)`) on a leaf with a hit, with the press kept per painted instance (the hit and its ordinal in the paint, so identical blocks are two) by
+  `WindowUiSettings.NotePressed` / `NotePressConfirm`, timed from the first paint after the press on
+  `MotionMilliseconds`, like `NoteKnob`. No timer and no thread: `IsMoving` is up only while it
   shows, a later cycle on an unmoved clock ends it at once, and it stays shown if the pointer leaves the block.
 - Follow-ups outside this repo: Console.Lib's cell painter draws no marker (the button has an empty `CellForm`); pilot sets
   `OnCopy = CopyText` through PIL1744's pin bump.

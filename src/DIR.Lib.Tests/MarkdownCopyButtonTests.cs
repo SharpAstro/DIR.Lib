@@ -85,14 +85,12 @@ public class MarkdownCopyButtonTests
     private static (float X, float Y) Centre(Rect<float> r) => (r.X + r.Width / 2f, r.Y + r.Height / 2f);
 
     [Fact]
-    public void NullOnCopyDrawsNoButtonAndChangesNothing()
+    public void NullOnCopyDrawsNoButtonAndRegistersNothing()
     {
+        // The no-change guarantee itself (the tree is the pre-change one) is pinned by LayoutMarkdownTests, which pass unchanged.
         var rig = new Rig(Short, Dark, 300f, null);
-        var plain = rig.Arrange();
-        plain.Any(IsCopy).ShouldBeFalse();
-        var baseline = Engine.Arrange(Builder.Markdown(Short, Dark), new Rect<float>(0, 0, 300f, H),
-            new PixelMeasureContext<RgbaImage>(new RgbaImageRenderer(300, (uint)H), FontPath));
-        plain.Select(n => n.Bounds).ShouldBe(baseline.Select(n => n.Bounds));
+        rig.Arrange().Any(IsCopy).ShouldBeFalse();
+        rig.MoveTo(20f, 60f);
         rig.Widget.GetRegisteredRegions().ShouldBeEmpty();
     }
 
@@ -113,14 +111,42 @@ public class MarkdownCopyButtonTests
         got.ShouldBe([expected]);
     }
 
-    [Fact]
-    public void ShowingTheButtonMovesNothing()
+    // Whether every pixel outside `skip` is the same in both images.
+    private static bool SameOutside(RgbaImage a, RgbaImage b, Rect<float> skip)
     {
-        var rig = new Rig(Short, Dark, 300f, _ => { });
-        var rest = rig.Arrange().Select(n => n.Bounds).ToList();
-        var (_, y) = Centre(rig.Arrange().Single(IsCopy).Bounds);
+        for (var y = 0; y < a.Height; y++)
+        {
+            for (var x = 0; x < a.Width; x++)
+            {
+                if (x >= (int)skip.X - 1 && x <= (int)(skip.X + skip.Width) + 1 && y >= (int)skip.Y - 1 && y <= (int)(skip.Y + skip.Height) + 1) continue;
+                var i = (y * (int)a.Width + x) * 4;
+                for (var c = 0; c < 4; c++) if (a.Pixels[i + c] != b.Pixels[i + c]) return false;
+            }
+        }
+        return true;
+    }
+
+    private static RgbaImage Snapshot(Rig rig) => new(rig.Renderer.Surface.Width, rig.Renderer.Surface.Height, (byte[])rig.Renderer.Surface.Pixels.Clone());
+
+    [Fact]
+    public void ShowingTheButtonAndItsCopiedStateMoveNothingElse()
+    {
+        var copied = new List<string>();
+        var rig = new Rig(Short, Dark, 300f, copied.Add);
+        var button = rig.Arrange().Single(IsCopy).Bounds;
+        var (x, y) = Centre(button);
+        var outside = Snapshot(rig);
+
         rig.MoveTo(20f, y);
-        rig.Arrange().Select(n => n.Bounds).ShouldBe(rest);
+        var inside = Snapshot(rig);
+        SameOutside(outside, inside, button).ShouldBeTrue("the pointer entering the block changes only the button's rect");
+        SameOutside(outside, inside, new Rect<float>(0, 0, 0, 0)).ShouldBeFalse("the button does appear");
+
+        rig.Click(x, y);
+        rig.Paint();
+        var confirmed = Snapshot(rig);
+        SameOutside(inside, confirmed, button).ShouldBeTrue("Copied replaces the icon in the same rect and moves nothing else, text included");
+        SameOutside(inside, confirmed, new Rect<float>(0, 0, 0, 0)).ShouldBeFalse("the word does appear");
     }
 
     [Theory]
@@ -212,18 +238,65 @@ public class MarkdownCopyButtonTests
     }
 
     [Fact]
-    public void TheButtonAndEveryTextBoundAreTheSameInBothStates()
+    public void TheReservedButtonIsWideEnoughForCopied()
     {
-        var rig = Pressed(Dark, 1000, out _);
-        var icon = rig.Arrange().Select(n => n.Bounds).ToList();
-        rig.Paint();
-        rig.Arrange().Select(n => n.Bounds).ShouldBe(icon, "arrangement never reads the confirmation");
-
         var style = Dark;
         var measured = new RgbaImageRenderer(300, (uint)H);
         var word = measured.MeasureText("Copied", FontPath, style.CopiedFontSize * 1f);
         word.Width.ShouldBeLessThan(style.CopyButtonWidth, "the word fits the reserved button");
         style.CopyButtonWidth.ShouldBeGreaterThanOrEqualTo(MarkdownStyle.CopyButtonSize);
+    }
+
+    [Fact]
+    public void TheConfirmationIsTimedFromThePaintThatShowsItNotFromTheClick()
+    {
+        // The host sets the clock once per committed frame, so at the click it can be long stale.
+        var rig = Pressed(Dark, 1000, out _);
+        rig.Widget.Ui.MotionMilliseconds = 5000;
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeTrue("shown from the first paint after the press, whatever the clock said at the click");
+
+        rig.Widget.Ui.MotionMilliseconds = 5000 + MarkdownStyle.CopiedMilliseconds - 1;
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeTrue();
+
+        rig.Widget.Ui.MotionMilliseconds = 5000 + MarkdownStyle.CopiedMilliseconds;
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeFalse("ends CopiedMilliseconds after it first showed");
+    }
+
+    [Fact]
+    public void PressingCopyInOneOfTwoIdenticalBlocksConfirmsOnlyThatOne()
+    {
+        const string Twice = "```\nmake\n```\n\n```\nmake\n```\n";
+        var got = new List<string>();
+        var rig = new Rig(Twice, Dark, 300f, got.Add);
+        var buttons = rig.Arrange().Where(IsCopy).Select(n => n.Bounds).ToList();
+        buttons.Count.ShouldBe(2);
+        var rest = Snapshot(rig);
+
+        var (x, y) = Centre(buttons[0]);
+        rig.MoveTo(20f, y);
+        rig.Click(x, y);
+        got.ShouldBe(["make"]);
+        rig.Paint();
+        rig.Widget.GetRegisteredRegions().Count(r => r.Hit is HitResult.ButtonHit b && b.Action.StartsWith("markdown-copy:", StringComparison.Ordinal))
+            .ShouldBe(1, "the other block's button is hidden and registers no region");
+        SameOutside(rest, Snapshot(rig), buttons[0]).ShouldBeTrue("the second block paints nothing of the confirmation");
+    }
+
+    [Fact]
+    public void AConfirmationForABlockThatIsGoneIsForgotten()
+    {
+        var rig = Pressed(Dark, 1000, out _);
+        rig.Paint();
+        // Painted a whole cycle without the block: its entry is dropped, so the same block coming back is not confirming.
+        rig.Widget.Render(Builder.Spacer());
+        rig.Widget.Render(Builder.Spacer());
+        rig.Renderer.Surface.Clear(DarkPaper);
+        rig.Widget.Ui.MotionMilliseconds = 1001;
+        rig.Paint();
+        rig.Widget.Ui.IsMoving.ShouldBeFalse();
     }
 
     [Theory]

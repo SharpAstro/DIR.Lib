@@ -50,7 +50,7 @@ public sealed record MarkdownStyle
     internal const float CopyButtonSize = 24f;
 
     /// <summary>How long the "Copied" confirmation shows in the icon's place after a press, on the motion clock.</summary>
-    public const int CopiedMilliseconds = 1500;
+    public static readonly int CopiedMilliseconds = 1500;
 
     /// <summary>The "Copied" word's size: a little under the code's.</summary>
     internal float CopiedFontSize => FontSize * 0.85f;
@@ -176,7 +176,7 @@ public static partial class Builder
 
         var text = string.Join("\n", code.Lines);
         // The hit is keyed by the text, not the parsed block: the window remembers a press by its hit across frames, and a
-        // build parses afresh. Two blocks with identical text share one confirmation.
+        // build parses afresh. Two blocks with identical text share a hit; the window tells them apart by their order in the paint.
         var button = Icon(IconKind.Copy, 14f, style.CopyInk)
             .WFixed(style.CopyButtonWidth).HFixed(MarkdownStyle.CopyButtonSize).Radius(4f)
             .BgHover(style.CopyHoverFill)
