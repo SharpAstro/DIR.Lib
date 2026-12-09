@@ -141,6 +141,12 @@ namespace DIR.Lib
     /// </summary>
     public abstract partial class PixelWidgetBase<TSurface>(Renderer<TSurface> renderer) : IPixelWidget
     {
+        private Action<InputModifier> PressNoting(HitResult hit, Action<InputModifier>? inner) => m =>
+        {
+            Ui.NotePressed(hit);
+            inner?.Invoke(m);
+        };
+
         private readonly ClickableRegionTracker _tracker = new();
 
         // Scratch for MoveListCursor: the painted rows of the list the cursor is in, rebuilt per step.
@@ -1428,6 +1434,11 @@ namespace DIR.Lib
             foreach (var arrangedNode in arranged)
             {
                 var (node, bounds) = arrangedNode;
+                // A pressed node shows its confirmation form in its own rect for a while (Node.PressConfirm), and stays shown
+                // where a row's hover would hide it.
+                var confirming = node is { PressConfirm: { } confirmation, Hit: { } confirmHit }
+                    && Ui.NotePressConfirm(confirmHit, confirmation.Milliseconds);
+                if (confirming && node is Layout.Node.Leaf confirmLeaf) node = confirmLeaf with { Content = node.PressConfirm!.Form };
                 // A list inside a hover-revealed subtree that is hidden this frame is not a list on the frame (see below).
                 if (node.DeclaredList is { } declaredList && (hiddenDepth < 0 || arrangedNode.Depth <= hiddenDepth)) _declaredLists.Add(declaredList);
 
@@ -1551,7 +1562,7 @@ namespace DIR.Lib
                         ? rowScopes.Peek().Selected
                             || PointerWithin(rowScopes.Peek().Bounds, openPopoverDepth >= 0, rowScopes.Peek().Order)
                         : PointerWithin(bounds, openPopoverDepth >= 0, int.MaxValue);
-                    if (!shown)
+                    if (!shown && !confirming)
                     {
                         hiddenDepth = arrangedNode.Depth;
                         // The hidden root's own list was noted at the top of this iteration, before it was known hidden.
@@ -1877,7 +1888,7 @@ namespace DIR.Lib
 
                     RegisterClickable(new ClickableRegion(
                         region.X, region.Y, region.Width, region.Height, hit,
-                        disabled ? null : node.OnClick, cursor)
+                        disabled ? null : node.PressConfirm is not null ? PressNoting(hit, node.OnClick) : node.OnClick, cursor)
                     {
                         OnPress = disabled ? null : node.OnPress,
                         OnActivate = disabled ? null : node.OnActivate,

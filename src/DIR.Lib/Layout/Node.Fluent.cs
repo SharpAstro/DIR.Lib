@@ -115,6 +115,9 @@ public abstract partial record Node
     /// <summary>Makes this node a row for <see cref="Node.RevealsOnRowHover"/> children without a hit. See <see cref="Node.IsHoverRow"/>.</summary>
     public Node HoverRow() => this with { IsHoverRow = true };
 
+    /// <summary>Shows <paramref name="form"/> in this node's place for <paramref name="milliseconds"/> after its hit is pressed. See <see cref="Node.PressConfirm"/>.</summary>
+    public Node ConfirmPress(Content form, int milliseconds) => this with { PressConfirm = new PressConfirmation(form, milliseconds) };
+
     /// <summary>Marks this node as the selected row, which keeps a <see cref="Node.RevealsOnRowHover"/> node under it shown. See <see cref="Node.IsSelected"/>.</summary>
     public Node Selected(bool selected = true) => this with { IsSelected = selected };
 

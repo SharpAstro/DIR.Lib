@@ -575,6 +575,16 @@ public abstract partial record Node
     /// </summary>
     public KnobSlide? Knob { get; init; }
 
+    /// <summary>
+    /// What a node with a <see cref="Hit"/> shows in place of its own content for a while after that hit is pressed (a
+    /// "Copied" word in a Copy button's place). The window keeps when each hit was pressed
+    /// (<see cref="WindowUiSettings.NotePressConfirm"/>) against the motion clock, so the builder stays stateless; the
+    /// form is painted in the node's own rect and arrangement is untouched, so nothing moves. While it shows the node
+    /// stays shown even where <see cref="RevealsOnRowHover"/> would hide it, and <see cref="WindowUiSettings.IsMoving"/>
+    /// is up. A leaf only. Init-only, set with <c>ConfirmPress()</c>.
+    /// </summary>
+    public PressConfirmation? PressConfirm { get; init; }
+
     /// <summary>Children laid out sequentially along <paramref name="Axis"/>, separated by <paramref name="Gap"/> design units.</summary>
     public sealed record Stack(ImmutableArray<Node> Children, Axis Axis = Axis.Vertical, float Gap = 0f) : Node;
 
@@ -952,6 +962,9 @@ public abstract partial record Node
     /// <summary>A terminal paintable piece.</summary>
     public sealed record Leaf(Content Content) : Node;
 }
+
+/// <summary>The form a pressed node shows (<see cref="Node.PressConfirm"/>) and for how many milliseconds of motion clock.</summary>
+public sealed record PressConfirmation(Content Form, int Milliseconds);
 
 /// <summary>
 /// One step of a <see cref="Node.Split"/>'s divider drag (<see cref="Node.Split.OnResize"/>): the first pane's extent

@@ -521,6 +521,42 @@ public sealed class WindowUiSettings
 
     private long _knobCycle;
 
+    // When each hit with a Node.PressConfirm was pressed, on the motion clock, and the cycle that first painted its
+    // confirmation (-1 until then). Entries leave when their confirmation expires.
+    private readonly Dictionary<HitResult, PressTrack> _presses = new();
+
+    private record struct PressTrack(long Since, long FirstCycle);
+
+    /// <summary>Records that <paramref name="hit"/> was pressed now (<see cref="MotionMilliseconds"/>); the painter wraps the click of a node with <see cref="Layout.Node.PressConfirm"/> to call it.</summary>
+    public void NotePressed(HitResult hit) => _presses[hit] = new PressTrack(MotionMilliseconds, -1);
+
+    /// <summary>
+    /// Whether <paramref name="hit"/>'s press confirmation is showing: pressed less than <paramref name="milliseconds"/>
+    /// ago on the motion clock. Raises <see cref="IsMoving"/> while it shows, so the host draws the frame that ends it.
+    /// A later paint cycle whose clock has not moved since the press ends it at once, as a knob lands: the host does not
+    /// run that clock, so the confirmation would never end.
+    /// </summary>
+    public bool NotePressConfirm(HitResult hit, int milliseconds)
+    {
+        if (!_presses.TryGetValue(hit, out var track)) return false;
+        if (MotionMilliseconds - track.Since >= milliseconds)
+        {
+            _presses.Remove(hit);
+            return false;
+        }
+        if (track.FirstCycle < 0)
+        {
+            _presses[hit] = track with { FirstCycle = _knobCycle };
+        }
+        else if (track.FirstCycle != _knobCycle && MotionMilliseconds == track.Since)
+        {
+            _presses.Remove(hit);
+            return false;
+        }
+        NoteMoving();
+        return true;
+    }
+
     private readonly record struct KnobTrack(bool On, long Since, long Cycle);
 
     private void ForgetUnpaintedKnobs()

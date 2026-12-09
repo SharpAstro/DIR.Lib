@@ -46,11 +46,42 @@ public sealed record MarkdownStyle
     /// </summary>
     public Action<string>? OnCopy { get; init; }
 
-    /// <summary>The Copy button's square side, in design units.</summary>
+    /// <summary>The Copy button's height, and its width until "Copied" needs more, in design units.</summary>
     internal const float CopyButtonSize = 24f;
 
+    /// <summary>How long the "Copied" confirmation shows in the icon's place after a press, on the motion clock.</summary>
+    public const int CopiedMilliseconds = 1500;
+
+    /// <summary>The "Copied" word's size: a little under the code's.</summary>
+    internal float CopiedFontSize => FontSize * 0.85f;
+
+    /// <summary>
+    /// The Copy button's width, in design units: the wider of the icon's square and "Copied" with a margin either side, so
+    /// the button is as wide from the first frame and showing the confirmation moves nothing.
+    /// </summary>
+    public float CopyButtonWidth => MathF.Max(CopyButtonSize, CopiedFontSize * 6f * 0.62f + FontSize * 0.8f);
+
     /// <summary>The room a code block keeps on the right for the Copy button: its width plus a gap.</summary>
-    public float CopyReserve => CopyButtonSize + FontSize * 0.4f;
+    public float CopyReserve => CopyButtonWidth + FontSize * 0.4f;
+
+    /// <summary>
+    /// The "Copied" ink: <see cref="Text"/>, moved toward black or white until it reaches 4.5:1 on <see cref="CodeBackground"/>
+    /// and on <see cref="CopyHoverFill"/> (the button is hovered when it is pressed).
+    /// </summary>
+    public RGBAColor32 CopiedInk
+    {
+        get
+        {
+            var hover = CopyHoverFill;
+            bool Ok(RGBAColor32 c) => RGBAColor32.ContrastRatio(c, CodeBackground) >= 4.5f && RGBAColor32.ContrastRatio(c, hover) >= 4.5f;
+            var ink = Text;
+            if (Ok(ink)) return ink;
+            var pole = RGBAColor32.ContrastRatio(RGBAColor32.Black, hover) >= RGBAColor32.ContrastRatio(RGBAColor32.White, hover)
+                ? RGBAColor32.Black : RGBAColor32.White;
+            for (var i = 1; i <= 10 && !Ok(ink); i++) ink = RGBAColor32.Mix(Text, pole, i / 10f);
+            return ink;
+        }
+    }
 
     /// <summary>The Copy button's fill while hovered: <see cref="CodeBackground"/> moved toward <see cref="Text"/>.</summary>
     public RGBAColor32 CopyHoverFill => RGBAColor32.Mix(CodeBackground, Text, 0.18f);
@@ -144,11 +175,15 @@ public static partial class Builder
         }
 
         var text = string.Join("\n", code.Lines);
+        // The hit is keyed by the text, not the parsed block: the window remembers a press by its hit across frames, and a
+        // build parses afresh. Two blocks with identical text share one confirmation.
         var button = Icon(IconKind.Copy, 14f, style.CopyInk)
-            .WFixed(MarkdownStyle.CopyButtonSize).HFixed(MarkdownStyle.CopyButtonSize).Radius(4f)
+            .WFixed(style.CopyButtonWidth).HFixed(MarkdownStyle.CopyButtonSize).Radius(4f)
             .BgHover(style.CopyHoverFill)
-            .Clickable(new HitResult.ButtonHit("markdown-copy:" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(code)), _ => copy(text))
+            .Clickable(new HitResult.ButtonHit("markdown-copy:" + text.GetHashCode()), _ => copy(text))
             .WithTooltip("Copy")
+            // After a press "Copied" takes the icon's place in the same rect for a moment (motion clock, no timer).
+            .ConfirmPress(new Content.Text("Copied", style.CopiedFontSize) { Color = style.CopiedInk, HAlign = TextAlign.Center, VAlign = TextAlign.Center }, MarkdownStyle.CopiedMilliseconds)
             .RevealOnRowHover()
             // A terminal draws no marker for now; Console.Lib decides ([copy] or none) in its own flight.
             .OrInCells(Spacer());
