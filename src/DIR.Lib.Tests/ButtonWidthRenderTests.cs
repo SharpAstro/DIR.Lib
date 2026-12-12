@@ -51,7 +51,7 @@ public class ButtonWidthRenderTests
                 Row("icon + opens 160", Builder.Button("Refresh", ButtonKind.Standard, Nop, theme, IconKind.Refresh, opens: true, hit: new HitResult.ButtonHit("io"), width: 160), theme),
                 Row("long label 160", Builder.Button("Refresh the whole pull request list now", ButtonKind.Standard, Nop, theme, hit: new HitResult.ButtonHit("long"), width: 160), theme),
                 Row("disabled 160", Builder.Button("Refresh", ButtonKind.Standard, Nop, theme, disabledReason: "Not available yet", hit: new HitResult.ButtonHit("dis"), width: 160), theme),
-                Row("fill (row 260)", Builder.Button("Refresh", ButtonKind.Standard, Nop, theme, hit: new HitResult.ButtonHit("fill"), fill: true), theme).WFixed(W - 2 * Pad - 40))
+                Row("fill (row 356)", Builder.Button("Refresh", ButtonKind.Standard, Nop, theme, hit: new HitResult.ButtonHit("fill"), fill: true), theme).WFixed(W - 2 * Pad - 40))
             .WithGap(Gap).Pad(Pad).Bg(theme.Palette.PanelBg);
 
         var renderer = new RgbaImageRenderer((uint)W, (uint)H);

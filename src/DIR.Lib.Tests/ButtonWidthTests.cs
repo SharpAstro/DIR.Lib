@@ -140,6 +140,14 @@ public class ButtonWidthTests
     }
 
     [Theory]
+    [InlineData(false, -1f)]
+    [InlineData(true, -1f)]
+    [InlineData(false, float.NaN)]
+    [InlineData(true, float.PositiveInfinity)]
+    public void A_width_that_is_negative_or_not_finite_throws(bool style, float width)
+        => Should.Throw<ArgumentOutOfRangeException>(() => Make(style, "Refresh", width));
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void A_disabled_fixed_width_button_is_centred_dimmed_and_takes_no_press(bool style)
