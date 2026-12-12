@@ -1941,7 +1941,10 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
     /// <remarks>
     /// Asked with the popover's pointer claim applied, exactly as
     /// <c>PixelWidgetBase.PointerWithin</c> asks it, or the router would request a redraw for a row an
-    /// open popover is covering and the painter would then decline to light it.
+    /// open popover is covering and the painter would then decline to light it. The claim only stops a
+    /// point outside the popover's content, so inside it the popover's backdrop node
+    /// (<see cref="Layout.Node.DismissesPopover"/>) ends the walk too: the painter declines to light a node
+    /// the content covers (<c>HoverMayAnswer</c>), and the router must not ask for a frame for one.
     /// </remarks>
     private Layout.Node? ResolveHoverNode(float x, float y)
     {
@@ -1971,7 +1974,8 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
                 }
 
                 // Nothing painted before a surface lights under it, the painter's rule (Layout.Node.IsSurface).
-                if (node.IsSurface)
+                // The same for a popover's backdrop (Layout.Node.DismissesPopover): what it covers lights nothing.
+                if (node.IsSurface || node.DismissesPopover is not null)
                 {
                     return null;
                 }
@@ -1986,6 +1990,13 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
     /// transparent to this, the same rule the cursor lookup follows, so a row inside a card with a tooltip
     /// shows the card's. A surface is not (<see cref="ClickableRegion.IsSurface"/>): the walk ends there.
     /// </summary>
+    /// <remarks>
+    /// Two rules keep what an open popover covers silent. The pointer claim (<c>PointerOwner</c>) stops a
+    /// lookup outside the popover's content, which also covers a hand-made popover with no backdrop region.
+    /// Inside the content, the popover's backdrop (<see cref="ClickableRegion.Dismisses"/>) ends the walk as a
+    /// surface does, so a row with no tooltip no longer lets the tooltip of a run it covers through (#408).
+    /// The content registers after the backdrop, so a row's own tooltip still wins.
+    /// </remarks>
     private TooltipRequest? ResolveTooltip(float x, float y)
     {
         // An open popover claims the pointer, here as for the hover highlight (see ResolveHoverNode): its
@@ -2019,7 +2030,7 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
                 }
 
                 // A surface with nothing to say is not transparent: a toast's body shows no tooltip of the row beneath.
-                if (region.IsSurface)
+                if (region.IsSurface || region.Dismisses is not null)
                 {
                     return null;
                 }

@@ -298,6 +298,11 @@ public static partial class Builder
     /// The content registers after the backdrop, so its own cursors still win.
     /// </para>
     /// <para>
+    /// The backdrop also ends the router's tooltip and hover lookups, as a surface does: a popover row that
+    /// states no tooltip no longer lets the tooltip of a run it covers through (#408). The content registers
+    /// after the backdrop, so a row's own tooltip still wins.
+    /// </para>
+    /// <para>
     /// The one press the backdrop does NOT keep to itself is one that lands on a TRIGGER beneath it -- a
     /// node declared <see cref="Node.Opens"/> -- which the router lets through so a bar of cards switches
     /// in one press. The scrim says which popover it dismisses (<see cref="Node.DismissesPopover"/>) for
