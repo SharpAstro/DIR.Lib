@@ -9,6 +9,15 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.139
+
+`Builder.Button` takes a fixed `width` that centres its label (#410). Additive.
+
+- Both overloads (`ButtonKind` and `ButtonStyle`) take an optional `float? width` (design units) and `bool fill`. `width` gives the button exactly that width with the label, its icon and the opens chevron centred, and a label too long for it ends in an ellipsis. `fill` takes the parent's width with the label centred; a `width` wins over it. Both are exposed because a form's column of equal buttons and a button in a stretching row are the same need, and `ButtonCore` already carried both. `.WFixed(w)` on the returned node still works but leaves the label at the start, which is what #410 reported.
+- The two 9-parameter signatures stay in the assembly as `[EditorBrowsable(Never)]` forwarders, so a consumer compiled against 11.138 binds unchanged.
+- `ButtonWidthTests` pins centring, the ellipsis, the disabled state and the kept signatures; `ButtonWidthRenderTests` pins the before and after captures `button_width_dark.png` and `button_width_light.png`.
+- Pilot's three hand-widened buttons (`PullRequestsView.Drawing.cs:54`, `AboutCard.cs:186`, `SummaryCard.cs:288`) move to it in a pilot flight once the preview package exists.
+
 ## 11.138
 
 A code block with `MarkdownStyle.OnCopy` keeps no Copy reserve column on a character-cell grid (#406). Additive.
