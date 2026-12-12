@@ -51,7 +51,9 @@ public static partial class Builder
     /// <para><paramref name="width"/> (design units) gives the button exactly that width, with the label, its icon and the opens chevron centred
     /// in it; a label wider than the room ends in an ellipsis, and a label over 32 characters is its own tooltip when none is given.
     /// <paramref name="fill"/> takes the width the parent gives instead (the label centred in it); a <paramref name="width"/> wins over it.
-    /// With neither, the button is as wide as its content, as before.</para></remarks>
+    /// With neither, the button is as wide as its content, as before. A <paramref name="width"/> that is not finite or is negative throws
+    /// <see cref="ArgumentOutOfRangeException"/>. Known limit: the ellipsis needs room, so a width that cannot hold the padding, the icon and the
+    /// opens chevron leaves the label no room and none of it shows (the button keeps its width).</para></remarks>
     public static Node Button(string label, ButtonKind kind, Action onClick, UiTheme theme,
         IconKind? icon = null, bool opens = false, string? disabledReason = null, string? tooltip = null, HitResult? hit = null,
         float? width = null, bool fill = false)
@@ -110,6 +112,8 @@ public static partial class Builder
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(onClick);
         ArgumentNullException.ThrowIfNull(theme);
+        if (fixedWidth is { } w && (!float.IsFinite(w) || w < 0f))
+            throw new ArgumentOutOfRangeException(nameof(fixedWidth), w, "width must be a finite, non-negative number of design units.");
         var enabled = disabledReason is null;
         var ink = enabled ? style.Ink : style.DisabledInk ?? RGBAColor32.Mix(style.Ink, theme.Palette.PanelBg, DisabledInkMix);
         var fontSize = theme.Metrics.BaseFontSize;
