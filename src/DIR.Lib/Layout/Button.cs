@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace DIR.Lib.Layout;
 
-/// <summary>Which themed look a <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?)"/> takes from <see cref="UiTheme.Controls"/>.</summary>
+/// <summary>Which themed look a <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?, float?, bool)"/> takes from <see cref="UiTheme.Controls"/>.</summary>
 public enum ButtonKind
 {
     /// <summary>The one primary action: accent fill.</summary>
@@ -47,21 +47,42 @@ public static partial class Builder
     /// </summary>
     /// <remarks>Keyboard focus shows only for a button in a declared list (<see cref="Node.ListOf(ListCursor, string)"/>) whose <paramref name="hit"/>
     /// is that list's <see cref="HitResult.ListItemHit"/>: focus resolves through the list cursor, not the default hit.
-    /// The hit identity is <c>ButtonHit(label)</c> unless <paramref name="hit"/> says otherwise: pass one when two buttons share a label in a frame.</remarks>
+    /// The hit identity is <c>ButtonHit(label)</c> unless <paramref name="hit"/> says otherwise: pass one when two buttons share a label in a frame.
+    /// <para><paramref name="width"/> (design units) gives the button exactly that width, with the label, its icon and the opens chevron centred
+    /// in it; a label wider than the room ends in an ellipsis, and a label over 32 characters is its own tooltip when none is given.
+    /// <paramref name="fill"/> takes the width the parent gives instead (the label centred in it); a <paramref name="width"/> wins over it.
+    /// With neither, the button is as wide as its content, as before.</para></remarks>
     public static Node Button(string label, ButtonKind kind, Action onClick, UiTheme theme,
-        IconKind? icon = null, bool opens = false, string? disabledReason = null, string? tooltip = null, HitResult? hit = null)
-        => ButtonCore(label, kind, onClick, theme, icon, opens, disabledReason, tooltip, hit, null);
+        IconKind? icon = null, bool opens = false, string? disabledReason = null, string? tooltip = null, HitResult? hit = null,
+        float? width = null, bool fill = false)
+        => FillWidth(ButtonCore(label, kind, onClick, theme, icon, opens, disabledReason, tooltip, hit, width, fill), width, fill);
+
+    /// <summary>The 11.138 signature, kept for binary compatibility. Use the overload with <c>width</c> and <c>fill</c>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static Node Button(string label, ButtonKind kind, Action onClick, UiTheme theme,
+        IconKind? icon, bool opens, string? disabledReason, string? tooltip, HitResult? hit)
+        => Button(label, kind, onClick, theme, icon, opens, disabledReason, tooltip, hit, null, false);
 
     /// <summary>
     /// A button drawn from a <see cref="ButtonStyle"/> the caller holds (for example <see cref="ButtonStyle.Tinted"/>) instead of one of
-    /// the theme's kinds; otherwise as the <see cref="ButtonKind"/> overload.
+    /// the theme's kinds; otherwise as the <see cref="ButtonKind"/> overload, including <paramref name="width"/> and <paramref name="fill"/>.
     /// </summary>
     public static Node Button(string label, ButtonStyle style, Action onClick, UiTheme theme,
-        IconKind? icon = null, bool opens = false, string? disabledReason = null, string? tooltip = null, HitResult? hit = null)
+        IconKind? icon = null, bool opens = false, string? disabledReason = null, string? tooltip = null, HitResult? hit = null,
+        float? width = null, bool fill = false)
     {
         ArgumentNullException.ThrowIfNull(style);
-        return ButtonCore(label, style, onClick, theme, icon, opens, disabledReason, tooltip, hit, null);
+        return FillWidth(ButtonCore(label, style, onClick, theme, icon, opens, disabledReason, tooltip, hit, width, fill), width, fill);
     }
+
+    /// <summary>The 11.138 signature, kept for binary compatibility. Use the overload with <c>width</c> and <c>fill</c>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static Node Button(string label, ButtonStyle style, Action onClick, UiTheme theme,
+        IconKind? icon, bool opens, string? disabledReason, string? tooltip, HitResult? hit)
+        => Button(label, style, onClick, theme, icon, opens, disabledReason, tooltip, hit, null, false);
+
+    // fill with no width: the button takes the parent's width (WStar) and ButtonCore centres the label in it. A width wins over fill.
+    private static Node FillWidth(Node button, float? width, bool fill) => fill && width is null ? button.WStar() : button;
 
     internal static Node ButtonCore(string label, ButtonKind kind, Action onClick, UiTheme theme,
         IconKind? icon, bool opens, string? disabledReason, string? tooltip, HitResult? hit, float? fixedWidth, bool fill = false)

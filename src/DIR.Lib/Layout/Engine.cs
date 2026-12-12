@@ -2371,7 +2371,7 @@ public static class Engine
     /// The border insets a node is arranged with in a rect <paramref name="width"/> by <paramref name="height"/>
     /// surface units. On a character-cell grid (<see cref="IMeasureContext{T}.IsCellGrid"/>) an axis whose extent
     /// cannot hold the border's lines around one cell of content gives that room back to the children: a one-row
-    /// <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?)"/> reserved its only row for the ring and arranged its label in none (#358).
+    /// <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?, float?, bool)"/> reserved its only row for the ring and arranged its label in none (#358).
     /// <paramref name="dropped"/> is then true, and a painter draws no border for the node
     /// (<see cref="ArrangedNode{T}.BorderDropped"/>), the outcome Console.Lib's rule gives a bordered leaf. The other
     /// axis keeps its reservation, so a label keeps the room either side of it that the measure counted. Anywhere
