@@ -109,7 +109,8 @@ public readonly record struct ClickableRegion(
     /// <summary>
     /// The popover this region is the backdrop of (<see cref="Layout.Node.DismissesPopover"/>). The router
     /// reads it to tell a trigger beneath the backdrop from the dismissed popover's own trigger, which
-    /// must not toggle it straight back open.
+    /// must not toggle it straight back open. The backdrop also ends the router's tooltip and hover lookups,
+    /// as a surface does, so what it covers says nothing through a popover row that states no tooltip.
     /// </summary>
     public PopoverState? Dismisses { get; init; }
 

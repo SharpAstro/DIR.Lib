@@ -9,6 +9,18 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 11.140
+
+A behaviour fix, additive (#408): a hover inside an open popover no longer raises the tooltip of a region the
+popover covers when the popover's own row states none. The popover's backdrop (`ClickableRegion.Dismisses`,
+`Node.DismissesPopover`) now ends `InputRouter`'s tooltip lookup, and its hover-node lookup (the one that
+decides whether to ask for a frame), exactly as a surface does. The content registers after the backdrop, so a
+popover row's own tooltip still wins, and the pointer claim still covers a hand-made popover with no backdrop.
+No API change. Pinned by `InputRouterTests` (a run under a popover row with no tooltip, a row with its own
+tooltip, a region in a widget beneath, the run's tooltip due again after the popover closes, and a move over
+a covered hover node asking for no frame). `DrawboardLtd/vulkan-pdf-viewer` can drop its hand guard
+`ComparePanel.CardTooltip` in a viewer flight once the package is out.
+
 ## 11.139
 
 `Builder.Button` takes a fixed `width` that centres its label (#410). Additive.
