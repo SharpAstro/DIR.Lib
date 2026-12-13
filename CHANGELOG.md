@@ -17,12 +17,14 @@ popover covers when the popover's own row states none. The popover's backdrop (`
 decides whether to ask for a frame), exactly as a surface does. The content registers after the backdrop, so a
 popover row's own tooltip still wins, and the pointer claim still covers a hand-made popover with no backdrop.
 No API change. Pinned by `InputRouterTests` (a run under a popover row with no tooltip, a row with its own
-tooltip, a region in a widget beneath, the run's tooltip due again after the popover closes, and a move over
-a covered hover node asking for no frame). A popover nested in another popover's content (a dropdown in a
-popover) ends the router's tooltip and hover walks at its own backdrop, as a click does; the painter's hover
-fill (`HoverMayAnswer`) for an outer row under that inner backdrop is left as it was, so for that case the
-router may ask for a frame the painter then draws unlit. Consumers (Console.Lib, SdlVulkan.Renderer,
-WebGl.Renderer, tianwen, pilot) only stop seeing covered tooltips inside an open popover. `DrawboardLtd/vulkan-pdf-viewer` can drop its hand guard
+tooltip, a region in a widget beneath, the run's tooltip due again after the popover closes, a move over a
+covered hover node asking for no frame, and an outer popover row under an inner popover's backdrop staying
+silent). A popover nested in another popover's content (a dropdown in a popover) ends the router's tooltip
+and hover walks at its own backdrop, as a click does. The painter's hover fill (`HoverMayAnswer`) is left as it
+was: it keeps the first popover's content as its claim, so an outer row under the inner backdrop still lights
+on the painter's next paint while the router no longer asks for a frame for it, and that highlight can lag
+one frame. Consumers (Console.Lib, SdlVulkan.Renderer, WebGl.Renderer, tianwen, pilot) only stop seeing
+covered tooltips inside an open popover. `DrawboardLtd/vulkan-pdf-viewer` can drop its hand guard
 `ComparePanel.CardTooltip` in a viewer flight once the package is out.
 
 ## 11.139
