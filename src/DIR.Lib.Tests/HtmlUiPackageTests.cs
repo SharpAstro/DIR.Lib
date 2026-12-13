@@ -17,13 +17,13 @@ public class HtmlUiPackageTests
     {
         var dir = PackageDir();
         Directory.Exists(dir).ShouldBeTrue($"no package folder at {dir}: build src/DIR.Lib with -c Release (it packs on build) before this test");
-        var nupkg = Directory.GetFiles(dir, "DIR.Lib.*.nupkg")
-            .Where(f => !Path.GetFileName(f).StartsWith("DIR.Lib.Debug.", StringComparison.Ordinal)
-                        && !Path.GetFileName(f).StartsWith("DIR.Lib.Shaping.", StringComparison.Ordinal)
-                        && !Path.GetFileName(f).StartsWith("DIR.Lib.Html.", StringComparison.Ordinal))
+        var nupkg = Directory.GetFiles(dir, "SharpAstro.DIR.*.nupkg")
+            .Where(f => !Path.GetFileName(f).StartsWith("SharpAstro.DIR.Debug.", StringComparison.Ordinal)
+                        && !Path.GetFileName(f).StartsWith("SharpAstro.DIR.Shaping.", StringComparison.Ordinal)
+                        && !Path.GetFileName(f).StartsWith("SharpAstro.DIR.Html.", StringComparison.Ordinal))
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();
-        nupkg.ShouldNotBeNull($"no DIR.Lib nupkg in {dir}: a missing package proves nothing, so this fails rather than passing");
+        nupkg.ShouldNotBeNull($"no SharpAstro.DIR nupkg in {dir}: a missing package proves nothing, so this fails rather than passing");
         return ZipFile.OpenRead(nupkg);
     }
 
@@ -50,7 +50,7 @@ public class HtmlUiPackageTests
     public void BuildTransitiveTargets_DeclareTheAdditionalFilesMetadataTheGeneratorReads()
     {
         using var zip = OpenNupkg();
-        var entry = zip.GetEntry("buildTransitive/DIR.Lib.targets");
+        var entry = zip.GetEntry("buildTransitive/SharpAstro.DIR.targets");
         entry.ShouldNotBeNull();
         using var reader = new StreamReader(entry.Open());
         var text = reader.ReadToEnd();

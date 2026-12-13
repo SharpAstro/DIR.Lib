@@ -14,11 +14,11 @@ public class TestingPackageTests
         var dir = typeof(TestingPackageTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .First(a => a.Key == "DirLibTestingPackageDir").Value!;
         Directory.Exists(dir).ShouldBeTrue($"no package folder at {dir}: build src/DIR.Lib.Testing with -c Release (it packs on build) before this test");
-        var nupkg = Directory.GetFiles(dir, "DIR.Lib.Testing.*.nupkg")
+        var nupkg = Directory.GetFiles(dir, "SharpAstro.DIR.Testing.*.nupkg")
             .Where(f => !f.EndsWith(".symbols.nupkg", StringComparison.Ordinal))
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();
-        nupkg.ShouldNotBeNull($"no DIR.Lib.Testing nupkg in {dir}: a missing package proves nothing, so this fails rather than passing");
+        nupkg.ShouldNotBeNull($"no SharpAstro.DIR.Testing nupkg in {dir}: a missing package proves nothing, so this fails rather than passing");
         return ZipFile.OpenRead(nupkg);
     }
 

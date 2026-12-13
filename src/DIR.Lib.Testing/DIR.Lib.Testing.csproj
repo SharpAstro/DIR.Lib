@@ -9,7 +9,10 @@
     <IsAotCompatible>true</IsAotCompatible>
     <RootNamespace>DIR.Lib.Testing</RootNamespace>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageID>DIR.Lib.Testing</PackageID>
+    <!-- The package id carries the org prefix (SharpAstro/.github#20). Up to 11.140 it was published as
+         DIR.Lib.Testing, deprecated on nuget.org in favour of this id; the move is why 12.0 is a major release.
+         The assembly, the csproj and the namespace keep their names. -->
+    <PackageID>SharpAstro.DIR.Testing</PackageID>
     <Description>Source-scanning guards for the test suites of DIR.Lib's consumers, such as the scan that finds a text button made by hand from a Builder.Text leaf instead of Builder.Button. Reads source text only. No dependencies.</Description>
     <PackageTags>testing source-scan guard invariant aot</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

@@ -12,7 +12,7 @@
     bake gets it from the feed instead of vendoring the generator.
 
     Run during development:  dotnet run, from this project directory.
-    Consume from NuGet:      dnx DIR.Lib.IconBaker
+    Consume from NuGet:      dnx SharpAstro.DIR.IconBaker
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -25,7 +25,10 @@
          alongside the library, with the same -p:Version stamp. -->
     <PackAsTool>true</PackAsTool>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageId>DIR.Lib.IconBaker</PackageId>
+    <!-- The package id carries the org prefix (SharpAstro/.github#20). Up to 11.140 it was published as
+         DIR.Lib.IconBaker, deprecated on nuget.org in favour of this id; the move is why 12.0 is a major release.
+         The assembly, the csproj and the namespace keep their names. -->
+    <PackageId>SharpAstro.DIR.IconBaker</PackageId>
     <ToolCommandName>bake-icons</ToolCommandName>
     <Description>Bakes font glyphs into coverage-run tables as generated C#, so an app can draw icons as tintable rectangles with no font installed at runtime. Wraps DIR.Lib's IconBaker.</Description>
     <PackageTags>icons;fonts;glyph;codegen;ui;tool</PackageTags>

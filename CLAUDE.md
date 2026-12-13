@@ -151,13 +151,15 @@ passes every option to every project, so one project without `--hangdump` made t
 
 ## Package Versioning
 
+**Package ids** (12.0, SharpAstro/.github#20): `SharpAstro.DIR`, `SharpAstro.DIR.Debug`, `.Html`, `.IconBaker`, `.Shaping` and `.Testing`. Up to 11.140 they were `DIR.Lib` and `DIR.Lib.*`, now deprecated. Only the package ids carry the prefix: the repo, the csproj files, the assemblies and the namespaces keep the DIR.Lib name, so a test or tool that opens a nupkg, a package folder or a source mapping names the package id, and everything else names the project.
+
 Central Package Management via `src/Directory.Packages.props` — all package versions are defined there, never in individual `.csproj` files.
 
 This repo's OWN version has **one place to bump**: `VersionMajorMinor` in `src/Directory.Build.props`. Local builds get `Major.Minor.0`; the workflow reads that same property back (`dotnet msbuild src/Directory.Build.props -getProperty:VersionMajorMinor`) rather than restating the number, so CI cannot stamp a version the packages disagree with.
 
 It covers both DIR.Lib and DIR.Lib.Shaping, because CI stamps a single `-p:Version` across them. No csproj declares its own `VersionPrefix` — a per-project one silently overrides the props file, which is how DIR.Lib.Shaping once sat at 6.8.0 while DIR.Lib shipped 7.5.0.
 
-The same version also stamps the **DIR.Lib.Debug** twin: CI packs `src/DIR.Lib` a second time with
+The same version also stamps the **SharpAstro.DIR.Debug** twin: CI packs `src/DIR.Lib` a second time with
 `-c Debug -p:DebugTwin=true` (and `-p:GeneratePackageOnBuild=false`, so bin/Debug holds no second nupkg),
 because the Release DIR.Lib has the other `#if DEBUG` types but, since 11.70, carries the inspector core itself; the twin stays until its retirement is decided (a follow-up). `tools/debug-twin-check` is a consumer with no
 ProjectReference that compiles against that package only (`dotnet build tools/debug-twin-check/DebugTwinCheck.csproj -c Debug`,

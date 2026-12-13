@@ -27,7 +27,7 @@
 
   <ItemGroup>
     <!-- Exact on purpose (#414): with >= and no local hit NuGet resolves the lowest published build at or above it, with only a NU1603 warning, so the check would pass against the published package and prove nothing about the pack. -->
-    <PackageReference Include="DIR.Lib" Version="[$(DirLibVersion)]" />
+    <PackageReference Include="SharpAstro.DIR" Version="[$(DirLibVersion)]" />
   </ItemGroup>
 
 </Project>

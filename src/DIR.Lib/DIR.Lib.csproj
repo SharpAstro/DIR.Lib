@@ -8,7 +8,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageID>DIR.Lib</PackageID>
+    <!-- The package id carries the org prefix (SharpAstro/.github#20). Up to 11.140 it was published as
+         DIR.Lib, deprecated on nuget.org in favour of this id; the move is why 12.0 is a major release.
+         The assembly, the csproj and the namespace keep their names. -->
+    <PackageID>SharpAstro.DIR</PackageID>
     <Description>Device-Independent input and Rendering library for .NET: surface-neutral drawing primitives, an immutable layout DSL, a widget toolkit, font rasterization (bitmap + SDF) and font fallback, shared by GPU (SDL3 + Vulkan), terminal and browser (WebGL2 / Blazor WebAssembly) front ends. Pure managed, AOT compatible, no native dependencies.</Description>
     <PackageTags>rendering layout widgets ui text font rasterizer sdf aot cross-platform</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
@@ -20,18 +23,18 @@
   </PropertyGroup>
 
   <!--
-    Opt-in Debug twin (-p:DebugTwin=true): the same library packed from a Debug build as DIR.Lib.Debug,
-    at the same version as DIR.Lib. A published DIR.Lib is built Release, so every #if DEBUG type in it
+    Opt-in Debug twin (-p:DebugTwin=true): the same library packed from a Debug build as SharpAstro.DIR.Debug,
+    at the same version as SharpAstro.DIR. A published SharpAstro.DIR is built Release, so every #if DEBUG type in it
     is absent and a Debug consumer cannot compile against it (the inspector core is not one of them since 11.70).
-    A consumer switches with a Configuration-conditioned PackageReference: DIR.Lib when not Debug,
-    DIR.Lib.Debug when Debug. Visual Studio needs a restore after switching configuration.
+    A consumer switches with a Configuration-conditioned PackageReference: SharpAstro.DIR when not Debug,
+    SharpAstro.DIR.Debug when Debug. Visual Studio needs a restore after switching configuration.
   -->
   <PropertyGroup Condition="'$(DebugTwin)' == 'true'">
-    <PackageID>DIR.Lib.Debug</PackageID>
-    <Description>The Debug build of DIR.Lib, for Debug consumers that need the #if DEBUG types the Release DIR.Lib package does not contain (the inspector core itself is in the Release package since 11.70, off unless DIR_INSPECTOR=1 and DIR_INSPECTOR_TOKEN are set). Same version as DIR.Lib. Reference DIR.Lib when the configuration is not Debug and DIR.Lib.Debug when it is, with a Configuration-conditioned PackageReference; Visual Studio needs a restore after switching configuration.</Description>
+    <PackageID>SharpAstro.DIR.Debug</PackageID>
+    <Description>The Debug build of DIR.Lib, for Debug consumers that need the #if DEBUG types the Release SharpAstro.DIR package does not contain (the inspector core itself is in the Release package since 11.70, off unless DIR_INSPECTOR=1 and DIR_INSPECTOR_TOKEN are set). Same version as DIR.Lib. Reference DIR.Lib when the configuration is not Debug and DIR.Lib.Debug when it is, with a Configuration-conditioned PackageReference; Visual Studio needs a restore after switching configuration.</Description>
   </PropertyGroup>
   <Target Name="RequireDebugForTwin" BeforeTargets="Pack;GenerateNuspec;CoreCompile" Condition="'$(DebugTwin)' == 'true' AND '$(Configuration)' != 'Debug'">
-    <Error Text="DebugTwin=true packs DIR.Lib.Debug and must be built with -c Debug (Configuration is '$(Configuration)')." />
+    <Error Text="DebugTwin=true packs SharpAstro.DIR.Debug and must be built with -c Debug (Configuration is '$(Configuration)')." />
   </Target>
 
   <ItemGroup>
@@ -41,7 +44,7 @@
   <ItemGroup>
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
-    <!-- Named by $(PackageID) so the DIR.Lib.Debug twin gets a targets file NuGet imports for it too. -->
+    <!-- Named by $(PackageID) so the SharpAstro.DIR.Debug twin gets a targets file NuGet imports for it too. -->
     <None Include="buildTransitive/DIR.Lib.targets" Pack="true" PackagePath="buildTransitive/$(PackageID).targets" Visible="false" />
   </ItemGroup>
 
@@ -155,7 +158,7 @@
   <!--
     DIR.Lib.SourceGenerators emits a SignalDirectory (name->factory map over the assembly's *Signal
     types) for a DIR.Lib.SignalBus consumer's live UI inspector, with no runtime reflection. It is
-    packed into analyzers/dotnet/cs so a `<PackageReference Include="DIR.Lib" />` consumer gets it
+    packed into analyzers/dotnet/cs so a `<PackageReference Include="SharpAstro.DIR" />` consumer gets it
     automatically; the generator self-gates on the DEBUG symbol + SignalBus presence, so it is inert
     for DIR.Lib itself (no *Signal types) and for Release builds. Mirrors how the LALR.CC package ships
     its own generator. ReferenceOutputAssembly=false: no runtime dependency on the generator assembly.
