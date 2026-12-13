@@ -9,6 +9,12 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.1
+
+- `SharpAstro.DIR` (and the `SharpAstro.DIR.*` packages) take `SharpAstro.Png` and `SharpAstro.Svg` 3.45 (were 3.42), so the library is tested against the decoders its consumers load. 3.43 to 3.45 are the Codecs releases for JPEG CMYK samples (`JpegDecoder.DecodeCmykTo`), JBIG2 one-symbol dictionaries and the JPEG 2000 progression orders (RLCP, RPCL, PCRL, CPRL), and a faster 9/7 decode. They changed no PNG, APNG or SVG decoding, so nothing here changes and no baseline moved.
+- A consumer pinning `SharpAstro.Png` or `SharpAstro.Svg` below 3.45 now gets NU1605 on restore; raise the pin to 3.45.
+- The consumers get the 3.45 floor when they take 12.1: `SharpAstro.Console` (6.0.3641), `SharpAstro.SdlVulkan` (8.0.6651) and `SharpAstro.WebGl` (2.1.801), each of which requires `SharpAstro.DIR` 12.0.14821 or later, and the apps tianwen and pilot. None is changed here.
+
 ## 12.0
 
 **The packages move under the `SharpAstro.` prefix** (SharpAstro/.github#20). Only the package ids change: the
