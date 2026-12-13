@@ -1,6 +1,17 @@
-# DIR.Lib
+# SharpAstro.DIR
 
 **D**evice-**I**ndependent input + **R**endering library for .NET. Provides the shared foundation for GPU (SDL3 + Vulkan), terminal (Console), and browser (WebGL2 / Blazor WebAssembly) applications. Pure-managed, AOT-compatible, no native dependencies.
+
+```bash
+dotnet add package SharpAstro.DIR
+```
+
+Up to 11.140 the packages were `DIR.Lib` and `DIR.Lib.*`, now deprecated in favour of the `SharpAstro.DIR` ids; the
+assemblies and the `DIR.Lib` namespaces kept their names. The satellites have their own pages:
+[SharpAstro.DIR.Html](https://www.nuget.org/packages/SharpAstro.DIR.Html) (HTML and CSS designs to prototypes),
+[SharpAstro.DIR.Shaping](https://www.nuget.org/packages/SharpAstro.DIR.Shaping) (OpenType text shaping),
+[SharpAstro.DIR.Testing](https://www.nuget.org/packages/SharpAstro.DIR.Testing) (source-scanning test guards) and
+[SharpAstro.DIR.IconBaker](https://www.nuget.org/packages/SharpAstro.DIR.IconBaker) (the `bake-icons` tool).
 
 ## Rendering Primitives
 
@@ -315,13 +326,13 @@ collides with nothing. It records at the draw call, so text drawn by hand into a
 `WireframeOptions.IgnoreText` leaves out labels that lie where data puts them (a map, a chart). It cannot
 see what a GPU pipeline draws, and it only finds what the state it is given produces: feed it long names.
 
-## Test helpers (`DIR.Lib.Testing`)
+## Test helpers (`SharpAstro.DIR.Testing`)
 
 A separate package with no dependency (no xunit, no Shouldly, no `DIR.Lib`) for the test suites of DIR.Lib's consumers.
 `HandMadeTextButtonScan` finds a text button made by hand from a `Builder.Text` leaf instead of `Builder.Button`; a consumer
 keeps its list of allowed sites and source root and lets the scan do the finding.
 
-## Debug builds (`DIR.Lib.Debug`)
+## Debug builds (`SharpAstro.DIR.Debug`)
 
 Since 11.70 the published (Release) `DIR.Lib` carries the inspector core (`DebugInspectorCore`), inert by default.
 A host calls `DebugInspectorCore.StartIfOptedIn(host)`; it starts only when the process sets `DIR_INSPECTOR=1` and
