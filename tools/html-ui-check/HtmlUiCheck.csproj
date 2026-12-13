@@ -20,9 +20,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DIR.Lib" Version="$(DirLibVersion)" />
+    <!-- Exact on purpose (#414): with >= and no local hit NuGet resolves the lowest published build at or above it, with only a NU1603 warning, so the check would pass against the published package and prove nothing about the pack. -->
+    <PackageReference Include="DIR.Lib" Version="[$(DirLibVersion)]" />
     <!-- DIR.Lib's own dependency, named so its version is the one from this build's pack. -->
-    <PackageReference Include="DIR.Lib.Html" Version="$(DirLibVersion)" />
+    <PackageReference Include="DIR.Lib.Html" Version="[$(DirLibVersion)]" />
   </ItemGroup>
 
   <!-- Emptied of the two packages before every restore: a same-version re-pack must never be served stale. -->
