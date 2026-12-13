@@ -7,7 +7,10 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageID>DIR.Lib.Shaping</PackageID>
+    <!-- The package id carries the org prefix (SharpAstro/.github#20). Up to 11.140 it was published as
+         DIR.Lib.Shaping, deprecated on nuget.org in favour of this id; the move is why 12.0 is a major release.
+         The assembly, the csproj and the namespace keep their names. -->
+    <PackageID>SharpAstro.DIR.Shaping</PackageID>
     <Description>Pure-managed OpenType text-shaping adapter for DIR.Lib: an ITextShaper backed by SharpAstro.Fonts.Shaping (script itemization, GSUB/GPOS, Arabic joining, RTL). Optional satellite — DIR.Lib core stays shaping-free.</Description>
     <PackageTags>opentype shaping gsub gpos arabic rtl text layout aot</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

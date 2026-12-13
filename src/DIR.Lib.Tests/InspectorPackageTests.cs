@@ -19,15 +19,15 @@ public class InspectorPackageTests
     {
         var dir = PackageDir();
         Directory.Exists(dir).ShouldBeTrue($"no package folder at {dir}: build src/DIR.Lib with -c Release (it packs on build) before this test");
-        var nupkg = Directory.GetFiles(dir, "DIR.Lib.*.nupkg")
-            .Where(f => !Path.GetFileName(f).StartsWith("DIR.Lib.Debug.", StringComparison.Ordinal)
-                        && !Path.GetFileName(f).StartsWith("DIR.Lib.Shaping.", StringComparison.Ordinal))
+        var nupkg = Directory.GetFiles(dir, "SharpAstro.DIR.*.nupkg")
+            .Where(f => !Path.GetFileName(f).StartsWith("SharpAstro.DIR.Debug.", StringComparison.Ordinal)
+                        && !Path.GetFileName(f).StartsWith("SharpAstro.DIR.Shaping.", StringComparison.Ordinal))
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();
-        nupkg.ShouldNotBeNull($"no DIR.Lib nupkg in {dir}: a missing package proves nothing, so this fails rather than passing");
+        nupkg.ShouldNotBeNull($"no SharpAstro.DIR nupkg in {dir}: a missing package proves nothing, so this fails rather than passing");
 
         using var zip = ZipFile.OpenRead(nupkg);
-        var entry = zip.GetEntry("buildTransitive/DIR.Lib.targets");
+        var entry = zip.GetEntry("buildTransitive/SharpAstro.DIR.targets");
         entry.ShouldNotBeNull();
         using var reader = new StreamReader(entry.Open());
         var text = reader.ReadToEnd();
@@ -59,7 +59,7 @@ public class InspectorPackageTests
         File.Exists(Path.Combine(root, "DIR.Lib.sln")).ShouldBeTrue($"{root} is not the repository root, so the twin would be looked for in the wrong folder");
         var dirs = new[] { Path.Combine(root, "artifacts", "debug-twin"), Path.GetFullPath(Path.Combine(pkgDir, "..", "Debug")) }
             .Where(Directory.Exists);
-        var nupkg = dirs.SelectMany(d => Directory.GetFiles(d, "DIR.Lib.Debug.*.nupkg"))
+        var nupkg = dirs.SelectMany(d => Directory.GetFiles(d, "SharpAstro.DIR.Debug.*.nupkg"))
             .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
         if (Environment.GetEnvironmentVariable(RequireTwinVariable) == "1")
         {
@@ -69,7 +69,7 @@ public class InspectorPackageTests
         Assert.SkipUnless(nupkg is not null, "no DIR.Lib.Debug twin packed here (CI packs it with -c Debug -p:DebugTwin=true)");
 
         using var zip = ZipFile.OpenRead(nupkg!);
-        var entry = zip.GetEntry("buildTransitive/DIR.Lib.Debug.targets");
+        var entry = zip.GetEntry("buildTransitive/SharpAstro.DIR.Debug.targets");
         entry.ShouldNotBeNull();
         using var reader = new StreamReader(entry.Open());
         reader.ReadToEnd().ShouldContain("DIR.Lib.Inspector.IsSupported");

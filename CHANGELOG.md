@@ -9,6 +9,15 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.0
+
+**The packages move under the `SharpAstro.` prefix** (SharpAstro/.github#20). Only the package ids change: the
+assemblies, the csproj files and every namespace (`DIR.Lib`, `DIR.Lib.Layout`, ...) are the same, and the code is
+11.140's. `DIR.Lib` is now `SharpAstro.DIR`, and `DIR.Lib.Debug`, `.Html`, `.IconBaker`, `.Shaping` and `.Testing`
+are `SharpAstro.DIR.Debug`, `.Html`, `.IconBaker`, `.Shaping` and `.Testing`. The old ids are deprecated on nuget.org
+in favour of the new ones. It is a major release because a graph holding an old id beside a package that depends
+on the new one restores the same assembly twice; [MIGRATION.md](MIGRATION.md) has the port.
+
 ## 11.140
 
 A behaviour fix, additive (#408): a hover inside an open popover no longer raises the tooltip of a region the

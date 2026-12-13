@@ -11,7 +11,10 @@
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net10.0'">true</IsAotCompatible>
     <RootNamespace>DIR.Lib.Html</RootNamespace>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageID>DIR.Lib.Html</PackageID>
+    <!-- The package id carries the org prefix (SharpAstro/.github#20). Up to 11.140 it was published as
+         DIR.Lib.Html, deprecated on nuget.org in favour of this id; the move is why 12.0 is a major release.
+         The assembly, the csproj and the namespace keep their names. -->
+    <PackageID>SharpAstro.DIR.Html</PackageID>
     <Description>Hand-written, AOT-safe reader for a well-formed HTML and CSS subset: element tree with line and column positions, the CSS cascade (selectors, specificity, inheritance, style attribute) and colour and length value readers. No dependencies.</Description>
     <PackageTags>html css parser cascade selectors specificity aot netstandard</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>

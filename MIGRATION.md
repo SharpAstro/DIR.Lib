@@ -6,6 +6,26 @@ listed here -- [CHANGELOG.md](CHANGELOG.md) says what changed in every version, 
 Upgrading across more than one major? Work UP the file: the sections are independent, and a 9.x
 consumer taking 10.0 needs only the 10.0 section.
 
+## 12.0 the packages are SharpAstro.DIR and SharpAstro.DIR.*
+
+Only package ids change (SharpAstro/.github#20); the code, the assemblies and the namespaces are 11.140's, so no
+source changes. Move every reference at once, in one commit:
+
+| 11.x | 12.0 |
+| --- | --- |
+| `DIR.Lib` | `SharpAstro.DIR` |
+| `DIR.Lib.Debug` | `SharpAstro.DIR.Debug` |
+| `DIR.Lib.Html` | `SharpAstro.DIR.Html` |
+| `DIR.Lib.IconBaker` (`dnx DIR.Lib.IconBaker`) | `SharpAstro.DIR.IconBaker` (`dnx SharpAstro.DIR.IconBaker`; the command is still `bake-icons`) |
+| `DIR.Lib.Shaping` | `SharpAstro.DIR.Shaping` |
+| `DIR.Lib.Testing` | `SharpAstro.DIR.Testing` |
+
+Never keep an old id beside a new one: both carry `DIR.Lib.dll`, so a graph with both fails on ambiguous types
+(CS0433). That includes packages that depend on DIR.Lib: Console.Lib, SdlVulkan.Renderer, WebGl.Renderer and
+FC.SDK move to `SharpAstro.Console`, `SharpAstro.SdlVulkan`, `SharpAstro.WebGl` and `SharpAstro.Canon.SDK` on
+SharpAstro.DIR, so take those with it. A NuGet cache path or package-source mapping that names an id
+(`dir.lib/<version>`, `<package pattern="DIR.Lib" />`) moves too.
+
 ## 11.25 a composite's own content is asked before its children
 
 Affects a `CompositeWidget` that paints a child OVER its own content and relied on that child winning a press, the

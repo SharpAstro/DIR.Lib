@@ -334,16 +334,16 @@ Since 11.73 `StartIfOptedIn` is behind the feature switch `DIR.Lib.Inspector.IsS
 saying so), and true for build, run and test even when the project declares `PublishAot` (a bare `msbuild /t:Publish` keeps it too unless `-p:DirInspectorSupport=false`). Set the one property `-p:DirInspectorSupport=true` to keep it in a
 publish. Measured on a minimal win-x64 NativeAOT console, the call costs 3,072 bytes with the switch off (1,106,944 to 1,110,016 bytes) and about 1.3 MB with it on (2,433,536 bytes); `tools/inspector-aot-probe` reproduces it. `Start` and `Detached` are the direct calls that root the inspector on purpose and do not consult the switch.
 
-`DIR.Lib.Debug` is the same library at the same version, built Debug, for the remaining `#if DEBUG` types; it is
+`SharpAstro.DIR.Debug` is the same library at the same version, built Debug, for the remaining `#if DEBUG` types; it is
 kept for now and its retirement is a follow-up. Reference one or the other by configuration (Visual Studio needs a
 restore after switching):
 
 ```xml
 <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-  <PackageReference Include="DIR.Lib.Debug" Version="11.40.*" />
+  <PackageReference Include="SharpAstro.DIR.Debug" Version="12.0.*" />
 </ItemGroup>
 <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-  <PackageReference Include="DIR.Lib" Version="11.40.*" />
+  <PackageReference Include="SharpAstro.DIR" Version="12.0.*" />
 </ItemGroup>
 ```
 

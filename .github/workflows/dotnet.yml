@@ -113,18 +113,18 @@ jobs:
     # are absent, and a plane never finds the sibling sources, so a Debug build there restored the
     # Release package and failed with CS0234. The twin is Debug by definition, whatever BUILD_CONF is.
     # GeneratePackageOnBuild is off so bin/Debug holds no second copy of the nupkg: the upload's
-    # '**/*.nupkg' glob (and the push after it) must see DIR.Lib.Debug exactly once, from artifacts/debug-twin.
-    - name: Pack DIR.Lib.Debug twin
+    # '**/*.nupkg' glob (and the push after it) must see SharpAstro.DIR.Debug exactly once, from artifacts/debug-twin.
+    - name: Pack SharpAstro.DIR.Debug twin
       run: dotnet pack src/DIR.Lib/DIR.Lib.csproj -c Debug -p:DebugTwin=true -p:GeneratePackageOnBuild=false -p:Version=${VERSION_PREFIX}${VERSION_REV}${VERSION_SUFFIX}${VERSION_HASH} -p:FileVersion=${VERSION_PREFIX}.${VERSION_REV} -p:ContinuousIntegrationBuild=true -o artifacts/debug-twin
     # Proves a Debug consumer compiles against the twin (it references DebugInspectorCore). The version
     # is the stamped one without the +sha build metadata (NuGet ignores it when matching, checked by hand,
     # so a plain reference is enough). A preview build keeps its -pr<N> suffix here, since the suffix is
     # part of the package's identity and the check restores exactly that version.
-    - name: Check DIR.Lib.Debug twin
+    - name: Check SharpAstro.DIR.Debug twin
       run: dotnet build tools/debug-twin-check/DebugTwinCheck.csproj -c Debug -p:DirLibDebugVersion=${VERSION_PREFIX}${VERSION_REV}${VERSION_SUFFIX}
     # The Test step runs before the twin exists, so the test that opens the twin skipped there. Run it again
     # now that artifacts/debug-twin holds one; with the variable set, finding no twin fails instead of skipping.
-    - name: Test the DIR.Lib.Debug twin's targets file
+    - name: Test the SharpAstro.DIR.Debug twin's targets file
       env:
         DIR_LIB_REQUIRE_DEBUG_TWIN: 1
       run: dotnet test --project src/DIR.Lib.Tests -c $BUILD_CONF --no-build --filter-method "*DebugTwinNupkg_CarriesItsOwnNamedTargets" --minimum-expected-tests 1
