@@ -155,4 +155,61 @@ public class LayoutNarrowFormTests
         TextOf(a[0]).ShouldBe(FullText);
         ReferenceEquals(a[0].Node, plain).ShouldBeTrue();
     }
+
+    // ---- a narrow form of another height than the full one (#422) ----
+
+    /// <summary>One row of 20 at 110 wide; two rows, 42 high, in less.</summary>
+    private static Layout.Node OneRowOrTwo()
+        => Layout.Builder.Text(FullText).HFixed(20).OrWhenNarrow(Layout.Builder.VStack(
+            Layout.Builder.Text("Hello").HFixed(20), Layout.Builder.Text("world").HFixed(20)).WithGap(2));
+
+    private static Rect<int> BoundsOf(Layout.ArrangedNode<int>[] arranged, string text) => arranged.Single(a => a.Node is Layout.Node.Leaf { Content: Layout.Content.Text t } && t.Value == text).Bounds;
+
+    /// <param name="end">The row puts its children at its end; else in its middle.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARowPlacesANarrowedChildByTheHeightItDraws(bool end)
+    {
+        Layout.Node row = new Layout.Node.Stack([OneRowOrTwo(), Layout.Builder.Text("ab").HFixed(10)])
+        {
+            Axis = Layout.Axis.Horizontal, CrossAlign = end ? Layout.CrossAlign.End : Layout.CrossAlign.Center,
+        };
+        var a = ArrangeInt(Layout.Builder.VStack(row, Layout.Builder.Text("next").HFixed(10)), new PxCtx(), 80);
+
+        // The row is as high as the two rows, so they start at its top and the next line is under them.
+        BoundsOf(a, "Hello").Y.ShouldBe(0);
+        BoundsOf(a, "world").Bottom.ShouldBe(42);
+        BoundsOf(a, "next").Y.ShouldBe(42);
+        BoundsOf(a, "ab").Y.ShouldBe(end ? 32 : 16, "the shorter one keeps its place in the row");
+    }
+
+    [Fact]
+    public void AColumnGivesANarrowedChildTheHeightItDraws()
+    {
+        var a = ArrangeInt(Layout.Builder.VStack(OneRowOrTwo(), Layout.Builder.Text("next").HFixed(10)), new PxCtx(), 80);
+
+        BoundsOf(a, "world").Bottom.ShouldBe(42);
+        BoundsOf(a, "next").Y.ShouldBe(42, "the next line starts under both rows");
+    }
+
+    [Fact]
+    public void AFlowsLineIsAsHighAsANarrowedItemDraws()
+    {
+        var flow = Layout.Builder.WrapH(OneRowOrTwo(), Layout.Builder.Text("next").HFixed(10));
+        var a = ArrangeInt(Layout.Builder.VStack(flow, Layout.Builder.Text("below").HFixed(10)), new PxCtx(), 80);
+
+        BoundsOf(a, "world").Bottom.ShouldBe(42);
+        BoundsOf(a, "next").Y.ShouldBeOneOf(0, 42);
+        BoundsOf(a, "below").Y.ShouldBeGreaterThanOrEqualTo(42);
+    }
+
+    [Fact]
+    public void AChildWhoseFullFormFitsIsPlacedByItsFullForm()
+    {
+        var a = ArrangeInt(Layout.Builder.VStack(OneRowOrTwo(), Layout.Builder.Text("next").HFixed(10)), new PxCtx(), 110);
+
+        BoundsOf(a, FullText).Height.ShouldBe(20);
+        BoundsOf(a, "next").Y.ShouldBe(20);
+    }
 }
