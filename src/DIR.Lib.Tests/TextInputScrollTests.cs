@@ -227,4 +227,71 @@ public class TextInputScrollTests
             renderer.ClipDepth.ShouldBe(0, "a field that leaves a clip pushed clips everything painted after it");
         }
     }
+
+    // ---- A field without the keyboard (#421) ----
+
+    /// <summary>Draws a run as a block of its colour, as long as the run, and counts what is measured.</summary>
+    private sealed class InkRenderer(uint w, uint h) : RgbaImageRenderer(w, h)
+    {
+        public int Measured { get; private set; }
+
+        public override (float Width, float Height) MeasureText(ReadOnlySpan<char> text, string fontFamily, float fontSize)
+        {
+            Measured++;
+            return (text.Length * fontSize * 0.5f, fontSize);
+        }
+
+        public override void DrawText(ReadOnlySpan<char> text, string fontFamily, float fontSize,
+            RGBAColor32 fontColor, in RectInt layout,
+            TextAlign horizAlignment = TextAlign.Center, TextAlign vertAlignment = TextAlign.Near)
+            => FillRectangle(new RectInt(
+                new PointInt(layout.UpperLeft.X + (int)(text.Length * fontSize * 0.5f), layout.UpperLeft.Y + 16), new PointInt(layout.UpperLeft.X, layout.UpperLeft.Y + 8)), fontColor);
+
+        /// <summary>The columns right of the field that hold anything.</summary>
+        public int InkedRightOf(int column)
+        {
+            var inked = 0;
+            for (var x = column; x < (int)Width; x++)
+            {
+                for (var y = 0; y < (int)Height; y++)
+                {
+                    if (Surface.Pixels[((y * (int)Width) + x) * 4 + 3] != 0)
+                    {
+                        inked++;
+                        break;
+                    }
+                }
+            }
+            return inked;
+        }
+    }
+
+    private static InkRenderer PaintIdle(TextInputState state, int times = 1)
+    {
+        var renderer = new InkRenderer(400, 40);
+        for (var i = 0; i < times; i++)
+        {
+            TextInputRenderer.Render(renderer, state, FieldX, FieldY, FieldW, FieldH, "font.ttf", FontSize);
+        }
+        return renderer;
+    }
+
+    [Fact]
+    public void AnIdleFieldsLongValueStaysInsideTheBox()
+        => PaintIdle(new TextInputState { Text = LongValue }).InkedRightOf(FieldX + FieldW + 1).ShouldBe(0);
+
+    [Fact]
+    public void AnIdleFieldsLongPlaceholderStaysInsideTheBox()
+        => PaintIdle(new TextInputState { Placeholder = LongValue }).InkedRightOf(FieldX + FieldW + 1).ShouldBe(0);
+
+    [Fact]
+    public void AnIdleFieldIsMeasuredOncePerChangedText()
+    {
+        var state = new TextInputState { Text = LongValue };
+        PaintIdle(state, times: 5).Measured.ShouldBe(1, "it draws every frame and asks once");
+
+        state.Text = "short";
+        PaintIdle(state, times: 5).Measured.ShouldBe(1, "another text is another question");
+        PaintIdle(state, times: 5).Measured.ShouldBe(0);
+    }
 }

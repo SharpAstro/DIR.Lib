@@ -9,6 +9,19 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.3
+
+Two places where a control was drawn over its neighbour. No API change; a layout that was right stays as it was.
+
+- **A child in its narrow form is placed by the height it draws (#422).** A parent read a child's height off its full form, also when the
+  room it gave the child made it draw its `NarrowForm`. A segmented bar with `wrap: true` in a centred `HStack` was placed as if it were one row
+  high, so its second row came out over the line below, and in a `VStack` the next child started under the first row. Now an `HStack`, a
+  `VStack` and a wrap read the height of the form drawn at the width the child is given. The width is still read off the full form (or
+  the `CellForm` on a cell grid), since the width is what decides the form.
+- **A text field without the keyboard keeps its text inside the box (#421).** Only a focused field clipped, so a value or a placeholder
+  longer than its field ran out over whatever was beside it. It is now cut at the box's edge, showing its start. The text is measured
+  when it, the face or the size changes, not once a frame.
+
 ## 12.2
 
 - **Bare addresses are links (#419).** `MarkdownInlineVisitor.Parse` turns a bare `http://`, `https://` or `www.` address

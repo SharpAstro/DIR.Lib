@@ -679,7 +679,8 @@ public static class Engine
         for (var i = 0; eligible && i < children.Length; i++)
         {
             var child = children[i];
-            eligible = !child.Separator && child.CollapseThreshold <= 0f && !MainSizing(axis, child, ctx).IsStar;
+            eligible = !child.Separator && child.CollapseThreshold <= 0f && !MainSizing(axis, child, ctx).IsStar
+                && !(axis == Axis.Vertical && child.NarrowForm is { Height.IsStar: true });
         }
 
         if (!eligible)
@@ -715,7 +716,8 @@ public static class Engine
                 continue;
             }
 
-            var sizing = MainSizing(axis, child, ctx);
+            var form = MainForm(child, axis, availSize, ctx);
+            var sizing = SizingOn(axis, form);
             if (forMeasure)
             {
                 // As MeasureStack takes a child unkept: a Fixed child measured at its extent, an Auto one at the whole
@@ -724,7 +726,7 @@ public static class Engine
                 T measureMain;
                 if (sizing.IsFixed)
                 {
-                    size = Measure(child, Compose(axis, Extent(ctx, SizedForm(child, ctx), sizing.Value, axis, ExtentKind.Fixed), crossAvail), ctx);
+                    size = Measure(child, Compose(axis, Extent(ctx, form, sizing.Value, axis, ExtentKind.Fixed), crossAvail), ctx);
                     measureMain = MainOf(axis, size);
                 }
                 else
@@ -742,7 +744,7 @@ public static class Engine
             }
 
             var main = sizing.IsFixed
-                ? Extent(ctx, SizedForm(child, ctx), sizing.Value, axis, ExtentKind.Fixed)
+                ? Extent(ctx, form, sizing.Value, axis, ExtentKind.Fixed)
                 : Clamp(MainOf(axis, Measure(child, availSize, ctx)), sizing, ctx, axis);
 
             pass.Mains[i] = main;
@@ -1038,10 +1040,11 @@ public static class Engine
                 continue;
             }
 
-            var crossSizing = CrossSizing(axis, children[i], ctx);
+            var crossForm = FormAt(children[i], CrossAxis(axis), mains[i], crossAvail, ctx);
+            var crossSizing = SizingOn(CrossAxis(axis), crossForm);
             var cross = crossSizing.Kind switch
             {
-                SizeKind.Fixed => Extent(ctx, SizedForm(children[i], ctx), crossSizing.Value, CrossAxis(axis), ExtentKind.Fixed),
+                SizeKind.Fixed => Extent(ctx, crossForm, crossSizing.Value, CrossAxis(axis), ExtentKind.Fixed),
                 SizeKind.Star when !crossSizing.UpToContent => crossAvail,     // stretch to fill cross axis
                 // Auto, and a content-capped Star: its content at the main extent it was given, never more than the
                 // axis holds. Measured at the stack's whole main, a wrapping text asked for fewer lines than it takes.
@@ -1157,6 +1160,7 @@ public static class Engine
         List<float>? cappedWeights = null;
         List<T>? cappedContent = null;
         var usedMain = T.Zero;
+        var forms = MainForms(children, axis, availSize, ctx);
         for (var i = 0; i < n; i++)
         {
             if (!included[i])
@@ -1165,7 +1169,7 @@ public static class Engine
                 continue;
             }
 
-            var sizing = MainSizing(axis, children[i], ctx);
+            var sizing = SizingOn(axis, forms[i]);
             if (sizing.IsStar && sizing.UpToContent)
             {
                 // Its cap is what an Auto child here would get: the measure, Min/Max clamps included.
@@ -1191,7 +1195,7 @@ public static class Engine
             T size;
             if (sizing.IsFixed)
             {
-                size = Extent(ctx, SizedForm(children[i], ctx), sizing.Value, axis, ExtentKind.Fixed);
+                size = Extent(ctx, forms[i], sizing.Value, axis, ExtentKind.Fixed);
             }
             else
             {
@@ -1223,21 +1227,21 @@ public static class Engine
             var plainFloors = T.Zero;
             foreach (var i in starIndices)
             {
-                var min = MainSizing(axis, children[i], ctx).Min;
+                var min = SizingOn(axis, forms[i]).Min;
                 if (min > 0f)
                 {
                     plainFloors += ToSurfaceOn(ctx, min, axis);
                 }
             }
 
-            var taken = DistributeContentCappedStars(Max(T.Zero, leftover - plainFloors), children, axis,
+            var taken = DistributeContentCappedStars(Max(T.Zero, leftover - plainFloors), forms, axis,
                 cappedIndices, cappedWeights!, cappedContent!, ctx, mains);
             leftover = Max(T.Zero, leftover - taken);
         }
 
         if (starIndices.Count > 0)
         {
-            DistributeStars(leftover, children, axis, starIndices, starWeights, ctx, mains);
+            DistributeStars(leftover, forms, axis, starIndices, starWeights, ctx, mains);
         }
     }
 
@@ -1250,7 +1254,7 @@ public static class Engine
     /// when they overshoot -- so freezing one never invalidates another, and each pass freezes at least one
     /// Star: at most count passes. Floors that do not fit hold and overflow, as a min-clamped Star does.
     /// </summary>
-    private static T DistributeContentCappedStars<T>(T pool, ImmutableArray<Node> children, Axis axis,
+    private static T DistributeContentCappedStars<T>(T pool, ImmutableArray<Node> forms, Axis axis,
         List<int> indices, List<float> weights, List<T> content, IMeasureContext<T> ctx, T[] mains)
         where T : INumber<T>
     {
@@ -1258,7 +1262,7 @@ public static class Engine
         var floors = new T[count];
         for (var s = 0; s < count; s++)
         {
-            var min = MainSizing(axis, children[indices[s]], ctx).Min;
+            var min = SizingOn(axis, forms[indices[s]]).Min;
             // A floor above the content is the content: Min/Max were already applied to the measure.
             floors[s] = min > 0f ? Min(ToSurfaceOn(ctx, min, axis), content[s]) : T.Zero;
         }
@@ -1340,14 +1344,14 @@ public static class Engine
     /// columns (stars capped at their width, collapsing below it) dropped where they used to keep their width.
     /// Freezing every violator keeps a capped star at its cap; only the space nobody was given moves.
     /// </remarks>
-    private static void DistributeStars<T>(T leftover, ImmutableArray<Node> children, Axis axis,
+    private static void DistributeStars<T>(T leftover, ImmutableArray<Node> forms, Axis axis,
         List<int> starIndices, List<float> starWeights, IMeasureContext<T> ctx, T[] mains) where T : INumber<T>
     {
         var count = starIndices.Count;
         var anyClamp = false;
         for (var s = 0; s < count; s++)
         {
-            if (MainSizing(axis, children[starIndices[s]], ctx).HasClamp)
+            if (SizingOn(axis, forms[starIndices[s]]).HasClamp)
             {
                 anyClamp = true;
                 break;
@@ -1387,7 +1391,7 @@ public static class Engine
 
             if (activeSlots.Count == 0)
             {
-                GiveLeftoverToFloors(remaining, children, axis, starIndices, starWeights, atFloor, ctx, mains);
+                GiveLeftoverToFloors(remaining, forms, axis, starIndices, starWeights, atFloor, ctx, mains);
                 return;
             }
 
@@ -1396,7 +1400,7 @@ public static class Engine
             for (var a = 0; a < activeSlots.Count; a++)
             {
                 var s = activeSlots[a];
-                var clamped = Clamp(shares[a], MainSizing(axis, children[starIndices[s]], ctx), ctx, axis);
+                var clamped = Clamp(shares[a], SizingOn(axis, forms[starIndices[s]]), ctx, axis);
                 if (clamped != shares[a])
                 {
                     mains[starIndices[s]] = clamped;
@@ -1421,7 +1425,7 @@ public static class Engine
 
     // Every star has frozen and space is left: what the caps gave back goes to the stars frozen at their floor, by
     // weight, each held to its Max (a star at its Max takes no more, and what it leaves goes round the others).
-    private static void GiveLeftoverToFloors<T>(T remaining, ImmutableArray<Node> children, Axis axis,
+    private static void GiveLeftoverToFloors<T>(T remaining, ImmutableArray<Node> forms, Axis axis,
         List<int> starIndices, List<float> starWeights, bool[] atFloor, IMeasureContext<T> ctx, T[] mains) where T : INumber<T>
     {
         var growing = new List<int>();
@@ -1447,7 +1451,7 @@ public static class Engine
             {
                 var index = starIndices[growing[g]];
                 var grown = mains[index] + shares[g];
-                var held = Clamp(grown, MainSizing(axis, children[index], ctx), ctx, axis);
+                var held = Clamp(grown, SizingOn(axis, forms[index]), ctx, axis);
                 remaining -= held - mains[index];
                 mains[index] = held;
                 if (held < grown)
@@ -1587,7 +1591,7 @@ public static class Engine
         void PlaceTrailing(T lineCrossExtent, T crossPos)
         {
             var t = trailing!;
-            var tCrossSizing = CrossSizing(axis, t, ctx);
+            var tCrossSizing = SizingOn(CrossAxis(axis), FormAt(t, CrossAxis(axis), trailMain, lineCrossExtent, ctx));
             var tc = tCrossSizing.IsStar ? Clamp(lineCrossExtent, tCrossSizing, ctx, CrossAxis(axis)) : trailCross;
             var mainOrigin0 = axis == Axis.Horizontal ? inner.X : inner.Y;
             var mainPos = Max(mainOrigin0, mainOrigin0 + mainAvail - trailMain);
@@ -1675,7 +1679,7 @@ public static class Engine
             for (var i = lineStart; i < lineEnd; i++)
             {
                 // A Star cross stretches to the line's extent; everything else keeps its natural cross.
-                var crossSizing = CrossSizing(axis, children[i], ctx);
+                var crossSizing = SizingOn(CrossAxis(axis), FormAt(children[i], CrossAxis(axis), childMains[i], lineCross, ctx));
                 var cross = crossSizing.IsStar ? Clamp(lineCross, crossSizing, ctx, CrossAxis(axis)) : childCrosses[i];
                 var child = clamped[i] ?? children[i];
                 var childMain = childMains[i];
@@ -1903,7 +1907,7 @@ public static class Engine
 
             // Star main contributes nothing to the natural size — it only claims leftover at arrange time.
             // A content-capped Star does: its content is the size it asks for while there is room.
-            var mainSizing = MainSizing(axis, child, ctx);
+            var mainSizing = SizingOn(axis, MainForm(child, axis, available, ctx));
             if (!mainSizing.IsStar || mainSizing.UpToContent)
             {
                 main += MainOf(axis, measured[i] ?? size);
@@ -2091,13 +2095,15 @@ public static class Engine
         IMeasureContext<T> ctx) where T : INumber<T>
     {
         var measured = Measure(child, available, ctx);
-        var mainSizing = MainSizing(axis, child, ctx);
+        var mainForm = MainForm(child, axis, available, ctx);
+        var mainSizing = SizingOn(axis, mainForm);
         var main = mainSizing.IsFixed
-            ? Extent(ctx, SizedForm(child, ctx), mainSizing.Value, axis, ExtentKind.Fixed)
+            ? Extent(ctx, mainForm, mainSizing.Value, axis, ExtentKind.Fixed)
             : Clamp(MainOf(axis, measured), mainSizing, ctx, axis);
-        var crossSizing = CrossSizing(axis, child, ctx);
+        var crossForm = FormAt(child, CrossAxis(axis), main, CrossOf(axis, available), ctx);
+        var crossSizing = SizingOn(CrossAxis(axis), crossForm);
         var cross = crossSizing.IsFixed
-            ? Extent(ctx, SizedForm(child, ctx), crossSizing.Value, CrossAxis(axis), ExtentKind.Fixed)
+            ? Extent(ctx, crossForm, crossSizing.Value, CrossAxis(axis), ExtentKind.Fixed)
             : Clamp(CrossOf(axis, measured), crossSizing, ctx, CrossAxis(axis));
         return (main, cross);
     }
@@ -2318,16 +2324,54 @@ public static class Engine
     private static Node SizedForm<T>(Node node, IMeasureContext<T> ctx) where T : INumber<T>
         => node.CellForm is { } cell && ctx.IsCellGrid ? cell : node;
 
+    /// <summary>
+    /// The form a parent reads a child's extent on <paramref name="read"/> from. For the HEIGHT that is the form <see cref="TryNarrow"/>
+    /// picks at the width the child is given, the one that will be drawn: a bar that wraps onto two rows is as high as both, and read off
+    /// its one-row form it was placed as if it were half of it, over the next line (#422). For the width it is <see cref="SizedForm"/>:
+    /// the width decides the form, so the form cannot decide the width.
+    /// </summary>
+    private static Node FormAt<T>(Node node, Axis read, T width, T height, IMeasureContext<T> ctx) where T : INumber<T>
+        => read == Axis.Vertical && TryNarrow(node, width, height, ctx, out var form) ? form : SizedForm(node, ctx);
+
+    /// <summary>The form a stack's child is read by along the stack's own axis (<see cref="FormAt"/>): in a column, at the width the column gives it.</summary>
+    private static Node MainForm<T>(Node child, Axis axis, Size<T> available, IMeasureContext<T> ctx) where T : INumber<T>
+    {
+        if (axis != Axis.Vertical || (child.NarrowForm is null && child.CellForm is null))
+        {
+            return SizedForm(child, ctx);
+        }
+
+        var sized = SizedForm(child, ctx);
+        var width = sized.Width.IsFixed
+            ? Extent(ctx, sized, sized.Width.Value, Axis.Horizontal, ExtentKind.Fixed)
+            : Clamp(available.Width, sized.Width, ctx, Axis.Horizontal);
+        return FormAt(child, Axis.Vertical, width, available.Height, ctx);
+    }
+
+    /// <summary>Every child's <see cref="MainForm"/>; the children themselves, with nothing allocated, where none has another form.</summary>
+    private static ImmutableArray<Node> MainForms<T>(ImmutableArray<Node> children, Axis axis, Size<T> available, IMeasureContext<T> ctx) where T : INumber<T>
+    {
+        ImmutableArray<Node>.Builder? forms = null;
+        for (var i = 0; i < children.Length; i++)
+        {
+            var form = MainForm(children[i], axis, available, ctx);
+            if (!ReferenceEquals(form, children[i]))
+            {
+                forms ??= children.ToBuilder();
+                forms[i] = form;
+            }
+        }
+
+        return forms?.MoveToImmutable() ?? children;
+    }
+
+    /// <summary>The sizing of a form already chosen (<see cref="FormAt"/>) on one axis.</summary>
+    private static Sizing SizingOn(Axis axis, Node form) => axis == Axis.Vertical ? form.Height : form.Width;
+
     private static Sizing MainSizing<T>(Axis axis, Node node, IMeasureContext<T> ctx) where T : INumber<T>
     {
         node = SizedForm(node, ctx);
         return axis == Axis.Vertical ? node.Height : node.Width;
-    }
-
-    private static Sizing CrossSizing<T>(Axis axis, Node node, IMeasureContext<T> ctx) where T : INumber<T>
-    {
-        node = SizedForm(node, ctx);
-        return axis == Axis.Vertical ? node.Width : node.Height;
     }
 
     private static T MainOf<T>(Axis axis, Size<T> size) where T : INumber<T>
