@@ -151,6 +151,37 @@ public class MarkdownAutolinkTests
         links.ShouldBe(["https://x.com/b=https://x.com/b"]);
     }
 
+    [Theory]
+    [InlineData("see [see https://x.com/[a and more](https://y.com)", "https://y.com")]
+    [InlineData("[a $[$ https://x.com](https://y.com)", "https://y.com")]
+    [InlineData("![$[$ https://x.com](https://y.com)", null)]
+    public void AnAddressInALabelTakenLateIsNotALink(string source, string? target)
+    {
+        var links = new List<MdLink>();
+        Collect(Blocks.Parse(source), links);
+        links.Count(l => l.IsAutolink).ShouldBe(0);
+        links.Select(l => l.Url).ShouldBe(target is null ? [] : [target]);
+    }
+
+    [Theory]
+    [InlineData("a1https://x.com")]
+    [InlineData("a.https://x.com")]
+    [InlineData("a-https://x.com")]
+    [InlineData("a#https://x.com")]
+    [InlineData("a%https://x.com")]
+    [InlineData("a=https://x.com")]
+    [InlineData("a&https://x.com")]
+    [InlineData("1www.x.com")]
+    public void ACharacterBeforeAnAddressThatMakesItText(string source) =>
+        Autolinks(source).ShouldBeEmpty();
+
+    [Theory]
+    [InlineData("https://x.com/a<b", "https://x.com/a=https://x.com/a")]
+    [InlineData("https://x.com/a>b", "https://x.com/a=https://x.com/a")]
+    [InlineData("https://x.com/a`b`", "https://x.com/a=https://x.com/a")]
+    public void AnAddressEndsAtAngleBracketOrBacktick(string source, string expected) =>
+        Autolinks(source).ShouldBe([expected]);
+
     [Fact]
     public void ABareAddressAndALinkAreOneLinkEach()
     {
@@ -164,6 +195,10 @@ public class MarkdownAutolinkTests
     [InlineData("(http://_x/")]
     [InlineData("https://x.com/a)) ")]
     [InlineData("www.a.b.c.d.e_f.g ")]
+    [InlineData("www._")]
+    [InlineData("_www.")]
+    [InlineData("www.a_")]
+    [InlineData("www.x_www.")]
     public void ManyAddressesParseInLinearTime(string unit)
     {
         var parser = new MarkdownInlineVisitor();
