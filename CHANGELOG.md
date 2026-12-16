@@ -14,7 +14,7 @@ changed and why.
 - **Bare addresses are links (#419).** `MarkdownInlineVisitor.Parse` turns a bare `http://`, `https://` or `www.` address
   in Markdown text into an `MdLink` (GFM extended autolinks), so an app no longer rewrites its Markdown first. The rules,
   in short: the address starts after the start of the text or any character but a letter, digit or one of `/ . - # @ % = & <`
-  (so `<https://x>` stays text); the host is segments of letters, digits, `-` and `_` joined by periods, with no `_` in the
+  (so `<https://x>` stays text); the host is segments of ASCII letters, digits, `-` and `_` joined by periods, with no `_` in the
   last two (`www.` needs one more segment, `http://localhost:8080` needs none); the address runs to whitespace, `<`, `>`, a
   backtick or an unmatched `]`, and then loses trailing `. , ; : ! ? * _ ~ ' "`, a trailing backslash, an entity such as
   `&amp;`, and a `)` only while the address has more `)` than `(`. Never inside code, math, or a link or image label.

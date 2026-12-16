@@ -291,6 +291,17 @@ public sealed class MarkdownInlineVisitor : MarkdownInline.IVisitor<object>
                         }
                         var (at, image) = open[^1];
                         open.RemoveAt(open.Count - 1);
+                        // A link or image label holds no autolink, so an
+                        // address found inside this bracket before its tail
+                        // was seen is text again: stand-ins, no marks.
+                        if (hasTail && s[i + 1] == '(')
+                            while (addresses is { Count: > 0 } && addresses[^1].Start > at)
+                            {
+                                var (aStart, aEnd) = addresses[^1];
+                                addresses.RemoveAt(addresses.Count - 1);
+                                for (int k = aStart; k < aEnd; k++)
+                                    if (StandIn(s[k]) is var sub && sub != s[k]) Mark(k, sub);
+                            }
                         // An image needs `](url)`. Closed any other way, its
                         // `!` is text and its `[` a plain bracket, which
                         // pairs with this `]` just the same.
@@ -311,9 +322,14 @@ public sealed class MarkdownInlineVisitor : MarkdownInline.IVisitor<object>
 
         // End (exclusive) of the bare address starting at `at`, or 0 when
         // none does. The host is checked before the rest is read, so many
-        // failing candidates in one long token cost a host each, and a
-        // candidate needs a letter or digit-free character before it, which
-        // keeps each host from being read from inside another.
+        // failing candidates in one long token cost a host each. The
+        // character before a candidate may not be a letter or a digit, but it
+        // may be `_`, which is also a host character: so several `www.` can
+        // start inside one host run (`www._www._`). The run is read once, and
+        // every later candidate in it is answered from what that read kept
+        // (its end and where its last dots, empty segment and `_` are).
+        int runFrom = -1, runBound = -1, runEnd = 0, runHostEnd = 0, runLastDot = -1, runPrevDot = -1, runEmptyDot = -1, runUnderscore = -1;
+
         int FindAddress(int at, int bound)
         {
             if (at > 0 && s[at - 1] is var before
@@ -326,26 +342,35 @@ public sealed class MarkdownInlineVisitor : MarkdownInline.IVisitor<object>
             else return 0;
 
             // Segments of letters, digits, - and _ separated by periods.
-            int j = hostStart;
-            while (j < bound && (char.IsAsciiLetterOrDigit(s[j]) || s[j] is '-' or '_' or '.')) j++;
-            steps += j - at;
-            int hostEnd = j;
-            while (hostEnd > hostStart && s[hostEnd - 1] == '.') hostEnd--;   // a trailing period is not the host's
-            if (hostEnd == hostStart) return 0;
-            int segments = 0, segStart = hostStart, lastStart = hostStart, prevStart = hostStart;
-            for (int k = hostStart; k <= hostEnd; k++)
+            if (!(runFrom >= 0 && runBound == bound && hostStart >= runFrom && hostStart < runEnd))
             {
-                if (k < hostEnd && s[k] != '.') continue;
-                if (k == segStart) return 0;   // empty segment
-                segments++;
-                prevStart = lastStart;
-                lastStart = segStart;
-                segStart = k + 1;
+                int run = hostStart;
+                while (run < bound && (char.IsAsciiLetterOrDigit(s[run]) || s[run] is '-' or '_' or '.')) run++;
+                steps += run - at;
+                runFrom = hostStart; runBound = bound; runEnd = run;
+                int he = run;
+                while (he > hostStart && s[he - 1] == '.') he--;   // a trailing period is not the host's
+                runHostEnd = he;
+                runLastDot = runPrevDot = runEmptyDot = runUnderscore = -1;
+                for (int k = hostStart; k < he; k++)
+                {
+                    if (s[k] == '_') runUnderscore = k;
+                    else if (s[k] == '.')
+                    {
+                        if (k > hostStart && s[k - 1] == '.') runEmptyDot = k;
+                        runPrevDot = runLastDot;
+                        runLastDot = k;
+                    }
+                }
             }
+            int j = runEnd, hostEnd = runHostEnd;
+            if (hostEnd <= hostStart) return 0;
+            if (s[hostStart] == '.' || runEmptyDot > hostStart) return 0;   // empty segment
+            int segments = runLastDot >= hostStart ? 2 : 1;
             if (segments < minSegments) return 0;
             // No _ in the last two segments.
-            for (int k = segments >= 2 ? prevStart : lastStart; k < hostEnd; k++)
-                if (s[k] == '_') return 0;
+            int twoBack = segments >= 2 ? (runPrevDot >= hostStart ? runPrevDot + 1 : hostStart) : hostStart;
+            if (runUnderscore >= twoBack) return 0;
 
             // The rest, in one scan.
             int end = j, brackets = 0, opens = 0, closes = 0;   // the host holds no bracket or parenthesis
@@ -380,6 +405,17 @@ public sealed class MarkdownInlineVisitor : MarkdownInline.IVisitor<object>
             }
             return end > hostStart ? end : 0;
         }
+
+        static char StandIn(char c) => c switch
+        {
+            '*' => AddressStar,
+            '[' => UnpairedBracket,
+            ']' => UnpairedCloseBracket,
+            '$' => UnpairedDollar,
+            '\\' => UnpairedBackslash,
+            '!' => UnpairedBang,
+            _ => c,
+        };
 
         // The list is passed in, rather than read from the local, so no null-forgiving `!` is needed.
         void MarkTextDollars(List<int> dollars)
@@ -480,16 +516,7 @@ public sealed class MarkdownInlineVisitor : MarkdownInline.IVisitor<object>
         {
             sb.Append(text, from, start - from).Append(AddressBegin);
             for (int k = start; k < end; k++)
-                sb.Append(text[k] switch
-                {
-                    '*' => AddressStar,
-                    '[' => UnpairedBracket,
-                    ']' => UnpairedCloseBracket,
-                    '$' => UnpairedDollar,
-                    '\\' => UnpairedBackslash,
-                    '!' => UnpairedBang,
-                    var c => c,
-                });
+                sb.Append(StandIn(text[k]));
             sb.Append(AddressEnd);
             from = end;
         }
