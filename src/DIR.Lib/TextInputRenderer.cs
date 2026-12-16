@@ -425,21 +425,8 @@ public static class TextInputRenderer
             string? cutText = null;
             if (width > textW)
             {
-                const string Ellipsis = "\u2026";
-                int lo = 0, hi = displayText.Length - 1;
-                while (lo < hi)
-                {
-                    var mid = (lo + hi + 1) / 2;
-                    if (Measure(string.Concat(displayText.AsSpan(0, mid), Ellipsis)) <= textW)
-                    {
-                        lo = mid;
-                    }
-                    else
-                    {
-                        hi = mid - 1;
-                    }
-                }
-                cutText = string.Concat(displayText.AsSpan(0, lo), Ellipsis);
+                // The one trim every text cut uses (TextFit), so this field cannot cut at a different length.
+                cutText = TextFit.TrimToWidth(renderer, displayText, fontFamily, fallback, fontSize, textW, TextTrim.End);
             }
             state.IdleWidth = (displayText, fontFamily, fontSize, fallback, textW, width, cutText);
             return (width, cutText);
