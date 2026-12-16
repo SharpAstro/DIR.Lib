@@ -9,6 +9,24 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.2
+
+- **Bare addresses are links (#419).** `MarkdownInlineVisitor.Parse` turns a bare `http://`, `https://` or `www.` address
+  in Markdown text into an `MdLink` (GFM extended autolinks), so an app no longer rewrites its Markdown first. The rules,
+  in short: the address starts after the start of the text or any character but a letter, digit or one of `/ . - # @ % = & <`
+  (so `<https://x>` stays text); the host is segments of letters, digits, `-` and `_` joined by periods, with no `_` in the
+  last two (`www.` needs one more segment, `http://localhost:8080` needs none); the address runs to whitespace, `<`, `>`, a
+  backtick or an unmatched `]`, and then loses trailing `. , ; : ! ? * _ ~ ' "`, a trailing backslash, an entity such as
+  `&amp;`, and a `)` only while the address has more `)` than `(`. Never inside code, math, or a link or image label.
+  The grammar is unchanged and the pairing pass stays linear.
+- **`MdLink.IsAutolink`** (init-only, false by default, so the constructor and `Deconstruct` keep their shape): true for such
+  a link; its label is the address as written and its `Url` the same, with `http://` put in front for `www.`.
+- **Pointer cursor.** Every Markdown link leaf that has an `OnLink` now shows `CursorKind.Pointer`; one with no `OnLink`
+  keeps no hit and no cursor.
+- **For consumers.** Every `Builder.Markdown` surface gains links with no change. Console.Lib prints ` (url)` after a link,
+  so it should skip that for `IsAutolink` (its own flight). pilot's `ChatLinks` links are unchanged, since a rewritten
+  address sits in a link label.
+
 ## 12.1
 
 - `SharpAstro.DIR` (and the `SharpAstro.DIR.*` packages) take `SharpAstro.Png` and `SharpAstro.Svg` 3.45 (were 3.42), so the library is tested against the decoders its consumers load. 3.43 to 3.45 are the Codecs releases for JPEG CMYK samples (`JpegDecoder.DecodeCmykTo`), JBIG2 one-symbol dictionaries and the JPEG 2000 progression orders (RLCP, RPCL, PCRL, CPRL), and a faster 9/7 decode. They changed no PNG, APNG or SVG decoding, so nothing here changes and no baseline moved.

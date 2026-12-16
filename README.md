@@ -268,7 +268,7 @@ TeX-style box model for rendering mathematical expressions. Each `Box` exposes W
 A LALR.CC-driven markdown + math-mode LaTeX pipeline. The math, markdown-inline, and markdown-block grammars (`grammars/*.lalr.yaml`) are compiled at build time by the `SharpAstro.LALR.CC` source generator into partial classes baked into this assembly — no runtime parser construction, AOT-clean.
 
 - **`MdAst`** — block & inline AST records (`MdParagraph`, `MdHeading`, `MdMathBlock`, `MdList`, `MdTable`, `MdInline`, …)
-- **`MarkdownBlockVisitor`** / **`MarkdownInlineVisitor`** — visitors over the generated grammars; produce the AST.
+- **`MarkdownBlockVisitor`** / **`MarkdownInlineVisitor`** — visitors over the generated grammars; produce the AST; the inline one also makes a bare `http(s)://` or `www.` address an `MdLink` with `IsAutolink` (GFM autolinks).
 - **`LatexUnicodeVisitor`** — math-mode LaTeX → Unicode (inline math: `$x^2$` → `x²`).
 - **`BoxBuildingVisitor`** — math-mode LaTeX → deferred `Box` builders (display math: `$$..$$` → `MathLayout` box tree → `BoxRasterizer`).
 - **`Mhchem`** — renders an mhchem `\ce{...}` body to Unicode (auto-subscripts, arrows, ion charges, …).
