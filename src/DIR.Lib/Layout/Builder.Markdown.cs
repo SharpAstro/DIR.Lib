@@ -34,7 +34,8 @@ public sealed record MarkdownStyle
     /// <summary>List bullets, table rules and a thematic break.</summary>
     public RGBAColor32 Muted { get; init; } = new(0x86, 0x89, 0x98, 0xff);
 
-    /// <summary>Opens a link's target; null leaves links as coloured text with nothing to click.</summary>
+    /// <summary>Opens a link's target, for a <c>[text](url)</c> link and for a bare <c>http://</c>, <c>https://</c> or <c>www.</c>
+    /// address in the text too (an autolink); the hand cursor shows over each. Null leaves links as coloured text with nothing to click.</summary>
     public Action<string>? OnLink { get; init; }
 
     /// <summary>
@@ -128,6 +129,10 @@ public static partial class Builder
     /// <para>
     /// Code is not re-wrapped: a fenced block's line is a line, cut where it does not fit, as a terminal would show it.
     /// Math is its Unicode rendering, inline and as a block; images are their alt text.
+    /// </para>
+    /// <para>
+    /// A bare <c>http://</c>, <c>https://</c> or <c>www.</c> address in the text is a link too (a GFM autolink, found by the
+    /// inline parser), opened through <see cref="MarkdownStyle.OnLink"/> like a <c>[text](url)</c> link.
     /// </para>
     /// </remarks>
     public static Node Markdown(string source, MarkdownStyle? style = null)
@@ -329,7 +334,7 @@ public static partial class Builder
             node = node.Mono();
         }
         return run.Url is { } url && style.OnLink is { } open
-            ? node.Clickable(new HitResult.LinkHit(url), _ => open(url))
+            ? node.Clickable(new HitResult.LinkHit(url), _ => open(url), CursorKind.Pointer)
             : node;
     }
 
