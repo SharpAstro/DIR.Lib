@@ -132,9 +132,12 @@ public class TextInputState
 
     /// <summary>
     /// The width of what the field shows while it is not focused, as last measured, and what it was measured for: a field draws every
-    /// frame and its text seldom changes, so it is measured once per changed text, face or size (<see cref="TextInputRenderer"/>).
+    /// frame and its text seldom changes, so it is measured once per changed text, face, size or room (<see cref="TextInputRenderer"/>).
     /// </summary>
-    internal (string Text, string FontFamily, float FontSize, FontFallbackResolver? Fallback, float Width)? IdleWidth { get; set; }
+    internal (string Text, string FontFamily, float FontSize, FontFallbackResolver? Fallback, float TextW, float Width, string? Cut)? IdleWidth { get; set; }
+
+    /// <summary>The whole value (or placeholder) of an unfocused field that was last painted cut short with an ellipsis, else null: the field's hover text. Null for a masked field.</summary>
+    internal string? IdleCutText { get; set; }
 
     /// <summary>Set to true when the user pressed Enter to commit the value.</summary>
     public bool IsCommitted { get; set; }
