@@ -297,10 +297,19 @@ public static class TextInputRenderer
         // field (#421). Asking every field on screen to measure that once a frame is a cost paid by the
         // fields that never needed it, so the answer is kept on the field until its text, face or size moves.
         var overflows = false;
+        string? idleCutText = null;
         if (!state.IsActive || textW <= 0)
         {
             state.ScrollOffsetPx = 0f;
-            overflows = displayText.Length > 0 && (textW <= 0 || IdleWidth() > textW);
+            overflows = displayText.Length > 0 && textW <= 0;
+            if (displayText.Length > 0 && textW > 0 && IdleWidth() is { Cut: { } cut })
+            {
+                // Never cut silently: the value ends in an ellipsis and the whole of it is the field's hover text.
+                // A masked field's value is bullets, so it has nothing to give on hover.
+                overflows = true;
+                idleCutText = state.IsMasked ? null : displayText;
+                displayText = cut;
+            }
         }
         else
         {
@@ -331,6 +340,7 @@ public static class TextInputRenderer
             }
         }
 
+        state.IdleCutText = idleCutText;
         var scroll = (int)MathF.Round(state.ScrollOffsetPx);
 
         // Clipped only while the value does not fit, so a field that fitted before draws byte-identically.
@@ -340,7 +350,9 @@ public static class TextInputRenderer
         var clipped = overflows;
         if (clipped)
         {
-            renderer.PushClip(new RectInt(new PointInt(textX + textW, y + height), new PointInt(textX, y)));
+            // A field with no room (textW <= 0) clips to nothing, on purpose: it shows no text, selection or caret, rather
+            // than painting over what is beside it.
+            renderer.PushClip(new RectInt(new PointInt(textX + Math.Max(textW, 0), y + height), new PointInt(textX, y)));
         }
 
         // Selection highlight, painted BEFORE the glyphs. Painted after them it is a fill OVER the run,
@@ -395,20 +407,42 @@ public static class TextInputRenderer
             ? fallback.Measure(renderer, visibleText[..chars], fontSize).Width
             : renderer.MeasureText(visibleText[..chars].AsSpan(), fontFamily, fontSize).Width;
 
-        // What an unfocused field shows, measured when that changed and read back otherwise.
-        float IdleWidth()
+        // What an unfocused field shows: its width, and when that does not fit the room the longest prefix that does,
+        // ending in an ellipsis. Measured when the text, face, size or room changed and read back otherwise.
+        (float Width, string? Cut) IdleWidth()
         {
             if (state.IdleWidth is { } kept && kept.Text == displayText && kept.FontFamily == fontFamily && kept.FontSize == fontSize
-                && ReferenceEquals(kept.Fallback, fallback))
+                && ReferenceEquals(kept.Fallback, fallback) && kept.TextW == textW)
             {
-                return kept.Width;
+                return (kept.Width, kept.Cut);
             }
 
-            var width = fallback is not null
-                ? fallback.Measure(renderer, displayText, fontSize).Width
-                : renderer.MeasureText(displayText.AsSpan(), fontFamily, fontSize).Width;
-            state.IdleWidth = (displayText, fontFamily, fontSize, fallback, width);
-            return width;
+            float Measure(string t) => fallback is not null
+                ? fallback.Measure(renderer, t, fontSize).Width
+                : renderer.MeasureText(t.AsSpan(), fontFamily, fontSize).Width;
+
+            var width = Measure(displayText);
+            string? cutText = null;
+            if (width > textW)
+            {
+                const string Ellipsis = "\u2026";
+                int lo = 0, hi = displayText.Length - 1;
+                while (lo < hi)
+                {
+                    var mid = (lo + hi + 1) / 2;
+                    if (Measure(string.Concat(displayText.AsSpan(0, mid), Ellipsis)) <= textW)
+                    {
+                        lo = mid;
+                    }
+                    else
+                    {
+                        hi = mid - 1;
+                    }
+                }
+                cutText = string.Concat(displayText.AsSpan(0, lo), Ellipsis);
+            }
+            state.IdleWidth = (displayText, fontFamily, fontSize, fallback, textW, width, cutText);
+            return (width, cutText);
         }
 
         // Where boundary `chars` lands ON SCREEN: the measurement above, moved by the scroll the paint

@@ -861,9 +861,14 @@ namespace DIR.Lib
             // separately by whatever happens to enclose it. The geometry travels with the hit so a click can
             // be resolved to a character without anyone re-deriving where the text began -- see
             // TextInputGeometry.
-            RegisterClickable(x, y, width, height,
+            // An unfocused field that ended its value in an ellipsis gives the whole of it as hover text.
+            RegisterClickable(new ClickableRegion(x, y, width, height,
                 new HitResult.TextInputHit(state, new TextInputGeometry(x, fontPath, fontSize, leadingRoom)),
-                cursor: CursorKind.Text, focusOnOpen: focusOnOpen);
+                null, CursorKind.Text)
+            {
+                FocusOnOpen = focusOnOpen,
+                Tooltip = state.IdleCutText,
+            });
         }
 
         /// <summary>

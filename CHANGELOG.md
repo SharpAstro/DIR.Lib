@@ -19,8 +19,7 @@ Two places where a control was drawn over its neighbour. No API change; a layout
   `VStack` and a wrap read the height of the form drawn at the width the child is given. The width is still read off the full form (or
   the `CellForm` on a cell grid), since the width is what decides the form.
 - **A text field without the keyboard keeps its text inside the box (#421).** Only a focused field clipped, so a value or a placeholder
-  longer than its field ran out over whatever was beside it. It is now cut at the box's edge, showing its start. The text is measured
-  when it, the face or the size changes, not once a frame.
+  longer than its field ran out over whatever was beside it. It now ends in an ellipsis where it is cut, showing its start, and the field offers the whole text as its hover text (a masked field offers none, its value being bullets). The width is measured when the text, the face, the size or the room changes, not once a frame. A field with no room at all (its box no wider than its padding) draws no text, selection or caret, rather than painting over its neighbour. Console.Lib's cell painter follows in its own flight.
 
 ## 12.2
 

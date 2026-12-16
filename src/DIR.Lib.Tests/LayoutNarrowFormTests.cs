@@ -200,7 +200,7 @@ public class LayoutNarrowFormTests
         var a = ArrangeInt(Layout.Builder.VStack(flow, Layout.Builder.Text("below").HFixed(10)), new PxCtx(), 80);
 
         BoundsOf(a, "world").Bottom.ShouldBe(42);
-        BoundsOf(a, "next").Y.ShouldBeOneOf(0, 42);
+        BoundsOf(a, "next").Y.ShouldBe(42, "the narrowed item fills the line, so next starts the second");
         BoundsOf(a, "below").Y.ShouldBeGreaterThanOrEqualTo(42);
     }
 

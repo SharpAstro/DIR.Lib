@@ -171,8 +171,11 @@ public static class Engine
     /// <summary>
     /// The one place <see cref="Node.CellForm"/> and <see cref="Node.NarrowForm"/> are decided, for Measure and Arrange alike: true (and the narrow
     /// node) when the node's full form, measured with no limit on the width, is wider than <paramref name="width"/>.
-    /// Note: the full form is measured on every Measure and Arrange of such a node (cached by the measure memo, so
-    /// about twice per pass); fine at today's sizes, worth revisiting if segmented controls grow large.
+    /// Note: this is reached from MeasureUncached and ArrangeNode and, through FormAt and MainForm, from the vertical-stack
+    /// main-extent resolution, MeasureStack's per-child MainForm, the wrap's cross form and ArrangeWrap's line loop. The full
+    /// form's body is measured at an unlimited width and is not memoised at the node's own level, so a narrow-form child costs
+    /// several full-form measures per pass (its children's measures are memoised); fine at today's sizes, worth revisiting if
+    /// segmented controls grow large.
     /// </summary>
     private static bool TryNarrow<T>(Node node, T width, T height, IMeasureContext<T> ctx, out Node narrow)
         where T : INumber<T>

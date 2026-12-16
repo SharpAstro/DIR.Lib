@@ -288,10 +288,82 @@ public class TextInputScrollTests
     public void AnIdleFieldIsMeasuredOncePerChangedText()
     {
         var state = new TextInputState { Text = LongValue };
-        PaintIdle(state, times: 5).Measured.ShouldBe(1, "it draws every frame and asks once");
+        PaintIdle(state).Measured.ShouldBeGreaterThan(0);
+        PaintIdle(state, times: 5).Measured.ShouldBe(0, "it draws every frame and asks once");
 
         state.Text = "short";
         PaintIdle(state, times: 5).Measured.ShouldBe(1, "another text is another question");
         PaintIdle(state, times: 5).Measured.ShouldBe(0);
+    }
+
+    [Fact]
+    public void AnIdleFieldIsMeasuredAgainWhenTheSizeOrTheRoomChanges()
+    {
+        var state = new TextInputState { Text = "abcdefgh" };
+        PaintIdle(state).Measured.ShouldBe(1, "it fits, one measure");
+        PaintIdle(state).Measured.ShouldBe(0);
+
+        var big = new InkRenderer(400, 40);
+        TextInputRenderer.Render(big, state, FieldX, FieldY, FieldW, FieldH, "font.ttf", 40f);
+        big.Measured.ShouldBeGreaterThan(0, "a zoom is another question");
+        big.InkedRightOf(FieldX + FieldW + 1).ShouldBe(0, "and it no longer fits, so it is cut inside the box");
+
+        var narrow = new InkRenderer(400, 40);
+        TextInputRenderer.Render(narrow, state, FieldX, FieldY, 30, FieldH, "font.ttf", FontSize);
+        narrow.Measured.ShouldBeGreaterThan(0, "a narrower box is another question");
+        narrow.InkedRightOf(FieldX + 31).ShouldBe(0);
+    }
+
+    [Fact]
+    public void AnIdleFieldCutShortEndsInAnEllipsisAndOffersTheWholeValueOnHover()
+    {
+        var state = new TextInputState { Text = LongValue };
+        var r = new RecordingRenderer(400, 40);
+        TextInputRenderer.Render(r, state, FieldX, FieldY, FieldW, FieldH, "font.ttf", FontSize);
+
+        r.Drawn.ShouldEndWith("\u2026");
+        r.Drawn.Length.ShouldBeLessThan(LongValue.Length);
+        state.IdleCutText.ShouldBe(LongValue);
+
+        state.Text = "short";
+        TextInputRenderer.Render(r, state, FieldX, FieldY, FieldW, FieldH, "font.ttf", FontSize);
+        r.Drawn.ShouldBe("short");
+        state.IdleCutText.ShouldBeNull();
+    }
+
+    [Fact]
+    public void AMaskedFieldCutShortGivesNoHoverText()
+    {
+        var state = new TextInputState { Text = LongValue, IsMasked = true };
+        var r = new RecordingRenderer(400, 40);
+        TextInputRenderer.Render(r, state, FieldX, FieldY, FieldW, FieldH, "font.ttf", FontSize);
+        r.Drawn.ShouldEndWith("\u2026");
+        state.IdleCutText.ShouldBeNull();
+    }
+
+    [Fact]
+    public void AFieldWithNoRoomShowsNothingAndLeavesTheClipBalanced()
+    {
+        foreach (var active in new[] { true, false })
+        {
+            var r = new InkRenderer(400, 40);
+            var state = new TextInputState { Text = "abc", IsActive = active, CursorPos = 3 };
+            TextInputRenderer.Render(r, state, FieldX, FieldY, 4, FieldH, "font.ttf", FontSize);
+            r.ClipDepth.ShouldBe(0);
+            r.InkedRightOf(FieldX + 5).ShouldBe(0, "no room, no text over the neighbour");
+        }
+    }
+
+    private sealed class RecordingRenderer(uint w, uint h) : RgbaImageRenderer(w, h)
+    {
+        public string Drawn { get; private set; } = "";
+
+        public override (float Width, float Height) MeasureText(ReadOnlySpan<char> text, string fontFamily, float fontSize)
+            => (text.Length * fontSize * 0.5f, fontSize);
+
+        public override void DrawText(ReadOnlySpan<char> text, string fontFamily, float fontSize,
+            RGBAColor32 fontColor, in RectInt layout,
+            TextAlign horizAlignment = TextAlign.Center, TextAlign vertAlignment = TextAlign.Near)
+            => Drawn = text.ToString();
     }
 }
