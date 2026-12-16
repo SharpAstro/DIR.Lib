@@ -135,7 +135,16 @@ internal sealed record MdGroup(System.Collections.Generic.IReadOnlyList<MdInline
 /// link's display content (parsed as inline spans by the same grammar,
 /// so the brackets can wrap bold/italic/math, etc.); <see cref="Url"/>
 /// is the raw URL string from the parens body.</summary>
-public sealed record MdLink(System.Collections.Generic.IReadOnlyList<MdInline> Text, string Url) : MdInline;
+public sealed record MdLink(System.Collections.Generic.IReadOnlyList<MdInline> Text, string Url) : MdInline
+{
+    /// <summary>True when the link is a bare <c>http://</c>, <c>https://</c> or <c>www.</c> address
+    /// written in the text (a GFM extended autolink), not a <c>[text](url)</c>. Its label is the address
+    /// as written and its <see cref="Url"/> is the same, with <c>http://</c> put in front for <c>www.</c>.
+    /// A host that prints a link's address after its label can skip it here, since the label is the
+    /// address. An init-only property rather than a constructor parameter, so the primary constructor
+    /// and its <c>Deconstruct</c> keep their arity.</summary>
+    public bool IsAutolink { get; init; }
+}
 
 /// <summary>Image inline — <c>![alt](url)</c>. <see cref="Alt"/> is the
 /// alt-text content (parsed as inline spans by the same grammar, so it
