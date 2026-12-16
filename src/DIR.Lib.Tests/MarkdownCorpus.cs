@@ -160,7 +160,7 @@ public static class MdAstDump
                     Inlines(sb, e.Content, depth + 1);
                     break;
                 case MdLink link:
-                    Line(sb, depth, "Link url=" + Quote(link.Url));
+                    Line(sb, depth, "Link url=" + Quote(link.Url) + (link.IsAutolink ? " auto" : ""));
                     Inlines(sb, link.Text, depth + 1);
                     break;
                 case MdImage img:

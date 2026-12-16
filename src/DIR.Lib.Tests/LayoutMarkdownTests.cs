@@ -124,4 +124,34 @@ public class LayoutMarkdownTests
         link.OnClick.ShouldNotBeNull().Invoke(InputModifier.None);
         opened.ShouldBe(["https://x.test/docs"]);
     }
+
+    [Fact]
+    public void ABareAddressIsALinkAndItsFullStopIsText()
+    {
+        var opened = new List<string>();
+        var tree = Builder.Markdown("see https://x.test/a.", Style with { OnLink = opened.Add });
+
+        var leaves = Engine.Arrange(tree, new Rect<float>(0, 0, 400, 100), new PixelCtx())
+            .Select(a => a.Node).OfType<Node.Leaf>().Where(l => l.Content is Content.Text).ToList();
+        var address = leaves.Single(l => l.Content is Content.Text { Value: "https://x.test/a" });
+        ((Content.Text)address.Content).Color.ShouldBe(Style.Link);
+        address.Hit.ShouldBe(new HitResult.LinkHit("https://x.test/a"));
+        address.Cursor.ShouldBe(CursorKind.Pointer);
+        address.OnClick.ShouldNotBeNull().Invoke(InputModifier.None);
+        opened.ShouldBe(["https://x.test/a"]);
+        var stop = leaves.Single(l => l.Content is Content.Text { Value: ". " });
+        ((Content.Text)stop.Content).Color.ShouldBe(Style.Text);
+        stop.Hit.ShouldBeNull();
+    }
+
+    [Fact]
+    public void ALinkWithOnLinkShowsTheHandCursorAndOneWithoutShowsNone()
+    {
+        Node.Leaf Link(MarkdownStyle style) => Engine.Arrange(Builder.Markdown("[docs](https://x.test/docs)", style), new Rect<float>(0, 0, 400, 100), new PixelCtx())
+            .Select(a => a.Node).OfType<Node.Leaf>().Single(l => l.Content is Content.Text { Value: "docs " });
+
+        Link(Style with { OnLink = _ => { } }).Cursor.ShouldBe(CursorKind.Pointer);
+        Link(Style).Cursor.ShouldBeNull();
+        Link(Style).Hit.ShouldBeNull();
+    }
 }

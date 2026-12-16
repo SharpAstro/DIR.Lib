@@ -363,7 +363,10 @@ Paragraph
 Paragraph
   Emphasis 2
     Code "NO_COLOR"
-    Literal " is read in one place, as https://no-color.org states it"
+    Literal " is read in one place, as "
+    Link url="https://no-color.org" auto
+      Literal "https://no-color.org"
+    Literal " states it"
   Literal " ("
   Code "StreamColor.NoColorRequested"
   Literal "): set to"

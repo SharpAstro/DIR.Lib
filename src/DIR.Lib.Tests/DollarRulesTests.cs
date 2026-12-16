@@ -690,9 +690,14 @@ public sealed class DollarRulesTests
     public void MathOpenedBeforeALabel_TakesItsBracket()
     {
         var content = Paragraph("$a [b$ c](https://x)");
-        content.Count.ShouldBe(2);
+        // A bare address is an autolink in plain text, so the text after the math ends in one.
+        content.Count.ShouldBe(4);
         content[0].ShouldBeOfType<MdMathInline>().Source.ShouldBe("a [b");
-        content[1].ShouldBeOfType<MdLiteral>().Text.ShouldBe(" c](https://x)");
+        content[1].ShouldBeOfType<MdLiteral>().Text.ShouldBe(" c](");
+        var link = content[2].ShouldBeOfType<MdLink>();
+        link.IsAutolink.ShouldBeTrue();
+        link.Url.ShouldBe("https://x");
+        content[3].ShouldBeOfType<MdLiteral>().Text.ShouldBe(")");
     }
 
     [Theory]
