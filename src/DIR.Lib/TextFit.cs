@@ -264,11 +264,10 @@ public static class TextFit
         }
         // Never end a kept run on half a surrogate pair: a lone high surrogate has no advance of its own, so it
         // would measure as fitting and be drawn as a broken glyph. Dropping the half pair only makes the cut shorter.
-        if (lo > 0 && trim is not TextTrim.Start && char.IsHighSurrogate(text[lo - 1]))
-        {
-            lo--;
-        }
-        if (lo > 0 && trim is not TextTrim.End && char.IsLowSurrogate(text[text.Length - lo]))
+        // Middle has two ends, and lowering lo for one moves the other, so repeat until neither fires.
+        while (lo > 0
+            && ((trim is not TextTrim.Start && char.IsHighSurrogate(text[lo - 1]))
+                || (trim is not TextTrim.End && char.IsLowSurrogate(text[text.Length - lo]))))
         {
             lo--;
         }

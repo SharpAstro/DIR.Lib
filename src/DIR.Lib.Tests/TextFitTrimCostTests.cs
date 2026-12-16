@@ -40,6 +40,41 @@ public class TextFitTrimCostTests
         renderer.Measures.ShouldBeLessThan(15);
     }
 
+    /// <summary>No trim, at any width, leaves half a surrogate pair (Middle once ended its head on a lone high one).</summary>
+    [Theory]
+    [InlineData(TextTrim.End)]
+    [InlineData(TextTrim.Start)]
+    [InlineData(TextTrim.Middle)]
+    public void NoTrimLeavesALoneSurrogate(TextTrim trim)
+    {
+        var renderer = new CountingRenderer();
+        var texts = new[]
+        {
+            "a\U0001F600bbb\U0001F600cc",
+            "\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600",
+            "x\U0001F600y\U0001F600z\U0001F600w\U0001F600v",
+        };
+        foreach (var text in texts)
+        {
+            for (var width = 8f; width <= 120f; width += 1f)
+            {
+                var cut = TextFit.TrimToWidth(renderer, text, "stub.ttf", null, 12f, width, trim);
+                for (var i = 0; i < cut.Length; i++)
+                {
+                    if (char.IsHighSurrogate(cut[i]))
+                    {
+                        (i + 1 < cut.Length && char.IsLowSurrogate(cut[i + 1])).ShouldBeTrue($"lone high surrogate in '{cut}' ({trim}, {width})");
+                        i++;
+                    }
+                    else
+                    {
+                        char.IsLowSurrogate(cut[i]).ShouldBeFalse($"lone low surrogate in '{cut}' ({trim}, {width})");
+                    }
+                }
+            }
+        }
+    }
+
     [Fact]
     public void NothingFitsButTheEllipsis()
     {
