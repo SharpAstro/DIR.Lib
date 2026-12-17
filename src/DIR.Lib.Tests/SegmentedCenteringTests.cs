@@ -106,6 +106,10 @@ public class SegmentedCenteringTests
         // A width that holds the words (one row), or that wraps them onto rows (wrap: true is given room to break).
         var a = Engine.Arrange(tree, new Rect<float>(0, 0, wrap ? 150f : 900f, 140f), Float).ToList();
         ShouldBeCentred(a, 3, 0);
+        // The bar really wrapped (marks on more than one row) in the wrapped case, and stayed on one row otherwise.
+        var rows = a.Where(n => n.Node is Node.Leaf { Content: Content.Icon }).Select(n => n.Bounds.Y).Distinct().Count();
+        if (wrap) rows.ShouldBeGreaterThan(1, "the wrapped bar broke onto more than one row");
+        else rows.ShouldBe(1, "the one-row bar stays on one row");
     }
 
     [Theory]
@@ -135,11 +139,19 @@ public class SegmentedCenteringTests
             var marks = a.Where(n => n.Node is Node.Leaf { Content: Content.Icon }).ToList();
             var words = a.Where(n => n.Node is Node.Leaf { Content: Content.Text }).ToList();
             marks.ShouldNotBeEmpty();
-            foreach (var word in words)
+            var paired = 0;
+            for (var i = 0; i < a.Count; i++)
             {
-                if (width == 80) marks.Any(m => m.Bounds.Y == word.Bounds.Y).ShouldBeTrue();
-                word.Bounds.Height.ShouldBe(1);
+                if (a[i].Node is not Node.Leaf { Content: Content.Icon }) continue;
+                // A word is compared with ITS OWN segment's mark (the next leaf of the same depth), never any mark.
+                if (i + 1 < a.Count && a[i + 1].Node is Node.Leaf { Content: Content.Text } && a[i + 1].Depth == a[i].Depth)
+                {
+                    a[i + 1].Bounds.Y.ShouldBe(a[i].Bounds.Y, "the word shares its own segment's row");
+                    paired++;
+                }
             }
+            if (width == 80) paired.ShouldBe(marks.Count, "every segment holds a mark and its word at this width");
+            foreach (var word in words) word.Bounds.Height.ShouldBe(1);
             marks.ShouldAllBe(m => m.Bounds.Height == 1);
         }
     }
