@@ -54,8 +54,9 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
 
     /// <summary>
     /// Lets go of the selection. An armed press (<see cref="Pending"/>) is KEPT: the row's own click may clear the selection on the
-    /// same press that armed it, and the armed drag must survive that. The next left press, the release and
-    /// <see cref="Cancel"/> end it, and so does nothing else: a <see cref="Frame"/> that drops the selection keeps it too.
+    /// same press that armed it, and the armed drag must survive that. An armed press ends only at the next left press, at its
+    /// release, at a move of 4 px (which starts the drag) or at <see cref="Cancel"/>; a <see cref="Frame"/> that drops the
+    /// selection keeps it too.
     /// </summary>
     public void Clear()
     {
@@ -221,11 +222,11 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     private int[]? _byBottom;
     private float[] _bottoms = [];
 
-    private void EnsureIndex()
+    private (int[] ByTop, int[] ByBottom) EnsureIndex()
     {
-        if (_byTop is not null && _byBottom is not null)
+        if (_byTop is { } builtTop && _byBottom is { } builtBottom)
         {
-            return;
+            return (builtTop, builtBottom);
         }
         var live = new List<int>(_frame.Count);
         var tops = new List<float>(_frame.Count);
@@ -242,10 +243,13 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
         }
         _tops = [.. tops];
         _bottoms = [.. bottoms];
-        _byTop = [.. live];
-        _byBottom = [.. live];
-        Array.Sort(_tops, _byTop);
-        Array.Sort(_bottoms, _byBottom);
+        var byTop = live.ToArray();
+        var byBottom = live.ToArray();
+        Array.Sort(_tops, byTop);
+        Array.Sort(_bottoms, byBottom);
+        _byTop = byTop;
+        _byBottom = byBottom;
+        return (byTop, byBottom);
     }
 
     private static bool SharesColumns(RectF32 a, RectF32 b) => b.X < a.X + a.Width && b.X + b.Width > a.X;
@@ -253,7 +257,7 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     // The gap between region i and the nearest text above (or below) it that shares its columns, or null with none there.
     private float? GapAround(int i, bool above)
     {
-        EnsureIndex();
+        var (byTop, byBottom) = EnsureIndex();
         var rect = Shown(i);
         const float Tolerance = 0.01f;
         if (above)
@@ -261,7 +265,7 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
             // The sorted bottoms at or above this region's top, nearest first.
             for (var k = Bound(_bottoms, rect.Y + Tolerance, inclusive: true) - 1; k >= 0; k--)
             {
-                var j = _byBottom![k];
+                var j = byBottom[k];
                 if (j != i && SharesColumns(rect, Shown(j)))
                 {
                     return MathF.Max(0f, rect.Y - _bottoms[k]);
@@ -272,7 +276,7 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
         var bottom = rect.Y + rect.Height;
         for (var k = Bound(_tops, bottom - Tolerance, inclusive: false); k < _tops.Length; k++)
         {
-            var j = _byTop![k];
+            var j = byTop[k];
             if (j != i && SharesColumns(rect, Shown(j)))
             {
                 return MathF.Max(0f, _tops[k] - bottom);
@@ -553,21 +557,42 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
             line.Cut |= cut;
         }
         lines.Sort(static (a, b) => a.Band.Y.CompareTo(b.Band.Y));
-        for (var k = 1; k < lines.Count; k++)
+        // Each line meets the nearest line below it that shares its columns (another column's line sorting between them is no
+        // neighbour). The seam fills only the leading between two lines of one block (a wrapped paragraph, a list's items, a
+        // table's rows): the bars are a glyph line tall, so the leading left between them is a few pixels, well under one line's
+        // height. A gap wider than a line is a paragraph or message break and is left open; overlapping lines stay as they are.
+        var tops = new float[lines.Count];
+        var bottoms = new float[lines.Count];
+        for (var k = 0; k < lines.Count; k++)
         {
-            var above = lines[k - 1].Band;
-            var below = lines[k].Band;
-            var gap = below.Y - (above.Y + above.Height);
-            // Overlapping neighbours stay as they are. The seam fills only the leading between two lines of one block (a wrapped
-            // paragraph, a list's items, a table's rows): the bars are a glyph line tall, so the leading left between them is a few
-            // pixels, well under one line's height. A gap wider than a line is a paragraph or message break and is left open.
-            if (gap <= 0f || gap > MathF.Max(above.Height, below.Height))
+            tops[k] = lines[k].Band.Y;
+            bottoms[k] = lines[k].Band.Y + lines[k].Band.Height;
+        }
+        for (var k = 0; k < lines.Count; k++)
+        {
+            var above = lines[k].Band;
+            var aboveBottom = above.Y + above.Height;
+            for (var n = k + 1; n < lines.Count; n++)
             {
-                continue;
+                var below = lines[n].Band;
+                if (!SharesColumns(above, below))
+                {
+                    continue;
+                }
+                var gap = below.Y - aboveBottom;
+                if (gap > 0f && gap <= MathF.Max(above.Height, below.Height))
+                {
+                    var mid = aboveBottom + gap / 2f;
+                    bottoms[k] = MathF.Max(bottoms[k], mid);
+                    tops[n] = MathF.Min(tops[n], mid);
+                }
+                break;
             }
-            var mid = above.Y + above.Height + gap / 2f;
-            lines[k - 1].Band = new RectF32(above.X, above.Y, above.Width, mid - above.Y);
-            lines[k].Band = new RectF32(below.X, mid, below.Width, below.Y + below.Height - mid);
+        }
+        for (var k = 0; k < lines.Count; k++)
+        {
+            var b = lines[k].Band;
+            lines[k].Band = new RectF32(b.X, tops[k], b.Width, bottoms[k] - tops[k]);
         }
         return lines;
     }
@@ -665,7 +690,8 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     /// (<see cref="Pending"/>); the selection starts at the place pressed, looked up in the frame current THEN, once the pointer has
     /// moved 4 px (a move whose button is None counts as held, since a host may not track it). A left release before that selects
     /// nothing and returns false. A double click selects the word as before. A separate overload, never an optional parameter,
-    /// so the published two-argument signature is unchanged.
+    /// so the published two-argument signature is unchanged. <paramref name="row"/> is asked BEFORE <paramref name="inert"/>, so
+    /// a button inside a row arms a press unless <paramref name="row"/> leaves it out.
     /// </summary>
     public bool HandleInput(InputEvent evt, Func<float, float, bool> inert, Func<float, float, bool>? row)
     {

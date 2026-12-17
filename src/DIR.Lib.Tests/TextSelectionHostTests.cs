@@ -465,14 +465,46 @@ public class TextSelectionHostTests : IDisposable
         unrouted.Render(Page());
         routed.Render(Layout.Builder.VStack(
             Layout.Builder.Spacer().WFixed(1f).HFixed(60f),
-            Layout.Builder.Text("go row", 20f).Selectable().WFixed(200f).HFixed(20f).Clickable(new HitResult.ButtonHit("row"), _ => _clicks++)));
+            Row()));
         SelectHello(unrouted);
         unrouted.Selection.Text.ShouldBe("hello");
 
-        Down(router, 10f, 70f);
-        router.Handle(new InputEvent.MouseUp(10f, 70f, MouseButton.Left));
+        // The text of the row carries a tooltip over it, so the press is taken by the routed widget's selection and the click waits
+        // for the release, where AnySelection decides; the unrouted widget's selection must not hold it back.
+        Down(router, 25f, 70f);
+        router.Handle(new InputEvent.MouseUp(25f, 70f, MouseButton.Left));
 
         _clicks.ShouldBe(1, "the row of the routed widget still takes its click");
         unrouted.Selection.Text.ShouldBe("hello", "and the unrouted widget's selection is left alone");
+    }
+
+    // A widget that overrides nothing: routed by default, so existing consumers keep their selection.
+    private sealed class PlainHost(Renderer<RgbaImage> renderer) : PixelWidgetBase<RgbaImage>(renderer)
+    {
+        protected override RGBAColor32 SelectionBackground => Bar;
+
+        public void Render(Layout.Node page)
+        {
+            BeginFrame();
+            RenderLayout(WithSelection(page), new RectF32(0f, 0f, 200f, 120f), fontPath: "stub.ttf", scale: DesignScale.One);
+        }
+    }
+
+    [Fact]
+    public void AWidgetThatOverridesNothingIsRoutedByDefault()
+    {
+        var host = new PlainHost(_renderer);
+        var router = new InputRouter(host.Ui, new BackgroundTaskTracker(), () => _redraws++)
+        {
+            Widgets = () => [host],
+            SetClipboardText = _clipboard.Add,
+        };
+        host.Render(Page());
+
+        DragHello(router);
+        host.Selection.Text.ShouldBe("hello");
+        router.Handle(new InputEvent.KeyDown(InputKey.C, InputModifier.Ctrl)).ShouldBeTrue();
+        _clipboard.ShouldBe(["hello"]);
+        router.CursorAt(25f, 10f).ShouldBe(CursorKind.Text);
     }
 }

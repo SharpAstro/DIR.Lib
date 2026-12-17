@@ -12,7 +12,7 @@ namespace DIR.Lib.Tests;
 /// <summary>
 /// The selection highlight drawn in pixels (DejaVu Sans), through <see cref="PixelWidgetBase{TSurface}.WithSelection"/>, the way a consumer
 /// uses it (#426): a paragraph of one selectable run per word, wrapped over several lines, then a paragraph break and a second paragraph,
-/// at a narrow and a wide width; and a two-column table whose second column holds one cell that wraps onto two lines. Each scene is dragged
+/// at a narrow and a wide width; and a two-column table whose second column holds one cell that wraps onto three lines. Each scene is dragged
 /// over from its first glyph to its last. <c>DIR_LIB_UPDATE_BASELINES=1</c> with a filter on this class writes the baselines.
 /// </summary>
 public class TextSelectionRenderTests
