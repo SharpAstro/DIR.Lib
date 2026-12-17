@@ -54,6 +54,21 @@ public class TextSelectionRowDragTests
     }
 
     [Fact]
+    public void TheThresholdIsFourPixelsExactly()
+    {
+        var s = Frame(Region(100f, 40f, "hello world"));
+        s.HandleInput(Press(101f, 48f), Inert, OnRow);
+
+        s.HandleInput(new InputEvent.MouseMove(104.9f, 48f, MouseButton.Left), Inert, OnRow).ShouldBeFalse();
+        s.Pending.ShouldBeTrue();
+        s.Dragging.ShouldBeFalse();
+
+        s.HandleInput(new InputEvent.MouseMove(105f, 48f, MouseButton.Left), Inert, OnRow).ShouldBeTrue();
+        s.Pending.ShouldBeFalse();
+        s.Dragging.ShouldBeTrue();
+    }
+
+    [Fact]
     public void ThePlacePressedIsLookedUpInTheFrameCurrentAtTheMove()
     {
         var s = Frame(Region(100f, 40f, "hello world"));

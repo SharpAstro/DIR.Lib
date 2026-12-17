@@ -35,7 +35,7 @@ namespace DIR.Lib
         bool HandleSelectionInput(InputEvent evt, Func<float, float, bool> inert);
 
         /// <summary>
-        /// Whether a left press at the point would start a selection (on its text or beside it on the line), for the I-beam. A default
+        /// Whether a left press at the point would start a selection (on its text, beside it on the line, or in the leading just above or below it), for the I-beam. A default
         /// so an implementer written before it still builds; it then never shows one.
         /// </summary>
         bool SelectionStartsAt(float x, float y) => false;

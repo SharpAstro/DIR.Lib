@@ -148,6 +148,24 @@ public class TextSelectionBandTests
     }
 
     [Fact]
+    public void TheSeamJoinsTheNearestLineSharingColumnsWhenAnotherColumnsLineSortsBetween()
+    {
+        // The right column's two lines are 21 px apart; the left column's line sits between them in Y order (top 50).
+        SelectableTextRegion[] regions =
+        [
+            Region(400f, 40f, 200f, "right upper"),
+            Region(10f, 50f, 200f, "left middle"),
+            Region(400f, 61f, 200f, "right lower"),
+        ];
+        var (selection, renderer) = Select(regions, (400.5f, 48f), (590f, 69f));
+        Paint(selection, renderer);
+
+        // The gap between the right column's bars (57 to 61) is painted: no row of pixels in it is left open.
+        IsBar(renderer, 450f, 59f).ShouldBeTrue("seam between the right column's lines");
+        selection.Contains(450f, 59f).ShouldBeTrue();
+    }
+
+    [Fact]
     public void AFullyCoveredFirstAndMiddleLineStopAtTheirLastGlyphToo()
     {
         SelectableTextRegion[] lines =
@@ -256,6 +274,18 @@ public class TextSelectionBandTests
     }
 
     [Fact]
+    public void AWideGapGivesEachLineHalfOfIt()
+    {
+        // 20 px between the lines (57 to 77): the middle is at 67, so 9 px above the lower line (68) starts at it, while a lone line
+        // would reach only 4 px.
+        var (selection, _) = Frame([Region(10f, 40f, 300f, "upper line"), Region(10f, 77f, 300f, "lower line")]);
+
+        Pressed(selection, 20f, 68f).ShouldBeTrue("9 px above the lower line");
+        Pressed(selection, 20f, 66f).ShouldBeTrue("9 px below the upper line");
+        Pressed(selection, 20f, 62f).ShouldBeTrue("5 px below the upper line, past a lone line's 4 px");
+    }
+
+    [Fact]
     public void APressFourPixelsFromALoneLineStartsAndFiveDoesNot()
     {
         var (selection, _) = Frame([Region(10f, 40f, 300f, "only line")]);
@@ -324,9 +354,9 @@ public class TextSelectionBandTests
     }
 
     [Fact]
-    public void StartsAtIsLinearInTheRegionsNotQuadratic()
+    public void StartsAtAnswersOnAPageOfThousandsOfRuns()
     {
-        // A page of a few thousand runs: a pointer move must not cost a scan per candidate. Measured as work done, not as time.
+        // A page of a few thousand runs: the answers stay right with the sorted index in use.
         var regions = new SelectableTextRegion[3000];
         for (var i = 0; i < regions.Length; i++)
         {
