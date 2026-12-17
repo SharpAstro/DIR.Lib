@@ -406,7 +406,7 @@ public static partial class Builder
             {
                 var mark = Icon(icon, fontSize, ink);
                 face = withWord && option.Label is { Length: > 0 } word
-                    ? HStack(mark, Text(word, fontSize, ink, TextAlign.Near, TextAlign.Center)).WithGap(IconWordGap)
+                    ? HStack(mark, Text(word, fontSize, ink, TextAlign.Near, TextAlign.Center)).WithGap(IconWordGap).CrossCenter()
                     : mark;
             }
             else
