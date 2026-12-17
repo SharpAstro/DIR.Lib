@@ -26,7 +26,7 @@ namespace DIR.Lib;
 /// <param name="scaleX">Device pixels spanned by one design unit horizontally.</param>
 /// <param name="scaleY">Device pixels spanned by one design unit vertically.</param>
 public sealed class PixelMeasureContext<TSurface>(Renderer<TSurface> renderer, string fontPath, float scaleX, float scaleY)
-    : Layout.IMeasureContext<float>
+    : Layout.IMeasureContext<float>, Layout.IOneFaceMeasure
 {
     /// <summary>The isotropic mapping: one design unit is <paramref name="dpiScale"/> pixels on both axes —
     /// the convention every pixel-authored tree uses, and the default, so existing callers are unchanged.</summary>
@@ -151,6 +151,17 @@ public sealed class PixelMeasureContext<TSurface>(Renderer<TSurface> renderer, s
     /// a face other than the regular one is measured against that face alone (no fallback runs), as it is drawn.
     /// </summary>
     public Layout.Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize, Layout.TextFace face, Layout.TextWeight weight)
+        => MeasureCore(text, fontSize, face, weight, splitEmoji: true);
+
+    /// <summary>
+    /// For the text inputs and editors, which draw and wrap in the text face alone (a fallback split still applies, as
+    /// it does in their paint) and never through <c>EmojiRuns</c>: measured here the same way, so a box is sized for the
+    /// lines it paints.
+    /// </summary>
+    Layout.Size<float> Layout.IOneFaceMeasure.MeasureTextInTextFace(ReadOnlySpan<char> text, float fontSize)
+        => MeasureCore(text, fontSize, Layout.TextFace.Ui, Layout.TextWeight.Regular, splitEmoji: false);
+
+    private Layout.Size<float> MeasureCore(ReadOnlySpan<char> text, float fontSize, Layout.TextFace face, Layout.TextWeight weight, bool splitEmoji)
     {
         var runPath = ResolveFontPath(face, weight);
         var px = fontSize * FontScale;
@@ -179,7 +190,7 @@ public sealed class PixelMeasureContext<TSurface>(Renderer<TSurface> renderer, s
 
         // The widget draws a run holding an emoji in two faces when it declares an emoji face, so the advance is the sum
         // of the two, not the whole run in the text face (which has no glyph for the emoji and gives it no advance).
-        if (_emojiFontPath is { } emojiFont && EmojiRuns.Applies(emojiFont, runPath, text))
+        if (splitEmoji && _emojiFontPath is { } emojiFont && EmojiRuns.Applies(emojiFont, runPath, text))
         {
             return new Layout.Size<float>(EmojiRuns.Measure(renderer, text, runPath, emojiFont, px), lineHeight);
         }
