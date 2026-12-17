@@ -54,6 +54,16 @@ public static class TextFit
     public static (string Text, float FontSize) ForWidth<TSurface>(
         Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback,
         float fontSize, float maxWidth, TextTrim trim, float minFontSize = DefaultMinFontSize)
+        => ForWidth(renderer, text, fontPath, fallback, null, fontSize, maxWidth, trim, minFontSize);
+
+    /// <summary>
+    /// <see cref="ForWidth{TSurface}(Renderer{TSurface}, string, string, FontFallbackResolver?, float, float, TextTrim, float)"/>
+    /// with the widget's emoji face, so the width is the one <c>DrawText</c> produces where only an emoji face is
+    /// declared (#424). Null leaves every answer as it was.
+    /// </summary>
+    internal static (string Text, float FontSize) ForWidth<TSurface>(
+        Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback, string? emojiFont,
+        float fontSize, float maxWidth, TextTrim trim, float minFontSize = DefaultMinFontSize)
     {
         if (trim == TextTrim.None || maxWidth <= 0f || string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fontPath))
         {
@@ -62,18 +72,18 @@ public static class TextFit
 
         // The early-out that keeps this affordable per-leaf per-frame: one measurement answers the
         // overwhelmingly common "it fits" case, and neither branch below is entered.
-        if (Measure(renderer, text, fontPath, fallback, fontSize) <= maxWidth)
+        if (Measure(renderer, text, fontPath, fallback, emojiFont, fontSize) <= maxWidth)
         {
             return (text, fontSize);
         }
 
         return trim == TextTrim.Shrink
-            ? (text, ShrinkToWidth(renderer, text, fontPath, fallback, fontSize, maxWidth, minFontSize))
-            : (TrimToWidth(renderer, text, fontPath, fallback, fontSize, maxWidth, trim), fontSize);
+            ? (text, ShrinkToWidth(renderer, text, fontPath, fallback, emojiFont, fontSize, maxWidth, minFontSize))
+            : (TrimToWidth(renderer, text, fontPath, fallback, emojiFont, fontSize, maxWidth, trim), fontSize);
     }
 
     /// <summary>
-    /// <see cref="ForWidth"/> for the layout painter, which only ever fits a run to a rect the engine arranged.
+    /// <see cref="ForWidth{TSurface}(Renderer{TSurface}, string, string, FontFallbackResolver?, float, float, TextTrim, float)"/> for the layout painter, which only ever fits a run to a rect the engine arranged.
     /// Returns a null text for "draw nothing". Zero there is not "unconstrained": the engine gave the run no
     /// room, and drawing it whole lands it on its neighbours (a WStar question squeezed to nothing beside a
     /// confirm strip's buttons, #345). So, under every trim but <see cref="TextTrim.None"/> (which overhangs by
@@ -85,7 +95,7 @@ public static class TextFit
     /// at its floor and overflows.
     /// </summary>
     internal static (string? Text, float FontSize) ForLayoutRect<TSurface>(
-        Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback,
+        Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback, string? emojiFont,
         float fontSize, float maxWidth, TextTrim trim, bool zeroIsNoRoom, float minFontSize = DefaultMinFontSize)
     {
         if (trim == TextTrim.None || string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fontPath))
@@ -105,9 +115,9 @@ public static class TextFit
             return (text, fontSize);
         }
 
-        var fitted = ForWidth(renderer, text, fontPath, fallback, fontSize, maxWidth, trim, minFontSize);
+        var fitted = ForWidth(renderer, text, fontPath, fallback, emojiFont, fontSize, maxWidth, trim, minFontSize);
         if (trim != TextTrim.Shrink && fitted.Text == Ellipsis && text != Ellipsis
-            && Measure(renderer, Ellipsis, fontPath, fallback, fontSize) > maxWidth)
+            && Measure(renderer, Ellipsis, fontPath, fallback, emojiFont, fontSize) > maxWidth)
         {
             return (null, fontSize);
         }
@@ -139,6 +149,13 @@ public static class TextFit
     public static float ShrinkToWidth<TSurface>(
         Renderer<TSurface> renderer, ReadOnlySpan<char> text, string fontPath, FontFallbackResolver? fallback,
         float fontSize, float maxWidth, float minFontSize = DefaultMinFontSize)
+        => ShrinkToWidth(renderer, text, fontPath, fallback, null, fontSize, maxWidth, minFontSize);
+
+    /// <summary><see cref="ShrinkToWidth{TSurface}(Renderer{TSurface}, ReadOnlySpan{char}, string, FontFallbackResolver?, float, float, float)"/>
+    /// measured with the widget's emoji face too (#424).</summary>
+    internal static float ShrinkToWidth<TSurface>(
+        Renderer<TSurface> renderer, ReadOnlySpan<char> text, string fontPath, FontFallbackResolver? fallback, string? emojiFont,
+        float fontSize, float maxWidth, float minFontSize = DefaultMinFontSize)
     {
         if (maxWidth <= 0f || text.IsEmpty || string.IsNullOrEmpty(fontPath))
         {
@@ -148,7 +165,7 @@ public static class TextFit
         var size = fontSize;
         for (var pass = 0; pass < 4; pass++)
         {
-            var measured = Measure(renderer, text, fontPath, fallback, size);
+            var measured = Measure(renderer, text, fontPath, fallback, emojiFont, size);
             if (measured <= maxWidth || size <= minFontSize)
             {
                 return size;
@@ -163,7 +180,7 @@ public static class TextFit
         // distinct width available rather than another estimate inside the same one.
         for (var whole = MathF.Floor(size); whole >= minFontSize; whole -= 1f)
         {
-            if (Measure(renderer, text, fontPath, fallback, whole) <= maxWidth)
+            if (Measure(renderer, text, fontPath, fallback, emojiFont, whole) <= maxWidth)
             {
                 return whole;
             }
@@ -185,11 +202,18 @@ public static class TextFit
     public static string TrimToWidth<TSurface>(
         Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback,
         float fontSize, float maxWidth, TextTrim trim)
+        => TrimToWidth(renderer, text, fontPath, fallback, null, fontSize, maxWidth, trim);
+
+    /// <summary><see cref="TrimToWidth{TSurface}(Renderer{TSurface}, string, string, FontFallbackResolver?, float, float, TextTrim)"/>
+    /// cut against the widths the widget's emoji face gives (#424). The face is part of what <see cref="TrimMemo"/> keeps.</summary>
+    internal static string TrimToWidth<TSurface>(
+        Renderer<TSurface> renderer, string text, string fontPath, FontFallbackResolver? fallback, string? emojiFont,
+        float fontSize, float maxWidth, TextTrim trim)
     {
         if (maxWidth <= 0f) return "";
         if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fontPath)) return text;
-        if (TrimMemo.TryGet(text, fontPath, fallback, fontSize, maxWidth, trim, out var remembered)) return remembered;
-        if (Measure(renderer, text, fontPath, fallback, fontSize) <= maxWidth) return text;
+        if (TrimMemo.TryGet(text, fontPath, fallback, emojiFont, fontSize, maxWidth, trim, out var remembered)) return remembered;
+        if (Measure(renderer, text, fontPath, fallback, emojiFont, fontSize) <= maxWidth) return text;
         if (IsSingleGrapheme(text)) return text;
 
         // A binary search over the kept length: the walk down from the full run was one measurement per character
@@ -199,10 +223,10 @@ public static class TextFit
         // as a span, and the answer is remembered (TrimMemo), so a run cut the same way frame after frame (a tab
         // title, traced 2026-11-26 at 1.6 MB of candidate strings in 26 s of the PDF viewer's pan) allocates
         // nothing after its first frame.
-        var kept = LongestCut(renderer, text, fontPath, fallback, fontSize, maxWidth, trim);
+        var kept = LongestCut(renderer, text, fontPath, fallback, emojiFont, fontSize, maxWidth, trim);
         var result = kept == 0 ? Ellipsis : string.Create(CutLength(text, kept, trim), (text, kept, trim),
             static (into, state) => WriteCut(state.text, state.kept, state.trim, into));
-        TrimMemo.Store(text, fontPath, fallback, fontSize, maxWidth, trim, result);
+        TrimMemo.Store(text, fontPath, fallback, emojiFont, fontSize, maxWidth, trim, result);
         return result;
     }
 
@@ -241,7 +265,7 @@ public static class TextFit
     /// thread and measured as spans, so the search allocates nothing.
     /// </summary>
     private static int LongestCut<TSurface>(Renderer<TSurface> renderer, string text, string fontPath,
-        FontFallbackResolver? fallback, float fontSize, float maxWidth, TextTrim trim)
+        FontFallbackResolver? fallback, string? emojiFont, float fontSize, float maxWidth, TextTrim trim)
     {
         // Middle keeps the same count from each end, so half the run is the most it can keep; the others keep all
         // but one character at most (the whole run already did not fit).
@@ -253,7 +277,7 @@ public static class TextFit
             var mid = (lo + hi + 1) / 2;
             var cut = buffer.AsSpan(0, CutLength(text, mid, trim));
             WriteCut(text, mid, trim, cut);
-            if (Measure(renderer, cut, fontPath, fallback, fontSize) <= maxWidth)
+            if (Measure(renderer, cut, fontPath, fallback, emojiFont, fontSize) <= maxWidth)
             {
                 lo = mid;
             }
@@ -339,14 +363,27 @@ public static class TextFit
         => text.Length > 0 && System.Globalization.StringInfo.GetNextTextElementLength(text) == text.Length;
 
     /// <summary>
-    /// The one width oracle every branch here uses — through the fallback resolver when there is one, so a
-    /// run is measured with the faces it will actually be drawn with.
+    /// The one width oracle every branch here uses, in the order <c>DrawText</c> draws by: a fallback resolver that has
+    /// to split the run (through it, so a run is measured with the faces it will actually be drawn with), then an emoji
+    /// face that splits it (<see cref="EmojiRuns"/>, #424), then the run in one face.
     /// <para>Takes a span because the no-fallback path is the hot one (a layout paint calls it once per text
-    /// leaf per frame) and needs no allocation at all, the fallback path included: the resolver measures a span.</para>
+    /// leaf per frame) and needs no allocation at all, the fallback path and the emoji split included.</para>
     /// </summary>
-    private static float Measure<TSurface>(Renderer<TSurface> renderer, ReadOnlySpan<char> text, string fontPath,
-        FontFallbackResolver? fallback, float fontSize)
-        => fallback is { } resolver
-            ? resolver.Measure(renderer, text, fontSize).Width
+    internal static float Measure<TSurface>(Renderer<TSurface> renderer, ReadOnlySpan<char> text, string fontPath,
+        FontFallbackResolver? fallback, string? emojiFont, float fontSize)
+    {
+        if (fallback is { } resolver && !resolver.PrimaryCoversAll(text))
+        {
+            return resolver.Measure(renderer, text, fontSize).Width;
+        }
+
+        if (emojiFont is { } emoji && EmojiRuns.Applies(emoji, fontPath, text))
+        {
+            return EmojiRuns.Measure(renderer, text, fontPath, emoji, fontSize);
+        }
+
+        return fallback is { } primaryResolver
+            ? primaryResolver.Measure(renderer, text, fontSize).Width
             : renderer.MeasureText(text, fontPath, fontSize).Width;
+    }
 }

@@ -9,6 +9,21 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.4
+
+A label with an emoji is measured in the faces it is drawn in (#424). A widget that sets only `EmojiFontPath` (no
+`FontFallback`) drew the emoji of a label from that face, but layout measured the whole run in the text face, where the
+emoji has no advance, so a `Builder.Button("🗼 Ask", ...)` came out narrower than its words (37.8 arranged against 62.1
+drawn at 150 %). The split now lives in one internal class, `EmojiRuns`, and answers measure, ellipsis cut, hover
+underline and paint alike: `PixelMeasureContext.MeasureText`, the `TextFit` fit and cut (the cut memo now keys on the
+emoji face), the Content.Text painter, and the width helpers (`FitFontSize`, `MeasureButtonWidth`,
+`MeasureValueColumnWidth`, tab titles, the menu panel, `PrototypePlayer` labels).
+
+What consumers see: a label with an emoji is now wider (as wide as it draws) wherever only `EmojiFontPath` is set. Bold
+and mono text had the same fault with `FontFallback` set too, so it is wider there as well. Text with no emoji, a null
+`EmojiFontPath` and a run split by `FontFallback` by coverage measure exactly as before. No public API change, and
+pilot can drop its Flights page workaround.
+
 ## 12.3
 
 Two places where a control was drawn over its neighbour. No API change; a layout that was right stays as it was.

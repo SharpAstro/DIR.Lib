@@ -488,15 +488,14 @@ public sealed class TabBar<TSurface>(Renderer<TSurface> renderer) : PixelWidgetB
             return 0f;
         }
 
-        return FontFallback is { } fallback
-            ? fallback.Measure(Renderer, title, Font).Width
-            : Renderer.MeasureText(title.AsSpan(), FontPath, Font).Width;
+        // The faces the title is drawn in: coverage runs, else the emoji face where one is declared, else one face (#424).
+        return TextFit.Measure(Renderer, title, FontPath, FontFallback, EmojiFontPath, Font);
     }
 
     /// <summary>Truncates a title to <paramref name="maxWidth"/> with a trailing ellipsis, measured the
     /// same way <see cref="MeasureTitle"/> measures.</summary>
     private string FitTitle(string title, float maxWidth)
-        => TextFit.ForWidth(Renderer, title, FontPath, FontFallback, Font, maxWidth, TextTrim.End).Text;
+        => TextFit.ForWidth(Renderer, title, FontPath, FontFallback, EmojiFontPath, Font, maxWidth, TextTrim.End).Text;
 
     /// <summary>
     /// True if the click landed on the + (see <see cref="ShowNewTabButton"/>). Ask this BEFORE

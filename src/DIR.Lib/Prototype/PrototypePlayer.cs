@@ -54,7 +54,7 @@ public sealed class PrototypePlayer<TSurface> : PixelWidgetBase<TSurface>
         _builder = new PrototypeTreeBuilder(theme, State, OnAction)
         {
             DesignSize = (document.Width, document.Height),
-            MeasureLabel = (text, fontSize) => Renderer.MeasureText(text.AsSpan(), FontPath, fontSize).Width,
+            MeasureLabel = (text, fontSize) => MeasureWithEmoji(text.AsSpan(), FontPath, fontSize),
         };
         _builder.Called += c => Called?.Invoke(c);
         _screen = Find(document.Entry) ?? document.Screens[0];
