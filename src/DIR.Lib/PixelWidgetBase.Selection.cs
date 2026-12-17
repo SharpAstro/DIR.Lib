@@ -10,7 +10,10 @@ namespace DIR.Lib
     /// </summary>
     public interface ITextSelectionHost
     {
-        /// <summary>Whether the widget laid a selection over its page (see <c>PixelWidgetBase.WithSelection</c>).</summary>
+        /// <summary>
+        /// Whether the widget laid a selection over its page (see <c>PixelWidgetBase.WithSelection</c>) AND lets the router drive it
+        /// (<c>PixelWidgetBase.SelectionRouted</c>). False: the router never presses, moves, copies, clears or shows an I-beam for it.
+        /// </summary>
         bool SelectionEnabled { get; }
 
         /// <summary>Whether a drag is in progress.</summary>
@@ -65,9 +68,19 @@ namespace DIR.Lib
         protected virtual RectF32 SelectionViewport => default;
 
         /// <summary>
+        /// Whether <see cref="InputRouter"/> drives the selection (press, drag, Ctrl+C, right-click, clearing, the I-beam). True by
+        /// default. A widget that overrides it to false still gets <see cref="WithSelection"/>'s leaf, <see cref="Selection"/>, the
+        /// viewport, the colours and the painting, and routes the input itself (for instance with row drags, see
+        /// <see cref="TextSelection{TSurface}.HandleInput(InputEvent, Func{float, float, bool}, Func{float, float, bool}?)"/>);
+        /// the router then never looks at its selection.
+        /// </summary>
+        protected virtual bool SelectionRouted => true;
+
+        /// <summary>
         /// Opt in: <paramref name="page"/> with a Fill leaf laid over it, where the widget paints the selection itself, after
         /// the page's text and before anything laid over the page (a menu still covers the highlight). A router with a
-        /// <see cref="InputRouter.SetClipboardText"/> then drags, copies and clears it with no further code.
+        /// <see cref="InputRouter.SetClipboardText"/> then drags, copies and clears it with no further code, unless the widget
+        /// overrides <see cref="SelectionRouted"/> to false and routes the input itself.
         /// </summary>
         protected Layout.Node WithSelection(Layout.Node page)
         {
@@ -76,7 +89,7 @@ namespace DIR.Lib
         }
 
         /// <inheritdoc/>
-        bool ITextSelectionHost.SelectionEnabled => _selectionOptedIn;
+        bool ITextSelectionHost.SelectionEnabled => _selectionOptedIn && SelectionRouted;
 
         /// <inheritdoc/>
         bool ITextSelectionHost.SelectionDragging => _selection?.Dragging ?? false;
@@ -92,10 +105,10 @@ namespace DIR.Lib
 
         /// <inheritdoc/>
         bool ITextSelectionHost.HandleSelectionInput(InputEvent evt, Func<float, float, bool> inert)
-            => _selectionOptedIn && Selection.HandleInput(evt, inert);
+            => _selectionOptedIn && SelectionRouted && Selection.HandleInput(evt, inert);
 
         /// <inheritdoc/>
-        bool ITextSelectionHost.SelectionStartsAt(float x, float y) => _selectionOptedIn && RegionsAreCurrent && Selection.StartsAt(x, y);
+        bool ITextSelectionHost.SelectionStartsAt(float x, float y) => _selectionOptedIn && SelectionRouted && RegionsAreCurrent && Selection.StartsAt(x, y);
 
         // Called by PaintLayout for the reserved leaf; paints with the resolver the page was measured with.
         private void PaintSelection(PixelMeasureContext<TSurface> ctx)

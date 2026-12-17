@@ -6,7 +6,7 @@ namespace DIR.Lib;
 /// Drags the mouse over the text a page marked selectable (see <see cref="SelectableTextRegion"/>) and keeps what it covered: the one selection
 /// component for a raster host, where <see cref="PixelWidgetBase{TSurface}"/> only RECORDS <see cref="SelectableTextRegion"/>s (the web
 /// host overlays real spans, a terminal its own drag-select) and the glyphs are the host's own. A view lays a Fill leaf over its
-/// page, calls <see cref="Frame"/> and <see cref="Paint"/> from that leaf, and gives <see cref="HandleInput"/> its pointer events
+/// page, calls <see cref="Frame"/> and <see cref="Paint"/> from that leaf, and gives <see cref="HandleInput(InputEvent, Func{float, float, bool})"/> its pointer events
 /// ahead of the router; the copy is the view's own (<see cref="Text"/> to its <c>CopyText</c>), so any host can use
 /// the same component beside its own menus.
 /// <para>
@@ -30,6 +30,13 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     private string _caretText = "";
     private bool _dragging;
 
+    // A press on a clickable row's text, armed but not taken: it becomes the anchor of a drag once the pointer moves DragThreshold.
+    private bool _pending;
+    private (float X, float Y) _pendingAt;
+
+    // How far, in pixels, the pointer moves with the button held before a drag begun on a row's text takes over from the row's click.
+    private const float DragThreshold = 4f;
+
     /// <summary>The pointer's last place over the page, for the "Copied" notice to appear by.</summary>
     public (float X, float Y) Pointer { get; private set; }
 
@@ -39,11 +46,31 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     /// <summary>Whether any text is selected (a press with no drag selects nothing).</summary>
     public bool HasSelection => _anchor is { } a && _caret is { } c && a != c && Range() is not null;
 
-    /// <summary>Lets go of the selection.</summary>
+    /// <summary>
+    /// Whether a press on a clickable row's text is armed (see the three-argument <see cref="HandleInput(InputEvent, Func{float, float, bool}, Func{float, float, bool}?)"/>):
+    /// neither a drag yet nor released.
+    /// </summary>
+    public bool Pending => _pending;
+
+    /// <summary>
+    /// Lets go of the selection. An armed press (<see cref="Pending"/>) is KEPT: the row's own click may clear the selection on the
+    /// same press that armed it, and the armed drag must survive that. The next left press, the release and
+    /// <see cref="Cancel"/> end it, and so does nothing else: a <see cref="Frame"/> that drops the selection keeps it too.
+    /// </summary>
     public void Clear()
     {
         _anchor = _caret = null;
         _dragging = false;
+    }
+
+    /// <summary>
+    /// Lets go of the selection AND of an armed press (the page was left, or the panel closed). <see cref="Clear"/> keeps the armed
+    /// press.
+    /// </summary>
+    public void Cancel()
+    {
+        Clear();
+        _pending = false;
     }
 
     /// <summary>
@@ -171,7 +198,7 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     }
 
     /// <summary>
-    /// Whether a left press at the point would start a selection, which is what <see cref="HandleInput"/> decides with the same
+    /// Whether a left press at the point would start a selection, which is what <see cref="HandleInput(InputEvent, Func{float, float, bool})"/> decides with the same
     /// rule: on the text; beside it on its line (five letters of its size, at least 24 px, to the left or right); or in the leading
     /// just above or below a line (up to half the gap to the nearest text on that side that shares its columns, 4 px with none
     /// there), the same reach left and right. Never across another region on the press's row. The router shows the I-beam there
@@ -628,14 +655,42 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     /// A left press over selectable text starts a selection (two presses select the word), a move with it held extends it, its
     /// release ends the drag; a left press anywhere else lets the selection go. True for what it took. <paramref name="inert"/>
     /// says whether the point is over nothing that acts on a press (a button, a link, a field, a scrollbar): a press on one of those
-    /// is the router's, and starts no selection.
+    /// is the router's, and starts no selection. This overload never arms a press on a row.
     /// </summary>
-    public bool HandleInput(InputEvent evt, Func<float, float, bool> inert)
+    public bool HandleInput(InputEvent evt, Func<float, float, bool> inert) => HandleInput(evt, inert, null);
+
+    /// <summary>
+    /// As the two-argument overload, plus a row drag: <paramref name="row"/> says whether the point is on a clickable row. Where it
+    /// is true and a single left press would start a selection, the press returns false (the row keeps its click) and is armed
+    /// (<see cref="Pending"/>); the selection starts at the place pressed, looked up in the frame current THEN, once the pointer has
+    /// moved 4 px (a move whose button is None counts as held, since a host may not track it). A left release before that selects
+    /// nothing and returns false. A double click selects the word as before. A separate overload, never an optional parameter,
+    /// so the published two-argument signature is unchanged.
+    /// </summary>
+    public bool HandleInput(InputEvent evt, Func<float, float, bool> inert, Func<float, float, bool>? row)
     {
         switch (evt)
         {
             case InputEvent.MouseMove { X: var mx, Y: var my }:
                 Pointer = (mx, my);
+                if (!_dragging && _pending)
+                {
+                    var dx = mx - _pendingAt.X;
+                    var dy = my - _pendingAt.Y;
+                    if (dx * dx + dy * dy < DragThreshold * DragThreshold)
+                    {
+                        return false;
+                    }
+                    _pending = false;
+                    // The spot is found now, in this frame: the row's click may have redrawn the page since the press.
+                    if (PressAt(_pendingAt.X, _pendingAt.Y) is not { } armed)
+                    {
+                        return false;
+                    }
+                    _anchor = _caret = armed;
+                    _anchorText = _caretText = _frame[armed.Region].Text;
+                    _dragging = true;
+                }
                 if (!_dragging)
                 {
                     return false;
@@ -648,8 +703,17 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
             case InputEvent.MouseDown { Button: MouseButton.Left, X: var x, Y: var y, ClickCount: var clicks }:
                 Pointer = (x, y);
                 Clear();
+                _pending = false;
                 // On the text, beside it on its line, or in the leading above or below it (PressAt, the rule StartsAt answers by).
-                if (PressAt(x, y) is { } spot && inert(x, y))
+                var pressed = PressAt(x, y);
+                if (pressed is not null && row is not null && clicks < 2 && row(x, y))
+                {
+                    // A clickable row's text: the press stays the router's, the selection only arms.
+                    _pending = true;
+                    _pendingAt = (x, y);
+                    return false;
+                }
+                if (pressed is { } spot && inert(x, y))
                 {
                     var at = spot.Region;
                     if (clicks >= 2)
@@ -665,6 +729,10 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
                     }
                     return true;
                 }
+                return false;
+            case InputEvent.MouseUp { Button: MouseButton.Left } when !_dragging && _pending:
+                // A press and release with no drag: the row's, and nothing is selected.
+                _pending = false;
                 return false;
             case InputEvent.MouseUp { Button: MouseButton.Left } when _dragging:
                 _dragging = false;

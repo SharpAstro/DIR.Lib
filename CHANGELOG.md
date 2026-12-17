@@ -9,6 +9,29 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.5
+
+`TextSelection` takes pilot's selection behaviour so pilot can drop its copy (#426). Additive: no signature changed.
+
+1. **One highlight band per visual line.** The highlight runs from a line's first covered glyph to its last, so no patch
+   per word and no gap between words; `Contains` answers for the same bands. A widget that changes nothing now sees bands
+   per line.
+2. **A press in the leading selects.** A left press just above or below a line (up to half the gap to the nearest text on
+   that side that shares its columns, 4 px with none) starts a selection at that line, the same reach left and right as
+   the existing reach beside a line. A widget that changes nothing now sees this too, and the I-beam shows there.
+3. **Row drags.** New overload `TextSelection<TSurface>.HandleInput(InputEvent, Func<float, float, bool> inert,
+   Func<float, float, bool>? row)` beside the unchanged two-argument one (a separate overload, so the published signature
+   stays). Where `row(x, y)` is true and a single left press would start a selection, the press returns false (the row keeps
+   its click) and is armed; the selection starts at the place pressed, looked up in the current frame, once the pointer has
+   moved 4 px. A release before that selects nothing. New `Pending` (an armed press, neither a drag nor released) and
+   `Cancel()` (lets go of the selection and of an armed press). `Clear()` keeps the armed press, because the row's own
+   click may clear the selection on that same press; so does a `Frame` that drops the selection.
+4. **A widget can route its own selection.** New `PixelWidgetBase.SelectionRouted` (protected virtual, true). A widget
+   overriding it to false keeps `WithSelection`'s leaf, `Selection`, the viewport, colours and painting, while
+   `InputRouter` never presses, moves, copies, clears or shows an I-beam for its selection. `InputRouter` now also asks
+   `SelectionEnabled` when deciding whether any selection exists, so an unrouted widget's selection no longer swallows the
+   click under the text of a routed one.
+
 ## 12.4
 
 A label with an emoji is measured in the faces it is drawn in (#424). A widget that sets only `EmojiFontPath` (no

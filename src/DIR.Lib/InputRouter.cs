@@ -1138,7 +1138,7 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
     {
         for (var i = 0; i < widgets.Count; i++)
         {
-            if (widgets[i] is ITextSelectionHost { SelectedText: { Length: > 0 } })
+            if (widgets[i] is ITextSelectionHost { SelectionEnabled: true, SelectedText: { Length: > 0 } })
             {
                 return true;
             }
