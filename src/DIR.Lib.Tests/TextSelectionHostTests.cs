@@ -29,8 +29,10 @@ public class TextSelectionHostTests : IDisposable
             => Drawn.Add((text.ToString(), fontColor));
     }
 
-    private sealed class Host(Renderer<RgbaImage> renderer, bool optIn) : PixelWidgetBase<RgbaImage>(renderer)
+    private sealed class Host(Renderer<RgbaImage> renderer, bool optIn, bool routed = true) : PixelWidgetBase<RgbaImage>(renderer)
     {
+        protected override bool SelectionRouted => routed;
+
         protected override RGBAColor32 SelectionBackground => Bar;
 
         public void ShareWith(Host other) => ShareUiContext(other);
@@ -397,5 +399,80 @@ public class TextSelectionHostTests : IDisposable
 
         _clipboard.ShouldBeEmpty();
         IsColour(25, 10, Bar).ShouldBeFalse();
+    }
+
+    // The unrouted widget paints and answers Selection (the widget drives it), while the router leaves it alone.
+    private (Host Host, InputRouter Router) Unrouted()
+    {
+        var host = new Host(_renderer, optIn: true, routed: false);
+        var router = new InputRouter(host.Ui, new BackgroundTaskTracker(), () => _redraws++)
+        {
+            Widgets = () => [host],
+            SetClipboardText = _clipboard.Add,
+        };
+        return (host, router);
+    }
+
+    private static void SelectHello(Host host)
+    {
+        host.Selection.HandleInput(new InputEvent.MouseDown(1f, 10f), (_, _) => true).ShouldBeTrue();
+        host.Selection.HandleInput(new InputEvent.MouseMove(50f, 10f, MouseButton.Left), (_, _) => true);
+        host.Selection.HandleInput(new InputEvent.MouseUp(50f, 10f, MouseButton.Left), (_, _) => true);
+    }
+
+    [Fact]
+    public void AnUnroutedWidgetPaintsItsBandAndAnswersSelectionWhileTheRouterLeavesItAlone()
+    {
+        var (host, router) = Unrouted();
+        host.Render(Page());
+
+        // The router never presses, moves or releases for it.
+        Down(router, 1f, 10f).ShouldBeFalse();
+        router.Handle(new InputEvent.MouseMove(50f, 10f, MouseButton.Left)).ShouldBeFalse();
+        router.Handle(new InputEvent.MouseUp(50f, 10f, MouseButton.Left)).ShouldBeFalse();
+        host.Selection.Dragging.ShouldBeFalse();
+        router.CursorAt(25f, 10f).ShouldBeNull("no I-beam for a selection the router does not drive");
+
+        // The widget drives it itself: the band is painted and Selection answers.
+        SelectHello(host);
+        host.Render(Page());
+        host.Selection.Text.ShouldBe("hello");
+        IsColour(25, 10, Bar).ShouldBeTrue("the band is painted");
+
+        // Ctrl+C, a right press, I-beam and a press elsewhere are not the router's.
+        router.Handle(new InputEvent.KeyDown(InputKey.C, InputModifier.Ctrl)).ShouldBeFalse();
+        _clipboard.ShouldBeEmpty();
+        string? offered = null;
+        router.OpenSelectionMenu = (_, text) => offered = text;
+        Down(router, 25f, 10f, MouseButton.Right).ShouldBeFalse();
+        offered.ShouldBeNull();
+        router.CursorAt(25f, 10f).ShouldBeNull();
+        Down(router, 150f, 100f);
+        host.Selection.Text.ShouldBe("hello", "a press elsewhere does not clear it: the widget decides");
+    }
+
+    [Fact]
+    public void AnUnroutedWidgetsSelectionDoesNotSwallowAClickOnARowOfARoutedWidget()
+    {
+        var unrouted = new Host(_renderer, optIn: true, routed: false);
+        var routed = new Host(_renderer, optIn: true);
+        unrouted.ShareWith(routed);
+        var router = new InputRouter(unrouted.Ui, new BackgroundTaskTracker(), () => _redraws++)
+        {
+            Widgets = () => [unrouted, routed],
+            SetClipboardText = _clipboard.Add,
+        };
+        unrouted.Render(Page());
+        routed.Render(Layout.Builder.VStack(
+            Layout.Builder.Spacer().WFixed(1f).HFixed(60f),
+            Layout.Builder.Text("go row", 20f).Selectable().WFixed(200f).HFixed(20f).Clickable(new HitResult.ButtonHit("row"), _ => _clicks++)));
+        SelectHello(unrouted);
+        unrouted.Selection.Text.ShouldBe("hello");
+
+        Down(router, 10f, 70f);
+        router.Handle(new InputEvent.MouseUp(10f, 70f, MouseButton.Left));
+
+        _clicks.ShouldBe(1, "the row of the routed widget still takes its click");
+        unrouted.Selection.Text.ShouldBe("hello", "and the unrouted widget's selection is left alone");
     }
 }
