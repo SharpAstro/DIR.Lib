@@ -5,6 +5,13 @@ using System.Numerics;
 
 namespace DIR.Lib.Layout;
 
+/// <summary>A pixel context's one-face measure, for the text inputs and editors, which never draw through <c>EmojiRuns</c>.</summary>
+internal interface IOneFaceMeasure
+{
+    /// <summary>The run's size in the text face (and a fallback split), never split across a declared emoji face.</summary>
+    Size<float> MeasureTextInTextFace(ReadOnlySpan<char> text, float fontSize);
+}
+
 /// <summary>
 /// The single surface-specific input to layout: turn a piece of text or a design-unit scalar into a
 /// concrete extent in the surface's coordinate units <typeparamref name="T"/>. Pixels supply glyph
@@ -1804,11 +1811,26 @@ public static class Engine
         where T : INumber<T>
     {
         var sample = field.WidthSample ?? field.State.Placeholder;
-        var text = ctx.MeasureText(sample.AsSpan(), field.FontSize);
+        var text = MeasureFieldText(ctx, sample.AsSpan(), field.FontSize);
         var insets = ctx.ToSurfaceX(
             TextInputRenderer.HorizontalPadding(field.FontSize) * 2f
             + TextInputRenderer.LeadingRoom(field.FontSize, field.LeadingIcon is not null));
         return new Size<T>(text.Width + insets, text.Height);
+    }
+
+    /// <summary>
+    /// A text input's or editor's text measure: they draw and wrap in the text face alone, so a context that can split a
+    /// run across an emoji face (<see cref="IOneFaceMeasure"/>) is asked not to.
+    /// </summary>
+    private static Size<T> MeasureFieldText<T>(IMeasureContext<T> ctx, ReadOnlySpan<char> text, float fontSize)
+        where T : INumber<T>
+    {
+        if (ctx is IOneFaceMeasure one)
+        {
+            var size = one.MeasureTextInTextFace(text, fontSize);
+            return new Size<T>(T.CreateChecked(size.Width), T.CreateChecked(size.Height));
+        }
+        return ctx.MeasureText(text, fontSize);
     }
 
     /// <summary>
@@ -1828,7 +1850,7 @@ public static class Engine
     {
         var state = editor.State;
         var fontSize = editor.FontSize;
-        var sample = ctx.MeasureText((editor.WidthSample ?? state.Placeholder).AsSpan(), fontSize);
+        var sample = MeasureFieldText(ctx, (editor.WidthSample ?? state.Placeholder).AsSpan(), fontSize);
         // The paint insets by WHOLE pixels (the paddings are truncated there), so the measure truncates the same
         // way: a fractional inset here wraps to a width the paint does not have, and the box comes out a line off.
         var insetX = ctx.ToSurfaceX(TextEditorRenderer.HorizontalPadding(fontSize));
@@ -1837,7 +1859,7 @@ public static class Engine
         insetY = T.CreateChecked(MathF.Floor(float.CreateChecked(insetY))) * T.CreateChecked(2);
 
         // One line is what the context says a line is tall; every line of the box is that tall.
-        var line = ctx.MeasureText("Ag".AsSpan(), fontSize).Height;
+        var line = MeasureFieldText(ctx, "Ag".AsSpan(), fontSize).Height;
         var lineHeight = float.CreateChecked(line);
         var width = node.Width.IsFixed ? Extent(ctx, node, node.Width.Value, Axis.Horizontal, ExtentKind.Fixed) : available.Width;
         var wrapWidth = float.CreateChecked(width - insetX);
@@ -1847,7 +1869,7 @@ public static class Engine
         {
             // The buffer itself, not its string: a large document is laid out lazily, so a box bounded by MaxLines wraps at
             // most that many lines here, whatever the document's length.
-            TextMeasure measure = span => float.CreateChecked(ctx.MeasureText(span, fontSize).Width);
+            TextMeasure measure = span => float.CreateChecked(MeasureFieldText(ctx, span, fontSize).Width);
             var layout = state.Buffer.Length > 0
                 ? new TextEditorLayout(state.Buffer, wrapWidth, measure, lineHeight)
                 : new TextEditorLayout(state.Placeholder, wrapWidth, measure, lineHeight);

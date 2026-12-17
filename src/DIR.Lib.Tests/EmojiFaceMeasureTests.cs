@@ -110,11 +110,15 @@ public class EmojiFaceMeasureTests
     }
 
     [Theory]
-    [InlineData("regular")]
-    [InlineData("bold")]
-    [InlineData("mono")]
-    [InlineData("monobold")]
-    public void BoldAndMonoRunsMeasureAsDrawn(string kind)
+    [InlineData("regular", 1f)]
+    [InlineData("bold", 1f)]
+    [InlineData("mono", 1f)]
+    [InlineData("monobold", 1f)]
+    [InlineData("regular", 1.5f)]
+    [InlineData("bold", 1.5f)]
+    [InlineData("mono", 1.5f)]
+    [InlineData("monobold", 1.5f)]
+    public void BoldAndMonoRunsMeasureAsDrawn(string kind, float scale)
     {
         Node Style(Node n) => kind switch
         {
@@ -123,7 +127,7 @@ public class EmojiFaceMeasureTests
             "monobold" => n.Mono().Bold(),
             _ => n,
         };
-        ArrangedVersusDrawn(Label, Style).ShouldBe(0f, 1f);
+        ArrangedVersusDrawn(Label, Style, scale).ShouldBe(0f, 1f);
     }
 
     [Theory]
@@ -299,5 +303,33 @@ public class EmojiFaceMeasureTests
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         allocated.ShouldBe(0L);
         sink.ShouldBeGreaterThan(0f);
+    }
+
+    /// <summary>
+    /// A text editor and a text input draw and wrap in the text face alone, so the declared emoji face must not change the
+    /// box they are sized to: with it set the box is as tall (and as wide) as without, i.e. no empty line the paint never fills.
+    /// </summary>
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    public void AnEditorAndAnInputAreSizedForTheLinesTheyPaintWhateverTheEmojiFace(float scale)
+    {
+        var text = string.Concat(Enumerable.Repeat("\U0001F5FC ask ", 12));
+        (float EditorHeight, float EditorWidth, float InputWidth) Size(string? emoji)
+        {
+            using var renderer = new RecordingRenderer(600, 400);
+            var widget = new Widget(renderer) { FontPath = TextFont, EmojiFontPath = emoji };
+            var state = new TextEditorState { Text = text };
+            var input = new TextInputState { Text = text };
+            var root = Builder.VStack(
+                Builder.TextEditor(state, 14f).WFixed(240f),
+                Builder.TextInput(input, 14f, widthSample: text));
+            widget.Render(root, new RectF32(0, 0, 600, 400), scale);
+            var editor = widget.Arranged.Single(a => a.Node is Node.Leaf { Content: Content.TextEditor }).Bounds;
+            var field = widget.Arranged.Single(a => a.Node is Node.Leaf { Content: Content.TextInput }).Bounds;
+            return (editor.Height, editor.Width, field.Width);
+        }
+
+        Size(EmojiFont).ShouldBe(Size(null));
     }
 }

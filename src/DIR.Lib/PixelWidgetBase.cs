@@ -2556,7 +2556,7 @@ namespace DIR.Lib
             float x, float y, float w, float h, float fontSize, RGBAColor32 color,
             TextAlign horizAlign, TextAlign vertAlign)
         {
-            // Split and measure ONCE: alignment needs the total before anything can be placed, so the total comes
+            // Alignment needs the total before anything can be placed, so the total comes
             // from one walk over the runs (EmojiRuns, the same split the layout measure uses) and the second walk
             // draws them, measuring each run again. Nothing is allocated for the split.
             var total = EmojiRuns.Measure(Renderer, text, fontPath, emojiFont, fontSize);
