@@ -150,19 +150,22 @@ public class TextSelectionBandTests
     [Fact]
     public void TheSeamJoinsTheNearestLineSharingColumnsWhenAnotherColumnsLineSortsBetween()
     {
-        // The right column's two lines are 21 px apart; the left column's line sits between them in Y order (top 50).
+        // The right column's two lines leave a gap under a line high, and the left column's small caption sits wholly inside it,
+        // so it is a line of its own and sorts between them.
         SelectableTextRegion[] regions =
         [
             Region(400f, 40f, 200f, "right upper"),
-            Region(10f, 50f, 200f, "left middle"),
-            Region(400f, 61f, 200f, "right lower"),
+            Region(10f, 57f, 200f, "cap", height: 11f, size: 8f),
+            Region(400f, 66f, 200f, "right lower"),
         ];
-        var (selection, renderer) = Select(regions, (400.5f, 48f), (590f, 69f));
+        var (selection, renderer) = Select(regions, (400.5f, 48f), (590f, 74f));
         Paint(selection, renderer);
 
-        // The gap between the right column's bars (57 to 61) is painted: no row of pixels in it is left open.
-        IsBar(renderer, 450f, 59f).ShouldBeTrue("seam between the right column's lines");
-        selection.Contains(450f, 59f).ShouldBeTrue();
+        // Three lines: were the caption merged into a neighbour, one band would cover the gap and the seam would not be tested.
+        renderer.Fills.Count.ShouldBe(3);
+        IsBar(renderer, 450f, 60f).ShouldBeTrue("top of the seam between the right column's lines");
+        IsBar(renderer, 450f, 63f).ShouldBeTrue("bottom of the seam between the right column's lines");
+        selection.Contains(450f, 63f).ShouldBeTrue();
     }
 
     [Fact]
