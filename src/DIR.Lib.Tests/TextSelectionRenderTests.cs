@@ -19,6 +19,7 @@ public class TextSelectionRenderTests
 {
     private const float NarrowW = 260f;
     private const float WideW = 520f;
+    private const float TableW = 316f;
     private const float H = 230f;
 
     private static readonly bool UpdateBaselines = Environment.GetEnvironmentVariable("DIR_LIB_UPDATE_BASELINES") == "1";
@@ -76,8 +77,8 @@ public class TextSelectionRenderTests
     [Fact] public void ParagraphWideLight() => CompareBaseline(Draw(NotificationsRenderTests.Light, WideW, Paragraphs), "text_selection_paragraph_wide_light.png");
     [Fact] public void ParagraphNarrowDark() => CompareBaseline(Draw(NotificationsRenderTests.Dark, NarrowW, Paragraphs), "text_selection_paragraph_narrow_dark.png");
     [Fact] public void ParagraphNarrowLight() => CompareBaseline(Draw(NotificationsRenderTests.Light, NarrowW, Paragraphs), "text_selection_paragraph_narrow_light.png");
-    [Fact] public void TableDark() => CompareBaseline(Draw(NotificationsRenderTests.Dark, WideW, Table), "text_selection_table_dark.png");
-    [Fact] public void TableLight() => CompareBaseline(Draw(NotificationsRenderTests.Light, WideW, Table), "text_selection_table_light.png");
+    [Fact] public void TableDark() => CompareBaseline(Draw(NotificationsRenderTests.Dark, TableW, Table), "text_selection_table_dark.png");
+    [Fact] public void TableLight() => CompareBaseline(Draw(NotificationsRenderTests.Light, TableW, Table), "text_selection_table_light.png");
 
     private static void CompareBaseline(RgbaImage img, string name)
     {
