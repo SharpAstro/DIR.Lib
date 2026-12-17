@@ -1113,7 +1113,9 @@ namespace DIR.Lib
                 : Renderer.MeasureText(text, fontPath, fontSize).Width;
 
         /// <summary>
-        /// Measures text width for button sizing, in the faces <see cref="DrawText(ReadOnlySpan{char}, string, float, float, float, float, float, RGBAColor32, TextAlign, TextAlign)"/> draws it in.
+        /// Measures text width for button sizing: in <paramref name="fontPath"/> and, where this widget declares an
+        /// <see cref="EmojiFontPath"/>, the emoji face, run by run (see <see cref="MeasureWithEmoji"/>). A run the
+        /// <see cref="FontFallback"/> resolver must split by coverage is measured in <paramref name="fontPath"/> alone.
         /// </summary>
         protected float MeasureButtonWidth(string label, string fontPath, float fontSize, float padding)
         {
