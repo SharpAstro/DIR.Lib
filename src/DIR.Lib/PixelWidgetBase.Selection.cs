@@ -103,7 +103,7 @@ namespace DIR.Lib
             Selection.Frame(SelectableTextRegions, SelectionViewport);
             Selection.Paint(
                 (text, region, x, y, width, height, color) =>
-                    DrawText(text, region.FontPath, ctx.Fallback, x, y, width, height, region.FontSize, color, TextAlign.Near, region.VerticalAlign),
+                    DrawText(text, region.FontPath, ctx.Fallback, ctx.StatedEmojiFontPath ?? EmojiFontPath, x, y, width, height, region.FontSize, color, TextAlign.Near, region.VerticalAlign),
                 SelectionBackground, SelectionForeground);
         }
     }

@@ -87,10 +87,10 @@ public class PixelMenuWidget<TSurface>(Renderer<TSurface> renderer, string fontP
     private float WidestLineWidth(float fontSize)
     {
         // Mirrors MenuLayout: title is 1.6x and the selected row carries a "▶  " prefix.
-        var widest = Renderer.MeasureText(_model.Title.AsSpan(), fontPath, fontSize * 1.6f).Width;
-        widest = MathF.Max(widest, Renderer.MeasureText(_model.Prompt.AsSpan(), fontPath, fontSize).Width);
+        var widest = MeasureWithEmoji(_model.Title.AsSpan(), fontPath, fontSize * 1.6f);
+        widest = MathF.Max(widest, MeasureWithEmoji(_model.Prompt.AsSpan(), fontPath, fontSize));
         foreach (var item in _model.Items)
-            widest = MathF.Max(widest, Renderer.MeasureText(("▶  " + item).AsSpan(), fontPath, fontSize).Width);
+            widest = MathF.Max(widest, MeasureWithEmoji(("▶  " + item).AsSpan(), fontPath, fontSize));
         return widest;
     }
 
