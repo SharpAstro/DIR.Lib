@@ -9,6 +9,15 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.6
+
+- **Segmented: a segment's icon and word are centred in its height (#428).** The icon and the word of a segment sat in a
+  row that was not cross-centred, so the content rode 4 to 5 px above the middle at `ButtonHeight` 28 and the word nearly
+  touched the fill's top edge. The row is now `CrossCenter()`ed, as `IconToggle`, `Chip` and `Button` already were. It
+  holds in the one-row, wrapped and cell forms, for `Segmented` and `SegmentedMany`, both looks, locked or not. Icon-and-word
+  segments therefore move down, and a consumer's captures of them change; word-only and icon-only segments do not. No API
+  change. `SegmentedCenteringTests` pins it on the arranged nodes.
+
 ## 12.5
 
 `TextSelection` takes pilot's selection behaviour so pilot can drop its copy (#426). Additive: no signature changed.
