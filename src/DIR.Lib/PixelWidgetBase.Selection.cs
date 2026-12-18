@@ -80,8 +80,10 @@ namespace DIR.Lib
         /// Opt in: <paramref name="page"/> with a Fill leaf laid over it, where the widget paints the selection itself, after
         /// the page's text and before anything laid over the page (a menu still covers the highlight). A router with a
         /// <see cref="InputRouter.SetClipboardText"/> then drags, copies and clears it with no further code, unless the widget
-        /// overrides <see cref="SelectionRouted"/> to false and routes the input itself. A press starts a selection only inside
-        /// <paramref name="page"/>'s rect: what is laid outside it (a rail, a side panel) is never selected from, however near its text.
+        /// overrides <see cref="SelectionRouted"/> to false and routes the input itself. A press starts a selection only inside the
+        /// rect of the returned node (the Overlay, which is <paramref name="page"/>'s rect when the page fills it): what is laid outside
+        /// it (a rail, a side panel) is never selected from, however near its text. One call per tree: the limit is the leaf's rect, so a
+        /// second <c>WithSelection</c> in the same tree would replace the first one's limit and share its selection.
         /// </summary>
         protected Layout.Node WithSelection(Layout.Node page)
         {

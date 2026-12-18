@@ -159,6 +159,29 @@ public class TextSelectionHostTests : IDisposable
     }
 
     [Fact]
+    public void ADragBegunInsideTheNodeFollowsThePointerOutOfItAndAFrameWithNoAreaClearsTheLimit()
+    {
+        // Rail x 0..50, page x 50..200 with its text at x 80..200 (as above).
+        var (host, router) = Fixture();
+        host.RenderBeside(
+            Layout.Builder.Spacer().WFixed(50f).HFixed(120f),
+            Layout.Builder.HStack(Layout.Builder.Spacer().WFixed(30f).HFixed(20f), Layout.Builder.Text("hello world", 20f).Selectable().WFixed(120f).HFixed(20f)));
+        var y = host.SelectableTextRegions.ToArray().ShouldHaveSingleItem().Y + 10f;
+
+        // Nearest is unconstrained: a drag from inside that leaves the node to the left still selects up to the pointer.
+        Down(router, 120f, y).ShouldBeTrue();
+        router.Handle(new InputEvent.MouseMove(10f, y, MouseButton.Left));
+        router.Handle(new InputEvent.MouseUp(10f, y, MouseButton.Left));
+        host.Selection.HasSelection.ShouldBeTrue("the drag followed the pointer into the rail");
+        host.Selection.Clear();
+
+        // The two-argument Frame states no area, so it clears the limit set by the painted frame.
+        host.Selection.StartsAt(30f, y).ShouldBeFalse("limited to the node");
+        host.Selection.Frame(host.SelectableTextRegions, default);
+        host.Selection.StartsAt(30f, y).ShouldBeTrue("no area, no limit");
+    }
+
+    [Fact]
     public void AButtonWithinReachOfSelectableTextKeepsItsOwnCursorAndTheIBeamStartsOnePixelOffIt()
     {
         // One row: a button (x 0..80, no cursor of its own) then selectable text (x 150..200), the text within reach of the button.
