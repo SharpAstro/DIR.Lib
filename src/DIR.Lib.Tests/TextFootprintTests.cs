@@ -1,3 +1,4 @@
+using SharpAstro.Fonts.Tables.Cmap;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -87,15 +88,6 @@ public sealed class TextFootprintTests(Xunit.ITestOutputHelper output)
     }
 
     [Fact]
-    public void Rasterizer_CountsFontsLoaded()
-    {
-        using var rasterizer = new ManagedFontRasterizer();
-        rasterizer.Footprint.ShouldBe(default);
-        rasterizer.RasterizeGlyph(FontPath, 16f, new Rune('A'));
-        rasterizer.Footprint.Fonts.ShouldBe(1);
-    }
-
-    [Fact]
     public void CappedRenderer_StaysWithinCapsAndDrawsIdenticalPixels()
     {
         const int maxEntries = 40;
@@ -155,21 +147,4 @@ public sealed class TextFootprintTests(Xunit.ITestOutputHelper output)
         Should.Throw<ArgumentOutOfRangeException>(() => renderer.GlyphCacheMaxBytes = 191);
     }
 
-    [Fact]
-    public void CappedRasterizer_IdentityMemoStaysWithinCapAndResolvesTheSame()
-    {
-        const int cap = 20;
-        using var capped = new ManagedFontRasterizer { IdentityMemoMaxEntries = cap };
-        using var plain = new ManagedFontRasterizer();
-        var runes = Strings.SelectMany(s => s.EnumerateRunes()).Distinct().ToList();
-        runes.Count.ShouldBeGreaterThan(cap);
-        for (var pass = 0; pass < 2; pass++)
-            foreach (var rune in runes)
-            {
-                var a = capped.ResolveGlyphIdentity(FontPath, rune, 0, GlyphMapHint.Auto);
-                a.ShouldBe(plain.ResolveGlyphIdentity(FontPath, rune, 0, GlyphMapHint.Auto));
-                capped.Footprint.IdentityMemoEntries.ShouldBeLessThanOrEqualTo(cap);
-            }
-        plain.Footprint.IdentityMemoEntries.ShouldBe(runes.Count);
-    }
 }

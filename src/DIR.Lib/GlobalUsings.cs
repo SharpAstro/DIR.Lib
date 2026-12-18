@@ -1,1 +1,2 @@
 global using SharpAstro.Raster;
+global using SharpAstro.Fonts.Rendering;

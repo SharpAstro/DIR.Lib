@@ -392,7 +392,7 @@ public class RenderAcceptanceTests : IDisposable
         }
     }
 
-    private static void BlitGlyphTinted(RgbaImage img, int dstX, int dstY, GlyphBitmap glyph, RGBAColor32 color)
+    private static void BlitGlyphTinted(RgbaImage img, int dstX, int dstY, RgbaGlyphBitmap glyph, RGBAColor32 color)
     {
         var src = glyph.Rgba;
         var w = glyph.Width;

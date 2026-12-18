@@ -90,24 +90,4 @@ public class TextBaselineTests
         => Math.Abs(BottomInkRow(label) - BottomInkRow("a")).ShouldBeLessThanOrEqualTo(1,
             $"file label '{label}' must sit on the same baseline as the rest of the row");
 
-    /// <summary>
-    /// The metrics themselves: a positive rise, a positive DEPTH (not hhea's negative offset), and both
-    /// scaling with the size, since every caller converts through the requested pixel size.
-    /// </summary>
-    [Fact]
-    public void FaceMetricsAreAPositiveRiseAndDepthThatScaleWithSize()
-    {
-        using var rasterizer = new ManagedFontRasterizer();
-
-        var at24 = rasterizer.GetVerticalMetrics(FontPath, 24f);
-        var at48 = rasterizer.GetVerticalMetrics(FontPath, 48f);
-
-        at24.ShouldNotBeNull("DejaVuSans declares an hhea table");
-        at48.ShouldNotBeNull();
-
-        at24!.Value.Ascent.ShouldBeGreaterThan(0f);
-        at24.Value.Descent.ShouldBeGreaterThan(0f, "descent is reported as a depth, not as hhea's negative");
-        at48!.Value.Ascent.ShouldBe(at24.Value.Ascent * 2f, tolerance: 0.01f);
-        at48.Value.Descent.ShouldBe(at24.Value.Descent * 2f, tolerance: 0.01f);
-    }
 }

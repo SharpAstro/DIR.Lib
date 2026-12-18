@@ -1,3 +1,4 @@
+using SharpAstro.Fonts.Tables.Cmap;
 using System.Text;
 using Xunit;
 

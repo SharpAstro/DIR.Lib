@@ -1,3 +1,4 @@
+using SharpAstro.Fonts.Rendering;
 using System.Globalization;
 using System.Text;
 using DIR.Lib;

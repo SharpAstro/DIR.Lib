@@ -1,3 +1,4 @@
+using SharpAstro.Fonts.Tables.Cmap;
 using System.Diagnostics;
 using System.Text;
 using SharpAstro.Fonts.Outlines;

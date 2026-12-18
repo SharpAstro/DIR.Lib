@@ -1,3 +1,4 @@
+using SharpAstro.Fonts.Rendering;
 using System.Text;
 using Shouldly;
 using Xunit;
