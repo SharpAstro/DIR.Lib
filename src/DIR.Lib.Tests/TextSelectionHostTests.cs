@@ -48,6 +48,13 @@ public class TextSelectionHostTests : IDisposable
 
             RenderLayout(root, new RectF32(0f, 0f, 200f, 120f), fontPath: "stub.ttf", scale: DesignScale.One);
         }
+
+        /// <summary><paramref name="page"/> opted in and laid to the right of <paramref name="beside"/>, which is not: a rail beside the page.</summary>
+        public void RenderBeside(Layout.Node beside, Layout.Node page)
+        {
+            BeginFrame();
+            RenderLayout(Layout.Builder.HStack(beside, WithSelection(page).Stretch()), new RectF32(0f, 0f, 200f, 120f), fontPath: "stub.ttf", scale: DesignScale.One);
+        }
     }
 
     private readonly StubRenderer _renderer = new(200, 120);
@@ -119,6 +126,59 @@ public class TextSelectionHostTests : IDisposable
         router.CursorAt(155f, 10f).ShouldBe(CursorKind.Text, "on the text");
         router.CursorAt(100f, 10f).ShouldBe(CursorKind.Text, "50 px in front of it, within reach");
         router.CursorAt(10f, 10f).ShouldBeNull("140 px in front of it, out of reach");
+    }
+
+    [Fact]
+    public void APressBesideTheTextButOutsideTheNodeTheSelectionWasLaidOverStartsNothing()
+    {
+        // pilot's nav rail, 2026-12-18: a tab level with the page's first column lay within the 100 px a press reaches beside a line,
+        // the rail had no region there that the page could see, and a click on the tab selected the page's text instead.
+        // A rail x 0..50 that did not opt in; the page x 50..200, its text 30 px in, at x 80..200 on the text's row.
+        var (host, router) = Fixture();
+        host.RenderBeside(
+            Layout.Builder.Spacer().WFixed(50f).HFixed(120f),
+            Layout.Builder.HStack(Layout.Builder.Spacer().WFixed(30f).HFixed(20f), Layout.Builder.Text("hello world", 20f).Selectable().WFixed(120f).HFixed(20f)));
+        var text = host.SelectableTextRegions.ToArray().ShouldHaveSingleItem();
+        text.X.ShouldBe(80f);
+        var y = text.Y + text.Height / 2f;
+
+        router.CursorAt(30f, y).ShouldBeNull("in the rail, 50 px in front of the text: within reach, but not the page's");
+        host.Selection.StartsAt(49f, y).ShouldBeFalse("the rail's last pixel");
+        Down(router, 30f, y).ShouldBeFalse("the press is the rail's");
+        router.Handle(new InputEvent.MouseMove(120f, y, MouseButton.Left));
+        router.Handle(new InputEvent.MouseUp(120f, y, MouseButton.Left));
+        host.Selection.HasSelection.ShouldBeFalse("nothing was selected from the rail");
+
+        // Inside the page, in front of the text, the reach is as before.
+        router.CursorAt(55f, y).ShouldBe(CursorKind.Text, "the page's first pixel, 25 px in front of the text");
+        Down(router, 55f, y).ShouldBeTrue();
+        router.Handle(new InputEvent.MouseMove(130f, y, MouseButton.Left));
+        router.Handle(new InputEvent.MouseUp(130f, y, MouseButton.Left));
+        router.Handle(new InputEvent.KeyDown(InputKey.C, InputModifier.Ctrl)).ShouldBeTrue();
+        _clipboard.ShouldBe(["hello"]);
+    }
+
+    [Fact]
+    public void ADragBegunInsideTheNodeFollowsThePointerOutOfItAndAFrameWithNoAreaClearsTheLimit()
+    {
+        // Rail x 0..50, page x 50..200 with its text at x 80..200 (as above).
+        var (host, router) = Fixture();
+        host.RenderBeside(
+            Layout.Builder.Spacer().WFixed(50f).HFixed(120f),
+            Layout.Builder.HStack(Layout.Builder.Spacer().WFixed(30f).HFixed(20f), Layout.Builder.Text("hello world", 20f).Selectable().WFixed(120f).HFixed(20f)));
+        var y = host.SelectableTextRegions.ToArray().ShouldHaveSingleItem().Y + 10f;
+
+        // Nearest is unconstrained: a drag from inside that leaves the node to the left still selects up to the pointer.
+        Down(router, 120f, y).ShouldBeTrue();
+        router.Handle(new InputEvent.MouseMove(10f, y, MouseButton.Left));
+        router.Handle(new InputEvent.MouseUp(10f, y, MouseButton.Left));
+        host.Selection.HasSelection.ShouldBeTrue("the drag followed the pointer into the rail");
+        host.Selection.Clear();
+
+        // The two-argument Frame states no area, so it clears the limit set by the painted frame.
+        host.Selection.StartsAt(30f, y).ShouldBeFalse("limited to the node");
+        host.Selection.Frame(host.SelectableTextRegions, default);
+        host.Selection.StartsAt(30f, y).ShouldBeTrue("no area, no limit");
     }
 
     [Fact]

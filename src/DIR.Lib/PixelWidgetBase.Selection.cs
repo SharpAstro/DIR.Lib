@@ -80,7 +80,10 @@ namespace DIR.Lib
         /// Opt in: <paramref name="page"/> with a Fill leaf laid over it, where the widget paints the selection itself, after
         /// the page's text and before anything laid over the page (a menu still covers the highlight). A router with a
         /// <see cref="InputRouter.SetClipboardText"/> then drags, copies and clears it with no further code, unless the widget
-        /// overrides <see cref="SelectionRouted"/> to false and routes the input itself.
+        /// overrides <see cref="SelectionRouted"/> to false and routes the input itself. A press starts a selection only inside the
+        /// rect of the returned node (the Overlay, which is <paramref name="page"/>'s rect when the page fills it): what is laid outside
+        /// it (a rail, a side panel) is never selected from, however near its text. One call per tree: the limit is the leaf's rect, so a
+        /// second <c>WithSelection</c> in the same tree would replace the first one's limit and share its selection.
         /// </summary>
         protected Layout.Node WithSelection(Layout.Node page)
         {
@@ -110,10 +113,11 @@ namespace DIR.Lib
         /// <inheritdoc/>
         bool ITextSelectionHost.SelectionStartsAt(float x, float y) => _selectionOptedIn && SelectionRouted && RegionsAreCurrent && Selection.StartsAt(x, y);
 
-        // Called by PaintLayout for the reserved leaf; paints with the resolver the page was measured with.
-        private void PaintSelection(PixelMeasureContext<TSurface> ctx)
+        // Called by PaintLayout for the reserved leaf, in the rect it was arranged to (the node WithSelection laid it over, so a press
+        // outside that starts nothing); paints with the resolver the page was measured with.
+        private void PaintSelection(PixelMeasureContext<TSurface> ctx, RectF32 area)
         {
-            Selection.Frame(SelectableTextRegions, SelectionViewport);
+            Selection.Frame(SelectableTextRegions, SelectionViewport, area);
             Selection.Paint(
                 (text, region, x, y, width, height, color) =>
                     DrawText(text, region.FontPath, ctx.Fallback, ctx.StatedEmojiFontPath ?? EmojiFontPath, x, y, width, height, region.FontSize, color, TextAlign.Near, region.VerticalAlign),
