@@ -200,6 +200,50 @@ public sealed record UiPalette
         init => _controlText = value;
     }
 
+    /// <summary>
+    /// Ink of an unchosen segment of a Neutral segmented control (#430). <see cref="DimText"/>, except on a dark one-hue
+    /// palette (<see cref="IsChromaticOneHueDark"/>) where <see cref="DimText"/> misses 4.5:1 on <see cref="HeaderBg"/> (pilot's
+    /// Night: 700000 on 140000 is 1.6:1): there <see cref="DimText"/> moved toward <see cref="ControlText"/> in tenths, to the
+    /// first step that reads 4.5:1 on both <see cref="HeaderBg"/> and <see cref="Separator"/> (the hover fill), else
+    /// <see cref="ControlText"/>. Ten steps at most. Every other palette gets <see cref="DimText"/> exactly.
+    /// </summary>
+    internal RGBAColor32 ControlDimText
+    {
+        get
+        {
+            var dim = DimText;
+            if (!IsChromaticOneHueDark() || RGBAColor32.ContrastRatio(dim, HeaderBg) >= ControlInkMinContrast) return dim;
+            var target = ControlText;
+            for (int i = 1; i < 10; i++)
+            {
+                var c = RGBAColor32.Mix(dim, target, i / 10f);
+                if (RGBAColor32.ContrastRatio(c, HeaderBg) >= ControlInkMinContrast && RGBAColor32.ContrastRatio(c, Separator) >= ControlInkMinContrast) return c;
+            }
+            return target;
+        }
+    }
+
+    /// <summary>
+    /// The edge of the chosen segment of a Neutral segmented control where <see cref="ControlDimText"/> was lifted (#430), else null:
+    /// the chosen pill (<see cref="SeparatorStrong"/>) is then ~1.1:1 on <see cref="HeaderBg"/> and the shared ink no longer tells it apart.
+    /// <see cref="ControlEdge"/> where it reads 3:1 on <see cref="HeaderBg"/>, else moved toward <see cref="ControlText"/> in tenths until it does.
+    /// </summary>
+    internal RGBAColor32? ControlChosenEdge
+    {
+        get
+        {
+            if (ControlDimText == DimText) return null;
+            var edge = ControlEdge;
+            var target = ControlText;
+            for (int i = 1; i <= 10 && RGBAColor32.ContrastRatio(edge, HeaderBg) < ControlEdgeMinContrast; i++)
+            {
+                edge = RGBAColor32.Mix(ControlEdge, target, i / 10f);
+            }
+
+            return edge;
+        }
+    }
+
     private bool ControlInkReads(RGBAColor32 ink)
         => RGBAColor32.ContrastRatio(ink, ControlFill) >= ControlInkMinContrast
         && RGBAColor32.ContrastRatio(ink, ControlFillHover) >= ControlInkMinContrast

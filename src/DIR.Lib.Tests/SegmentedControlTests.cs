@@ -292,7 +292,8 @@ public class SegmentedControlTests
         var other = arranged.First(n => n.Node.Hit is HitResult.ListItemHit { Index: 0 });
         other.Node.Background.ShouldBeNull();
         other.Node.HoverBackground.ShouldBe(p.Separator);
-        InkOf(arranged, other).ShouldBe([p.DimText]);
+        // dark and light draw DimText exactly; the one-hue palette draws the lifted ink (#430).
+        InkOf(arranged, other).ShouldBe([name == "onehue" ? p.ControlDimText : p.DimText]);
     }
 
     private static RGBAColor32[] InkOf(List<ArrangedNode<float>> arranged, ArrangedNode<float> cell)
