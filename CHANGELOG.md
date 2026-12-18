@@ -29,8 +29,9 @@ renderer's ellipses take Raster 4.4's pixel-centre rule.** No API change; ellips
 - Pins: `SharpAstro.Raster`, `.Svg` and `.Png` 4.4 (one Codecs minor; Svg and Png did not change).
 - CI keeps the pictures of mismatched reference images (`**/*.actual.png`, artifact `baseline-actuals`), so a change
   that moves pixels on purpose is looked at and re-taken from CI's own pictures. Most baseline tests write the
-  `.actual.png`; six helpers only assert (RemovableChipTests, HtmlFixtureTests, PrototypeShowcaseTests,
-  SegmentedWrapTests, VectorIconRenderTests, PrototypeImageFixtures) and leave nothing for the artifact.
+  `.actual.png`; five baseline helpers only assert (RemovableChipTests, HtmlFixtureTests, PrototypeShowcaseTests,
+  SegmentedWrapTests, VectorIconRenderTests), as does the byte pin
+  `PrototypeImageTests.TheCommittedFixturesAreWhatTheGeneratorMakes`, and they leave nothing for the artifact.
 
 ## 14.1
 
