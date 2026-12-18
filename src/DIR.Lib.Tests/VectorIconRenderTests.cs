@@ -316,11 +316,9 @@ public sealed class VectorIconRenderTests
     [Fact]
     public void ADrawingWithShadowsGlowsAndBlendModes_IsDrawn_AndMatchesItsBaseline()
     {
-        // A colour of the UI as the drawing's currentColor: the two colour types are one colour, converted without a word.
+        // A colour of the UI as the drawing's currentColor: since Codecs 4.0 the UI and the scene share one colour type,
+        // RGBAColor32, so it is handed over as it is.
         var accent = new RGBAColor32(0xff, 0xd8, 0x4a, 0xff);
-        SharpAstro.VectorGraphics.Rgba32 asScene = accent;
-        asScene.ShouldBe(new SharpAstro.VectorGraphics.Rgba32(0xff, 0xd8, 0x4a, 0xff));
-        ((RGBAColor32)asScene).ShouldBe(accent);
 
         VectorIcon icon = VectorIcon.FromSvg(Card, new SharpAstro.Svg.SvgReadOptions { CurrentColor = accent });
         icon.Issues.ShouldBeEmpty();

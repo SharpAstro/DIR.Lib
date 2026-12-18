@@ -6,6 +6,22 @@ listed here -- [CHANGELOG.md](CHANGELOG.md) says what changed in every version, 
 Upgrading across more than one major? Work UP the file: the sections are independent, and a 9.x
 consumer taking 10.0 needs only the 10.0 section.
 
+## 14.0 one colour type: SharpAstro.Codecs 4.0 and SharpAstro.Fonts 3.0
+
+DIR.Lib's own API is unchanged. What moves is underneath it: Codecs 4.0 makes `RGBAColor32` the one colour type of
+the stack (it now lives in `SharpAstro.Codecs.Abstractions`, still in namespace `SharpAstro.Raster`) and removes the
+vector scene's `SharpAstro.VectorGraphics.Rgba32`; Fonts.Lib 3.0 follows. A consumer that only uses `RGBAColor32`
+changes nothing in its source. One that names `Rgba32`:
+
+- `SharpAstro.VectorGraphics.Rgba32` → `RGBAColor32` (`using SharpAstro.Raster;`).
+- `.R`, `.G`, `.B`, `.A` → `.Red`, `.Green`, `.Blue`, `.Alpha`.
+- `Rgba32.Lerp` → `RGBAColor32.LerpTruncated` (the same truncating interpolation); `RGBAColor32.Lerp` rounds to
+  nearest, as it always did.
+- A conversion between the two (`Rgba32 x = colour;`) is gone: it is the same value.
+
+Take `SharpAstro.Raster`, `.Svg`, `.Png` and any other Codecs package at 4.x together: Raster 3.46 beside
+Codecs.Abstractions 4.0 declares `RGBAColor32` twice (CS0433).
+
 ## 13.0 the raster and glyph types come from SharpAstro.Raster and SharpAstro.Fonts
 
 The types below left DIR.Lib. Nothing forwards, so the old `DIR.Lib` name no longer resolves.
