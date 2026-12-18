@@ -1,6 +1,8 @@
+using SharpAstro.Fonts.Rendering;
 using System.Globalization;
 using System.Text;
 using DIR.Lib;
+using SharpAstro.Raster;
 using SharpAstro.Svg;
 
 // A thin wrapper over DIR.Lib's IconBaker: it owns the baking, this owns the file format. Everything

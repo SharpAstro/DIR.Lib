@@ -18,12 +18,12 @@ assemblies and the `DIR.Lib` namespaces kept their names. The satellites have th
 - **`PointInt`** — 2D integer point
 - **`RectInt`** — 2D integer rectangle (note: constructor argument order is `(LowerRight, UpperLeft)`)
 - **`RectF32`** — 2D float rectangle (x, y, width, height) for pixel-based layout
-- **`RGBAColor32`** — 32-bit RGBA color with Lerp, WithAlpha, Luminance
+- **`RGBAColor32`** (`SharpAstro.Raster`) — 32-bit RGBA color with Lerp, WithAlpha, Luminance
 - **`TextAlign`** — Near/Center/Far alignment enum
 - **`Renderer<TSurface>`** — Abstract renderer: FillRectangle, FillRoundedRectangle, DrawRectangle, FillEllipse / DrawEllipse, DrawLine, DrawLineDashed, DrawPolyline, DrawPolylineDashed, DrawText, MeasureText
-- **`RgbaImage`** / **`RgbaImageRenderer : Renderer<RgbaImage>`** — pure software renderer for tests and headless scenarios; output is plain RGBA pixels (callers own the choice of PNG / JPEG / TIFF / sixel encoder)
-- **`GlyphBitmap`** / **`SdfGlyphBitmap`** — raw RGBA glyph bitmap with bearing/advance info; SDF variant for scalable text on the GPU side
-- **`ManagedFontRasterizer`** — pure-managed glyph rasterizer backed by `SharpAstro.Fonts.OpenTypeFont`; supports COLRv1 color glyphs, grayscale, and PDF subset fonts. AOT-compatible, no GC pinning, no native bindings.
+- **`RgbaImage`** (`SharpAstro.Raster`) / **`RgbaImageRenderer : Renderer<RgbaImage>`**; pure software renderer for tests and headless scenarios; output is plain RGBA pixels (callers own the choice of PNG / JPEG / TIFF / sixel encoder)
+- **`RgbaGlyphBitmap`** / **`SdfGlyphBitmap`** (`SharpAstro.Fonts.Rendering`); raw RGBA glyph bitmap with bearing/advance info; SDF variant for scalable text on the GPU side
+- **`ManagedFontRasterizer`** (`SharpAstro.Fonts.Rendering`, from SharpAstro.Fonts 2.1); pure-managed glyph rasterizer backed by `SharpAstro.Fonts.OpenTypeFont`; supports COLRv1 color glyphs, grayscale, and PDF subset fonts. AOT-compatible, no GC pinning, no native bindings.
 - **`FontResolver`** — resolves platform-default monospace fonts and enumerates installed font files across system + per-user font directories (incl. Windows 11 `%LOCALAPPDATA%\Microsoft\Windows\Fonts`)
 - **`FontFallbackResolver`** — splits a string into runs that each draw with a face that covers them; with faces declared by role (`FromRoles`), a codepoint whose Unicode default presentation is emoji is taken from the emoji face even where the primary covers it
 - **`EmojiPresentation`** — the UTS #51 `Emoji_Presentation` property (`IsDefaultFor`), over a table generated from the Unicode Character Database by `tools/gen-emoji-presentation`
@@ -115,6 +115,7 @@ The data views are builders over the same declarations, not widgets: `Builder.Vi
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DIR.Lib;
+using SharpAstro.Raster;
 using Layout = DIR.Lib.Layout;
 
 // What a group header and a leaf row carry: your own types.
@@ -278,6 +279,7 @@ A LALR.CC-driven markdown + math-mode LaTeX pipeline. The math, markdown-inline,
 
 ```csharp
 using DIR.Lib;
+using SharpAstro.Raster;
 using DIR.Lib.MathLayout;
 using DIR.Lib.Markdown;
 
@@ -376,7 +378,7 @@ back rather than restating it, so a package cannot declare a version the changel
 - [SharpAstro.LALR.CC](https://www.nuget.org/packages/SharpAstro.LALR.CC) — LALR(1) parser + source generator (compile-time, build-only)
 - [Microsoft.Extensions.Logging.Abstractions](https://www.nuget.org/packages/Microsoft.Extensions.Logging.Abstractions) — `ILogger` interface for `BackgroundTaskTracker`
 
-DIR.Lib is **codec-agnostic** (4.0+): `BoxRasterizer.RenderToRgba` returns an `RgbaImage`, and consumers that need TIFF / PNG / JPEG / ICC encoding declare those packages (`SharpAstro.Tiff`, `SharpAstro.Png`, `SharpAstro.Color.Icc`, …) themselves.
+DIR.Lib is **codec-agnostic** (4.0+): `BoxRasterizer.RenderToRgba` returns a `SharpAstro.Raster.RgbaImage`, and consumers that need TIFF / PNG / JPEG / ICC encoding declare those packages (`SharpAstro.Tiff`, `SharpAstro.Png`, `SharpAstro.Color.Icc`, …) themselves.
 
 ## License
 

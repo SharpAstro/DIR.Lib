@@ -12,7 +12,8 @@ needs to plan, build, check and land.
 - Sibling clones are not yours, and a plane cannot see them. `UseLocalFontsLib`, `UseLocalShapingLib` and
   `UseLocalLalrCc` look for `Fonts.Lib` and `LALR.CC` at `..\..\..` from each project, which from a plane is
   `.claude/worktrees/`, where none lives. So a plane restores the pinned `SharpAstro.Fonts` and `SharpAstro.LALR.CC`
-  packages, as CI does. A change that needs a sibling to change is its own flight in that repo: name it and leave it.
+  packages, as CI does. The Codecs switches (`UseLocalSharpAstroSvg`, `UseLocalSharpAstroPng`,
+  `UseLocalSharpAstroRaster`) find no sibling from a plane either, which restores those packages. A change that needs a sibling to change is its own flight in that repo: name it and leave it.
 - DIR.Lib is the foundation of `Console.Lib`, `SdlVulkan.Renderer`, `WebGl.Renderer`, `tianwen` and `pilot`. A plane
   cannot build them, so a change's effect on a consumer is named in the leg's report, not checked.
 - No display, GPU or window is reachable from a plane, and none is needed: rendering is checked through

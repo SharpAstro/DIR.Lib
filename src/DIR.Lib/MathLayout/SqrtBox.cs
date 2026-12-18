@@ -149,9 +149,9 @@ public sealed class SqrtBox : Box
     private readonly StretchyVerticalBox? _radicalFont;
 
     /// <summary>Scaled base √ glyph; non-default when path 2 wins (font has
-    /// a U+221A glyph but no MATH stretch coverage). Default GlyphBitmap
+    /// a U+221A glyph but no MATH stretch coverage). Default RgbaGlyphBitmap
     /// (Rgba == null) means we'll fall through to the parametric path.</summary>
-    private readonly GlyphBitmap _radicalScaled;
+    private readonly RgbaGlyphBitmap _radicalScaled;
 
     /// <summary>Scale factor applied to the base √ glyph in path 2.</summary>
     private readonly float _radicalScaledFactor;
@@ -160,7 +160,7 @@ public sealed class SqrtBox : Box
     /// bitmap with the flag's antialiased right end filled in, so the flag
     /// runs at full coverage to the bitmap's right edge and the vinculum
     /// carries on from there (see <see cref="JoinFlag"/>).</summary>
-    private readonly GlyphBitmap _joinedRadical;
+    private readonly RgbaGlyphBitmap _joinedRadical;
 
     /// <summary>Top row of the glyph's "flag" (the horizontal stroke at the
     /// top-right where the vinculum continues), in pixels from the bitmap's
@@ -575,7 +575,7 @@ public sealed class SqrtBox : Box
     /// row.
     /// </para>
     /// </summary>
-    private static (int TopRow, byte[] Profile, int LastFullCol, bool CapTrimmed, int ThickFromCol) MeasureFlag(GlyphBitmap bm, ManagedFontRasterizer.TopSnap snap)
+    private static (int TopRow, byte[] Profile, int LastFullCol, bool CapTrimmed, int ThickFromCol) MeasureFlag(RgbaGlyphBitmap bm, ManagedFontRasterizer.TopSnap snap)
     {
         if (bm.Rgba is null || bm.Width <= 0 || bm.Height <= 0)
             return (0, [], bm.Width - 1, false, -1);
@@ -630,7 +630,7 @@ public sealed class SqrtBox : Box
     /// <paramref name="thickFromCol"/> to the last full column, at the
     /// profile's full coverage (see <see cref="MeasureFlag"/>).
     /// </summary>
-    private static GlyphBitmap JoinFlag(GlyphBitmap bm, int topRow, byte[] profile, int lastFullCol, int thickFromCol)
+    private static RgbaGlyphBitmap JoinFlag(RgbaGlyphBitmap bm, int topRow, byte[] profile, int lastFullCol, int thickFromCol)
     {
         if (bm.Rgba is null || profile.Length == 0 || (lastFullCol >= bm.Width - 1 && thickFromCol < 0)) return bm;
         var w = bm.Width;

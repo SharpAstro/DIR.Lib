@@ -95,6 +95,22 @@
   </ItemGroup>
 
   <!--
+    SharpAstro.Raster holds the software raster types DIR.Lib used to declare itself (RgbaImage, RGBAColor32,
+    ContentTransform and Rotation90, CoverageMask, PolygonRasterizer), moved unchanged so the Codecs and the other
+    SharpAstro libraries share one copy (SharpAstro/Codecs#121, DIR.Lib#432). Sibling-or-package, like SharpAstro.Svg
+    above; the package is in the Codecs repo.
+  -->
+  <PropertyGroup>
+    <UseLocalSharpAstroRaster Condition="'$(UseLocalSharpAstroRaster)' == '' AND Exists('..\..\..\Codecs\src\SharpAstro.Raster\SharpAstro.Raster.csproj')">true</UseLocalSharpAstroRaster>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseLocalSharpAstroRaster)' == 'true'">
+    <ProjectReference Include="..\..\..\Codecs\src\SharpAstro.Raster\SharpAstro.Raster.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UseLocalSharpAstroRaster)' != 'true'">
+    <PackageReference Include="SharpAstro.Raster" />
+  </ItemGroup>
+
+  <!--
     SharpAstro.Png decodes the PNG and animated PNG a prototype's image element names (Prototype/PrototypeAssets.cs and PictureSource.cs),
     so DIR.Lib now declares it directly. It was already in the runtime closure, through SharpAstro.Fonts (CBDT colour
     glyphs), but that floors it at 3.23, which has no PngReader.EnumerateFrames. This is the one pixel codec DIR.Lib
