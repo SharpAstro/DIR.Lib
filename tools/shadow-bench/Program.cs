@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using DIR.Lib;
+using SharpAstro.Raster;
 using DIR.Lib.Notifications;
 using Layout = DIR.Lib.Layout;
 

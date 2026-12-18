@@ -48,13 +48,20 @@
          PNG, APNG and SVG decoding did not change. The pins move so DIR.Lib is tested against the decoder its
          consumers load (the Drawboard PDF Viewer pins SharpAstro.Png 3.45.*) and a consumer pinning the codecs
          at 3.45 does not resolve Svg, Vector and Png a minor apart. -->
-    <PackageVersion Include="SharpAstro.Svg" Version="3.45.*" />
+    <!-- 3.46 moves Svg with the Codecs minor that adds SharpAstro.Raster (Raster 3.46 depends on SharpAstro.Vector 3.46,
+         and Svg, Png, Vector and Raster stay one Codecs minor). SVG decoding did not change. -->
+    <PackageVersion Include="SharpAstro.Svg" Version="3.46.*" />
     <!-- The PNG and animated PNG decoder behind a prototype's image element. Declared directly because
          SharpAstro.Fonts 2.0 only floors it at 3.23, which has no PngReader.EnumerateFrames. Moves with Svg.
          3.43 to 3.45 did not change PNG or APNG decoding (JPEG CMYK, JBIG2 and JPEG 2000 releases); the pin
          moves so DIR.Lib is tested against the decoder its consumers load (the Drawboard PDF Viewer pins
          SharpAstro.Png 3.45.*) and Png does not sit a minor behind Svg and Vector. -->
-    <PackageVersion Include="SharpAstro.Png" Version="3.45.*" />
+    <!-- 3.46 keeps Png in step with Raster, Svg and Vector (one Codecs minor); PNG decoding did not change. -->
+    <PackageVersion Include="SharpAstro.Png" Version="3.46.*" />
+    <!-- RgbaImage, RGBAColor32, ContentTransform, Rotation90, CoverageMask and PolygonRasterizer, the software raster
+         types DIR.Lib used to carry itself (12.8's code unchanged), now shared through the Codecs repo
+         (SharpAstro/Codecs#121, DIR.Lib#432). Namespace SharpAstro.Raster. -->
+    <PackageVersion Include="SharpAstro.Raster" Version="3.46.*" />
     <!-- The pure-managed shaping engine, consumed by the DIR.Lib.Shaping satellite (the
          ITextShaper adapter). Same Fonts.Lib CI cadence as SharpAstro.Fonts — one
          -p:Version covers the whole repo, so the two always ship the same number. -->

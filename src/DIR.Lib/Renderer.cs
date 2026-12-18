@@ -770,7 +770,7 @@ public abstract class Renderer<TSurface>(TSurface surface) : IDisposable
     /// <summary>
     /// The <see cref="ContentTransform"/> (rotation ∈ {0°, 90°, 180°, 270°}, uniform scale, translation)
     /// that a backend folds into its projection so the whole frame — text included — rotates and scales as
-    /// one. Defaults to <see cref="DIR.Lib.ContentTransform.Identity"/> (rendering is byte-identical to
+    /// one. Defaults to <see cref="SharpAstro.Raster.ContentTransform.Identity"/> (rendering is byte-identical to
     /// before it existed). The base implementation only STORES the value; a backend applies it by overriding
     /// the setter to rebuild its projection. Today only the Vulkan backend does so — the pure-software and
     /// WebGL backends inherit the base auto-property and therefore ignore it (stored, not applied) until
@@ -781,10 +781,10 @@ public abstract class Renderer<TSurface>(TSurface surface) : IDisposable
     /// safe-area/letterbox change or a hot-seat flip wants — and it is why the transform is uniform-scale,
     /// since a post-map rotation is only coherent when the surface unit is square. A transform that should
     /// reflow (DPI, zoom) does NOT belong here; it belongs in the measure context, applied to design units
-    /// before they are mapped. See <see cref="DIR.Lib.ContentTransform"/> for the ordering rule.
+    /// before they are mapped. See <see cref="SharpAstro.Raster.ContentTransform"/> for the ordering rule.
     /// </para>
     /// </summary>
-    public virtual ContentTransform ContentTransform { get; set; } = DIR.Lib.ContentTransform.Identity;
+    public virtual ContentTransform ContentTransform { get; set; } = SharpAstro.Raster.ContentTransform.Identity;
 
     /// <summary>
     /// Fills <paramref name="rect"/> with its corners rounded to <paramref name="cornerRadius"/> pixels.
