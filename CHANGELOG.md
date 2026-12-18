@@ -9,6 +9,27 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.2
+
+**One line and one ellipse outline: `Renderer`'s defaults draw through SharpAstro.Raster's `ShapeSpans`, and the CPU
+renderer's ellipses take Raster 4.4's pixel-centre rule.** No API change; ellipse pixels move.
+
+- `Renderer.DrawLine` and `Renderer.DrawEllipse(in RectInt, ...)`, the defaults a backend gets when it only fills
+  rectangles, cut the shape with `ShapeSpans.Line` and `ShapeSpans.EllipseOutline` (SharpAstro.Raster 4.4) and fill
+  each span through `FillRectangle`. They held their own copy of the same code (the line, the midpoint outline and the
+  scanline ring, 270 lines), which `RgbaImage` already had; now a rectangles-only backend draws `RgbaImage`'s pixels
+  by construction (`RendererDefaultsTests`, on a plain, a clipped and a quarter-turned image). Lines draw as before.
+- Raster 4.4 draws an ellipse by one rule: a pixel is in the ellipse inscribed in the box when its centre is, and an
+  outline of stroke w is the ellipse grown by w/2 less the one shrunk by w/2. The code DIR.Lib had (and Raster took
+  over unchanged) was half a pixel off: a fill sat half a pixel right, a 1 px outline reached a column and a row past
+  an even box and drew eight pixels twice, a ring was lopsided on an odd box and an odd stroke a pixel thin. So
+  `RgbaImageRenderer.FillEllipse` and `DrawEllipse`, `PixelWidgetBase.FillCircle` and its kin on the CPU, and the
+  slider's round thumb draw a little differently, and a consumer's CPU captures of them move. GPU backends draw their
+  ellipses themselves and do not move.
+- Pins: `SharpAstro.Raster`, `.Svg` and `.Png` 4.4 (one Codecs minor; Svg and Png did not change).
+- CI keeps the pictures of mismatched reference images (`**/*.actual.png`, artifact `baseline-actuals`), so a change
+  that moves pixels on purpose is looked at and re-taken from CI's own pictures.
+
 ## 14.1
 
 **`Renderer.ColorGlyphTint`: a colour glyph redrawn in a palette of one hue** (SharpAstro/.github#33), for a night view in
