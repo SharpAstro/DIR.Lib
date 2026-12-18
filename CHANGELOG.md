@@ -9,6 +9,14 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.9
+
+- **A press starts a text selection only inside the node `WithSelection` laid it over.** `TextSelection.Frame` now keeps the
+  rect of the leaf `WithSelection` arranged, and a press outside it starts nothing; before, a press beside the text but
+  outside that node (a sibling's chrome, a margin) could begin a selection. A drag begun inside still follows the pointer
+  out of the node, and a `Frame` given no area clears the limit. One `WithSelection` call per tree: a second would
+  replace the rect and share the selection. Behaviour change for hosts that relied on a press anywhere starting one.
+
 ## 12.8
 
 **A CPU fill pays for its own pixels, not the surface's.** `PolygonRasterizer` cleared and handed over every row it
