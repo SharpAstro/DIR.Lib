@@ -1,3 +1,4 @@
+using SharpAstro.Fonts.Rendering;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Text;

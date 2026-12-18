@@ -483,7 +483,7 @@ public sealed class StretchyAssemblyTests(ITestOutputHelper output)
     }
 
     /// <summary>The rows of <paramref name="bitmap"/>, from the first to the last that holds ink.</summary>
-    private static int InkedRows(GlyphBitmap bitmap)
+    private static int InkedRows(RgbaGlyphBitmap bitmap)
     {
         var rows = Enumerable.Range(0, bitmap.Height)
             .Where(y => Enumerable.Range(0, bitmap.Width).Any(x => Alpha(bitmap, x, y) > 0)).ToList();
@@ -735,7 +735,7 @@ public sealed class StretchyAssemblyTests(ITestOutputHelper output)
             .Where(x => Enumerable.Range(0, extender.Height).Any(y => Alpha(extender, x, y) > 0))
             .Select(x => x + extender.BearingX - bitmap.BearingX)
             .ToArray();
-        int StemSum(GlyphBitmap bm, int y, int[] cols) => cols.Where(x => x >= 0 && x < bm.Width).Sum(x => Alpha(bm, x, y));
+        int StemSum(RgbaGlyphBitmap bm, int y, int[] cols) => cols.Where(x => x >= 0 && x < bm.Width).Sum(x => Alpha(bm, x, y));
         var extenderCols = stem.Select(x => x - extender.BearingX + bitmap.BearingX).ToArray();
         var peak = Enumerable.Range(0, extender.Height).Max(y => StemSum(extender, y, extenderCols));
 
@@ -794,7 +794,7 @@ public sealed class StretchyAssemblyTests(ITestOutputHelper output)
 
     // ── helpers ─────────────────────────────────────────────────────────
 
-    private static int Alpha(GlyphBitmap bm, int x, int y) => bm.Rgba[(y * bm.Width + x) * 4 + 3];
+    private static int Alpha(RgbaGlyphBitmap bm, int x, int y) => bm.Rgba[(y * bm.Width + x) * 4 + 3];
 
     /// <summary>Rows with any ink in columns [<paramref name="x0"/>, <paramref name="x1"/>): from the first to
     /// the last, inclusive.</summary>

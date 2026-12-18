@@ -33,7 +33,7 @@ public sealed class StretchyVerticalBox : Box
     /// </summary>
     private static ManagedFontRasterizer SharedRasterizer => BoxStyle.SharedRasterizer;
 
-    private readonly GlyphBitmap _bitmap;
+    private readonly RgbaGlyphBitmap _bitmap;
     private readonly float _height;
     private readonly float _depth;
     private readonly uint _variantGlyphId;
@@ -65,7 +65,7 @@ public sealed class StretchyVerticalBox : Box
         : this(Rasterize(codepoint, requiredHeightPx, style, snapTopEdge), style)
     { }
 
-    private static (GlyphBitmap Bitmap, uint GlyphId, ManagedFontRasterizer.TopSnap Snap) Rasterize(
+    private static (RgbaGlyphBitmap Bitmap, uint GlyphId, ManagedFontRasterizer.TopSnap Snap) Rasterize(
         int codepoint, float requiredHeightPx, BoxStyle style, bool snapTopEdge)
     {
         var bitmap = SharedRasterizer.RasterizeStretchyVertical(style.FontPath, style.FontSize, new Rune(codepoint),
@@ -92,7 +92,7 @@ public sealed class StretchyVerticalBox : Box
                 new((closing, closeGlyphId, ManagedFontRasterizer.TopSnap.None), style));
     }
 
-    private StretchyVerticalBox((GlyphBitmap Bitmap, uint GlyphId, ManagedFontRasterizer.TopSnap Snap) glyph, BoxStyle style)
+    private StretchyVerticalBox((RgbaGlyphBitmap Bitmap, uint GlyphId, ManagedFontRasterizer.TopSnap Snap) glyph, BoxStyle style)
     {
         (_bitmap, _variantGlyphId, _topSnap) = glyph;
 
@@ -128,7 +128,7 @@ public sealed class StretchyVerticalBox : Box
     /// detached from the operator. <c>inkRightX + scriptKern</c> sits
     /// flush against the ink, matching MathJax's placement.
     /// </summary>
-    private static int ScanInkRight(GlyphBitmap bitmap)
+    private static int ScanInkRight(RgbaGlyphBitmap bitmap)
     {
         var rgba = bitmap.Rgba;
         var w = bitmap.Width;
@@ -166,7 +166,7 @@ public sealed class StretchyVerticalBox : Box
     /// continuation rule (vinculum) with the glyph's real ink, not its
     /// bounding-box top edge (which usually has a row or two of transparent
     /// padding).</summary>
-    internal GlyphBitmap Bitmap => _bitmap;
+    internal RgbaGlyphBitmap Bitmap => _bitmap;
 
     /// <summary>What the snap learned from the outline when the box was built with <c>snapTopEdge</c>:
     /// the bitmap row the outline's top begins at and the rows the stroke at its top-right touches;

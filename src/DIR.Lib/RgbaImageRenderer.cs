@@ -17,7 +17,7 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
     // Whether Dispose disposes _rasterizer: true for the renderer's own, false for one it was lent.
     private readonly bool _ownsRasterizer;
 
-    // Glyph cache: (fontPath, fontSize, rune) → GlyphBitmap
+    // Glyph cache: (fontPath, fontSize, rune) → RgbaGlyphBitmap
     /// <summary>The default for <see cref="GlyphCacheMaxEntries"/>.</summary>
     public const int DefaultGlyphCacheMaxEntries = 1 << 16;
 
@@ -26,10 +26,10 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
 
     private int _glyphCacheMaxEntries = DefaultGlyphCacheMaxEntries;
     private long _glyphCacheMaxBytes = DefaultGlyphCacheMaxBytes;
-    private BoundedCache<(string Font, float Size, Rune Rune), GlyphBitmap> _glyphCache =
+    private BoundedCache<(string Font, float Size, Rune Rune), RgbaGlyphBitmap> _glyphCache =
         NewGlyphCache(DefaultGlyphCacheMaxEntries, DefaultGlyphCacheMaxBytes);
 
-    private static BoundedCache<(string Font, float Size, Rune Rune), GlyphBitmap> NewGlyphCache(int maxEntries, long maxBytes) =>
+    private static BoundedCache<(string Font, float Size, Rune Rune), RgbaGlyphBitmap> NewGlyphCache(int maxEntries, long maxBytes) =>
         new(maxEntries, maxBytes, bitmap => bitmap.Rgba?.Length ?? 0);
 
     /// <summary>
@@ -319,7 +319,7 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
         get => new(_glyphCache.Count, _glyphCache.Bytes);
     }
 
-    private GlyphBitmap GetGlyph(string fontPath, float fontSize, Rune rune)
+    private RgbaGlyphBitmap GetGlyph(string fontPath, float fontSize, Rune rune)
     {
         fontSize = MathF.Round(fontSize);
         var key = (fontPath, fontSize, rune);
@@ -333,14 +333,14 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
         // does: that resolves to .notdef and comes back with no advance at all, which would lay out
         // as no gap, so borrow the 'n' glyph's width. ('n' is not whitespace, so this recurses once.)
         if (bitmap.AdvanceX == 0f && Rune.IsWhiteSpace(rune))
-            bitmap = new GlyphBitmap([], 0, 0, 0, 0, GetGlyph(fontPath, fontSize, new Rune('n')).AdvanceX);
+            bitmap = new RgbaGlyphBitmap([], 0, 0, 0, 0, GetGlyph(fontPath, fontSize, new Rune('n')).AdvanceX);
 
         _glyphCache.Add(key, bitmap);
         return bitmap;
     }
 
     /// <summary>
-    /// Draw a pre-rasterized <see cref="GlyphBitmap"/> at <paramref name="dstX"/>/
+    /// Draw a pre-rasterized <see cref="RgbaGlyphBitmap"/> at <paramref name="dstX"/>/
     /// <paramref name="dstY"/> (top-left corner). Color glyphs (CBDT/COLR/SVG)
     /// keep their own colours and take only <paramref name="color"/>'s alpha, so they
     /// fade with the text; grayscale-alpha glyphs are tinted with
@@ -348,7 +348,7 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
     /// their own glyph bitmaps (stretchy delimiters from OT MATH variant /
     /// assembly recipes) and need to paint them with the box's foreground.
     /// </summary>
-    public void DrawGlyphBitmap(int dstX, int dstY, in GlyphBitmap glyph, RGBAColor32 color)
+    public void DrawGlyphBitmap(int dstX, int dstY, in RgbaGlyphBitmap glyph, RGBAColor32 color)
     {
         if (glyph.Rgba is null || glyph.Width == 0 || glyph.Height == 0) return;
         if (glyph.IsColored)
@@ -357,7 +357,7 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
             BlitGlyphTinted(dstX, dstY, glyph, color);
     }
 
-    private void BlitGlyphTinted(int dstX, int dstY, GlyphBitmap glyph, RGBAColor32 color)
+    private void BlitGlyphTinted(int dstX, int dstY, RgbaGlyphBitmap glyph, RGBAColor32 color)
     {
         var src = glyph.Rgba;
         var w = glyph.Width;
