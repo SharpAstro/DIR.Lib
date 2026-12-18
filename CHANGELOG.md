@@ -9,6 +9,20 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.0
+
+**One colour type underneath: SharpAstro.Codecs 4.0 and SharpAstro.Fonts 3.0.** DIR.Lib's own API does not change.
+Codecs 4.0 moves `RGBAColor32` into `SharpAstro.Codecs.Abstractions` (namespace still `SharpAstro.Raster`) and
+removes the vector scene's `Rgba32`, so the UI's colours and the scene's are one type, and an SVG icon's
+`currentColor` is a UI colour as it is (SharpAstro/Codecs#124). Fonts.Lib 3.0 follows (its COLR, CPAL and SVG glyph
+APIs take and give `RGBAColor32`). Major because those packages' majors reach a consumer through DIR.Lib; MIGRATION.md
+says what a consumer that named `Rgba32` renames.
+
+- Pins: `SharpAstro.Raster`, `.Svg` and `.Png` 4.0, `SharpAstro.Fonts` and `SharpAstro.Fonts.Shaping` 3.0.
+- No pixel moves: the render and baseline tests hold unchanged. `VectorIconRenderTests` no longer converts between
+  the two colour types, there being one.
+- DIR.Lib 13.0 keeps running beside Raster 4.0 (Raster forwards `RGBAColor32`), so a consumer can take 14.0 when it
+  is ready.
 ## 13.1
 
 - **A press starts a text selection only inside the node `WithSelection` laid it over.** For `PixelWidgetBase` hosts that use `WithSelection`,
