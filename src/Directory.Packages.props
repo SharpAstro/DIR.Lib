@@ -35,8 +35,9 @@
          this could ever have defended against it. Such a glyph now falls back to its
          unhinted outline, which is what FreeType does with the same input.
          2.1 carries the managed glyph rasterizer DIR.Lib used to hold (SharpAstro/Fonts.Lib#49, #432).
-         3.0 takes Codecs 4.0: its colour type is RGBAColor32, the scene's Rgba32 being gone. -->
-    <PackageVersion Include="SharpAstro.Fonts" Version="3.0.*" />
+         3.0 takes Codecs 4.0: its colour type is RGBAColor32, the scene's Rgba32 being gone.
+         3.1 adds GlyphTint, which Renderer.ColorGlyphTint applies (SharpAstro/.github#33). -->
+    <PackageVersion Include="SharpAstro.Fonts" Version="3.1.*" />
     <!-- The SVG reader behind VectorIcon and the bake tool's svg option. 3.36 is the first release with
          gradients, use and style sheets, and with the scene types in the SharpAstro.VectorGraphics namespace
          that SharpAstro.Fonts 1.18 draws. 3.37 adds clips, masks, markers, paint-order, images and patterns,

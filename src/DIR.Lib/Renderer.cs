@@ -746,6 +746,15 @@ public abstract class Renderer<TSurface>(TSurface surface) : IDisposable
         set => _textShaper = value ?? AdvanceShaper.Default;
     }
 
+    /// <summary>
+    /// The two colours this renderer redraws a colour glyph (an emoji: COLR, SVG or CBDT) between, for a palette of one hue such as a
+    /// night view in reds only (SharpAstro/.github#33); null, the default, draws a colour glyph in its own colours. Each glyph is
+    /// recoloured by <see cref="GlyphTint.Apply(in RgbaGlyphBitmap)"/>, which keeps the result per glyph and tint, so turning it on
+    /// and off costs one recolour per glyph drawn and nothing after. Text that is not a colour glyph is drawn in its own colour as
+    /// before, whatever this says. Virtual so a renderer that keeps its colour glyphs elsewhere (a GPU atlas) hears of a change.
+    /// </summary>
+    public virtual GlyphTint? ColorGlyphTint { get; set; }
+
     public abstract void DrawText(ReadOnlySpan<char> text, string fontFamily, float fontSize, RGBAColor32 fontColor, in RectInt layout,
         TextAlign horizAlignment = TextAlign.Center, TextAlign vertAlignment = TextAlign.Near);
 

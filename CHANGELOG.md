@@ -9,6 +9,16 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.1
+
+**`Renderer.ColorGlyphTint`: a colour glyph redrawn in a palette of one hue** (SharpAstro/.github#33), for a night view in
+reds only. Null, the default, draws a colour glyph in its own colours as before. Set to a `GlyphTint(Dark, Bright)`
+(SharpAstro.Fonts 3.1), a colour glyph (COLR, SVG or CBDT) is drawn between those two colours: each pixel's luma, stretched
+over the glyph's own range, places it; its alpha is its own, and it still fades with the text. `RgbaImageRenderer` applies
+it in `DrawText` and `DrawGlyphBitmap`; text that is not a colour glyph is drawn in its own ink whatever the tint says. The
+recolour is kept per glyph and tint, so a palette switch costs one recolour per glyph drawn. The GPU renderers take it up
+in their own releases (SdlVulkan.Renderer's atlas next). Takes SharpAstro.Fonts 3.1. Additive.
+
 ## 14.0
 
 **One colour type underneath: SharpAstro.Codecs 4.0 and SharpAstro.Fonts 3.0.** DIR.Lib's own API does not change.
