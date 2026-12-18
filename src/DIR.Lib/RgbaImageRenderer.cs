@@ -345,7 +345,8 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
     /// Draw a pre-rasterized <see cref="RgbaGlyphBitmap"/> at <paramref name="dstX"/>/
     /// <paramref name="dstY"/> (top-left corner). Color glyphs (CBDT/COLR/SVG)
     /// keep their own colours and take only <paramref name="color"/>'s alpha, so they
-    /// fade with the text; grayscale-alpha glyphs are tinted with
+    /// fade with the text, unless <c>ColorGlyphTint</c> is set (then they are
+    /// recoloured to the tint); grayscale-alpha glyphs are tinted with
     /// <paramref name="color"/>. Used by MathLayout primitives that compose
     /// their own glyph bitmaps (stretchy delimiters from OT MATH variant /
     /// assembly recipes) and need to paint them with the box's foreground.
