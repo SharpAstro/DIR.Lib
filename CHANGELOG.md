@@ -24,7 +24,7 @@ forwarding, so a consumer ports as MIGRATION.md says.
   `SharpAstro.Fonts.Shaping` 2.1.
 - `UseLocalSharpAstroRaster` builds against the sibling Codecs source when it is present, as the Svg and Png switches do.
 - `RgbaImageRenderer` draws its lines and ellipses through `RgbaImage`'s own primitives, so each has one
-  implementation. The polyline and dash methods still loop over the virtual `DrawLine`, so a subclass sees every segment.
+  implementation. The polyline and dash methods still loop over the virtual `DrawLine`, so a subclass sees every segment. A line, ellipse or thick ellipse ring is drawn by RgbaImage directly: `DrawEllipse` and `FillEllipse` no longer pass through the virtual `FillRectangle`, so a subclass overriding it no longer sees the ring spans (the pixels are the same).
 - No pixel moves: the render and baseline tests hold unchanged. The tests of the moved types went with them
   (`BoundedCache`, `FontFaceId`, cmap, glyph outline, MTSDF, Type 1 and subset-font tests to SharpAstro.Fonts.Tests; the
   raster, coverage and polygon tests to SharpAstro.Raster's), and `RgbaImageContentTransformTests` keeps the three

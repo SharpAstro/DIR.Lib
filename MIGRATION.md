@@ -28,6 +28,7 @@ Port recipe:
   `SdfFontAtlas`, `BoxRasterizer.RenderToRgba`), so a recompile finds each.
 - `IconBaker.CoverageMask` is DIR.Lib's own nested type and does not move.
 - A subclass of `RgbaImageRenderer` that overrides `DrawLine` still sees every polyline and dash segment.
+- `DrawEllipse` and `FillEllipse` draw through `RgbaImage` directly: a subclass overriding `FillRectangle` (for example `WireframeRenderer`) no longer sees the spans of a thick ellipse ring. The pixels are the same.
 
 A package built on DIR.Lib 12.x (Console.Lib, SdlVulkan.Renderer, WebGl.Renderer, the Canon SDK) fails to load beside
 13.0, because the types are gone from `DIR.Lib.dll`. Take those packages' 13.0 releases together with this one; their
