@@ -18,7 +18,7 @@ assemblies and the `DIR.Lib` namespaces kept their names. The satellites have th
 - **`PointInt`** — 2D integer point
 - **`RectInt`** — 2D integer rectangle (note: constructor argument order is `(LowerRight, UpperLeft)`)
 - **`RectF32`** — 2D float rectangle (x, y, width, height) for pixel-based layout
-- **`RGBAColor32`** — 32-bit RGBA color with Lerp, WithAlpha, Luminance
+- **`RGBAColor32`** (`SharpAstro.Raster`) — 32-bit RGBA color with Lerp, WithAlpha, Luminance
 - **`TextAlign`** — Near/Center/Far alignment enum
 - **`Renderer<TSurface>`** — Abstract renderer: FillRectangle, FillRoundedRectangle, DrawRectangle, FillEllipse / DrawEllipse, DrawLine, DrawLineDashed, DrawPolyline, DrawPolylineDashed, DrawText, MeasureText
 - **`RgbaImage`** (`SharpAstro.Raster`) / **`RgbaImageRenderer : Renderer<RgbaImage>`**; pure software renderer for tests and headless scenarios; output is plain RGBA pixels (callers own the choice of PNG / JPEG / TIFF / sixel encoder)
@@ -115,6 +115,7 @@ The data views are builders over the same declarations, not widgets: `Builder.Vi
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DIR.Lib;
+using SharpAstro.Raster;
 using Layout = DIR.Lib.Layout;
 
 // What a group header and a leaf row carry: your own types.
@@ -278,6 +279,7 @@ A LALR.CC-driven markdown + math-mode LaTeX pipeline. The math, markdown-inline,
 
 ```csharp
 using DIR.Lib;
+using SharpAstro.Raster;
 using DIR.Lib.MathLayout;
 using DIR.Lib.Markdown;
 

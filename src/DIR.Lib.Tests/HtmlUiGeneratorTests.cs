@@ -78,6 +78,7 @@ public sealed class HtmlUiGeneratorTests
 
     private const string SettingsHarness = """
         using DIR.Lib;
+        using SharpAstro.Raster;
         using DIR.Lib.Prototyping;
 
         namespace Harness;
@@ -198,6 +199,7 @@ public sealed class HtmlUiGeneratorTests
             ?? throw new InvalidOperationException("no trusted platform assemblies to compile the probe against");
         return platform.Split(Path.PathSeparator)
             .Append(typeof(SignalBus).Assembly.Location)
+            .Append(typeof(RgbaImage).Assembly.Location)
             .Append(typeof(IHtmlProbe).Assembly.Location)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
@@ -922,6 +924,7 @@ public sealed class HtmlUiGeneratorTests
 
     private const string ControlsHarness = """
         using DIR.Lib;
+        using SharpAstro.Raster;
         using DIR.Lib.Prototyping;
 
         namespace Harness;

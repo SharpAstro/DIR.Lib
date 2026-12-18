@@ -9,6 +9,7 @@ namespace DIR.Lib.Tests;
 /// renderer's pixels equal a bare RgbaImage drawn with the primitive, and a non-painting WireframeRenderer, whose
 /// DrawLine override draws nothing, still draws no polyline or dash (an override calling Surface.DrawPolyline would).
 /// </summary>
+// This class shows delegation only. The proof that 13.0 draws the same pixels as 12.x is DrawLineTests, AffineEllipseTests and the render baselines.
 public class RasterPrimitiveDelegationTests
 {
     private const uint N = 260;
