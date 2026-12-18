@@ -6,6 +6,33 @@ listed here -- [CHANGELOG.md](CHANGELOG.md) says what changed in every version, 
 Upgrading across more than one major? Work UP the file: the sections are independent, and a 9.x
 consumer taking 10.0 needs only the 10.0 section.
 
+## 13.0 the raster and glyph types come from SharpAstro.Raster and SharpAstro.Fonts
+
+The types below left DIR.Lib. Nothing forwards, so the old `DIR.Lib` name no longer resolves.
+
+| Type | 12.x namespace | 13.0 namespace | Package |
+| --- | --- | --- | --- |
+| `RgbaImage`, `RGBAColor32`, `ContentTransform`, `Rotation90`, `CoverageMask`, `PolygonRasterizer` | `DIR.Lib` | `SharpAstro.Raster` | `SharpAstro.Raster` 3.46 |
+| `ManagedFontRasterizer`, `RasterizerFootprint`, `GlyphIdentity`, `FontFaceId`, `BoundedCache`, `SdfGlyphBitmap`, `MtsdfGlyphBitmap` | `DIR.Lib` | `SharpAstro.Fonts.Rendering` | `SharpAstro.Fonts` 2.1 |
+| `GlyphBitmap` | `DIR.Lib` | `SharpAstro.Fonts.Rendering.RgbaGlyphBitmap` | `SharpAstro.Fonts` 2.1 |
+| `GlyphMapHint` | `DIR.Lib` | `SharpAstro.Fonts.Tables.Cmap` | `SharpAstro.Fonts` 2.1 |
+
+Port recipe:
+
+- Add a project-level `<Using Include="SharpAstro.Raster" />` (and `SharpAstro.Fonts.Rendering` where the rasterizer is
+  used), or the per-file usings.
+- Rename `GlyphBitmap` to `RgbaGlyphBitmap`.
+- There is one `GlyphMapHint` now: drop any cast between two.
+- `RasterCacheSize` was internal; `Footprint` is the public read.
+- Signatures that take or return these types change type with them (`Renderer<RgbaImage>`, `RasterizeGlyph*`,
+  `SdfFontAtlas`, `BoxRasterizer.RenderToRgba`), so a recompile finds each.
+- `IconBaker.CoverageMask` is DIR.Lib's own nested type and does not move.
+- A subclass of `RgbaImageRenderer` that overrides `DrawLine` still sees every polyline and dash segment.
+
+A package built on DIR.Lib 12.x (Console.Lib, SdlVulkan.Renderer, WebGl.Renderer, the Canon SDK) fails to load beside
+13.0, because the types are gone from `DIR.Lib.dll`. Take those packages' 13.0 releases together with this one; their
+ports are follow-ups of this release.
+
 ## 12.0 the packages are SharpAstro.DIR and SharpAstro.DIR.*
 
 Only package ids change (SharpAstro/.github#20); the code, the assemblies and the namespaces are 11.140's, so no

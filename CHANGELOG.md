@@ -9,6 +9,30 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 13.0
+
+**The raster and glyph types move out of DIR.Lib.** `RgbaImage`, `RGBAColor32`, `ContentTransform`, `Rotation90`,
+`CoverageMask` and `PolygonRasterizer` now live in the new `SharpAstro.Raster` package (3.46, namespace
+`SharpAstro.Raster`), and `ManagedFontRasterizer` with `RasterizerFootprint`, `GlyphIdentity`, `FontFaceId`,
+`BoundedCache`, `SdfGlyphBitmap`, `MtsdfGlyphBitmap` and `GlyphMapHint` live in `SharpAstro.Fonts` 2.1 (namespace
+`SharpAstro.Fonts.Rendering`; `GlyphMapHint` in `SharpAstro.Fonts.Tables.Cmap`). `GlyphBitmap` is
+`RgbaGlyphBitmap` there. A PDF page renderer and TianWen.Lib can now use them without DIR.Lib's UI toolkit
+(SharpAstro/Codecs#121, SharpAstro/Fonts.Lib#49, #432). Breaking: the types leave DIR.Lib's namespace with no
+forwarding, so a consumer ports as MIGRATION.md says.
+
+- Pins: `SharpAstro.Raster` 3.46 (new), `SharpAstro.Svg` and `SharpAstro.Png` 3.46, `SharpAstro.Fonts` and
+  `SharpAstro.Fonts.Shaping` 2.1.
+- `UseLocalSharpAstroRaster` builds against the sibling Codecs source when it is present, as the Svg and Png switches do.
+- `RgbaImageRenderer` draws its lines and ellipses through `RgbaImage`'s own primitives, so each has one
+  implementation. The polyline and dash methods still loop over the virtual `DrawLine`, so a subclass sees every segment.
+- No pixel moves: the render and baseline tests hold unchanged. The tests of the moved types went with them
+  (`BoundedCache`, `FontFaceId`, cmap, glyph outline, MTSDF, Type 1 and subset-font tests to SharpAstro.Fonts.Tests; the
+  raster, coverage and polygon tests to SharpAstro.Raster's), and `RgbaImageContentTransformTests` keeps the three
+  renderer tests only DIR.Lib has.
+
+Packages built on DIR.Lib 12.x (Console.Lib, SdlVulkan.Renderer, WebGl.Renderer, the Canon SDK) do not load beside 13.0;
+their 13.0 releases follow. See [MIGRATION.md](MIGRATION.md).
+
 ## 12.8
 
 **A CPU fill pays for its own pixels, not the surface's.** `PolygonRasterizer` cleared and handed over every row it
