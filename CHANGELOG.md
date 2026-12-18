@@ -11,11 +11,12 @@ changed and why.
 
 ## 13.1
 
-- **A press starts a text selection only inside the node `WithSelection` laid it over.** `TextSelection.Frame` now keeps the
-  rect of the leaf `WithSelection` arranged, and a press outside it starts nothing; before, a press beside the text but
+- **A press starts a text selection only inside the node `WithSelection` laid it over.** For `PixelWidgetBase` hosts that use `WithSelection`,
+  `TextSelection.Frame` now keeps the rect of the leaf `WithSelection` arranged (through an internal overload; the public
+  two-argument `Frame` passes none, so a host driving `TextSelection<TSurface>` itself sees no change), and a press outside it starts nothing; before, a press beside the text but
   outside that node (a sibling's chrome, a margin) could begin a selection. A drag begun inside still follows the pointer
   out of the node, and a `Frame` given no area clears the limit. One `WithSelection` call per tree: a second would
-  replace the rect and share the selection. Behaviour change for hosts that relied on a press anywhere starting one.
+  replace the rect and share the selection. Behaviour change for `PixelWidgetBase` hosts that relied on a press anywhere starting one.
 
 ## 13.0
 
