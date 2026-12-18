@@ -195,7 +195,8 @@ public class RgbaImageRenderer : Renderer<RgbaImage>
         => Surface.DrawLine(x0, y0, x1, y1, color, thickness);
 
     /// <summary>
-    /// Draws through <see cref="RgbaImage.DrawEllipse"/> (midpoint for a stroke of 1, a scanline ring for wider).
+    /// Draws through <see cref="RgbaImage.DrawEllipse"/>: the pixels whose centres are in the ellipse grown by half the
+    /// stroke and not in the one shrunk by half of it.
     /// </summary>
     public override void DrawEllipse(in RectInt rect, RGBAColor32 strokeColor, float strokeWidth = 1f)
         => Surface.DrawEllipse(rect.UpperLeft.X, rect.UpperLeft.Y, rect.LowerRight.X, rect.LowerRight.Y, strokeColor, strokeWidth);
