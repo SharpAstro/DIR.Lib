@@ -32,6 +32,20 @@ Measured on a PDF page renderer built on these, drawing at 2048 px, steady state
 45 ms. `CoverageSweepEquivalenceTests` holds random fills on a plain, a clipped and a quarter-turned image to the sweep
 and flush as they were, byte for byte.
 
+## 12.7
+
+- **Segmented: an unchosen segment reads, and the chosen one shows, on a dark one-hue palette (#430).** On pilot's Night
+  (red on black) a Neutral `Segmented` or `SegmentedMany` drew an unchosen mark and word in `DimText`, 700000 on the
+  140000 track, 1.6:1. They now use `UiPalette.ControlDimText` (internal): `DimText` moved toward `ControlText` in tenths
+  to the first step that reads 4.5:1 on the track and on the hover fill, in every pixel and cell form. With one ink for
+  both, the choice would show only by a 1.1:1 pill, so the chosen segment (or chosen run of `SegmentedMany`; each chosen
+  segment in the wrapped form) also gets a 1 px edge (`UiPalette.ControlChosenEdge`: `ControlEdge` where it reads 3:1 on
+  the track, else moved toward `ControlText` in tenths), laid over it as an `Overlay` layer so no segment moves or
+  resizes. Every multi-hue palette, and a one-hue palette whose `DimText` already reads 4.5:1, draws exactly as before
+  (no new node). Locked and Accent bars are unchanged. Limit: the cell form gets the lifted ink but no edge, since a
+  border takes a column a side on a cell grid. Consumers' Night captures change (pilot's DesignsView frame toolbar, any
+  tianwen night-red Neutral Segmented).
+
 ## 12.6
 
 - **Segmented: a segment's icon and word are centred in its height (#428).** The icon and the word of a segment sat in a

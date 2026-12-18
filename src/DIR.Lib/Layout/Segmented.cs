@@ -29,7 +29,7 @@ public static partial class Builder
     /// <para>
     /// <b>Built from the theme alone, as DSN-1 v4 draws it.</b> One rounded track (<see cref="UiPalette.HeaderBg"/>, radius
     /// 9) holds the segments; the chosen one is a raised neutral pill (<see cref="UiPalette.SeparatorStrong"/>, radius 7) in
-    /// <see cref="UiPalette.BodyText"/>, never the accent; the others are <see cref="UiPalette.DimText"/> with no rest fill
+    /// <see cref="UiPalette.BodyText"/>, never the accent; the others are <see cref="UiPalette.DimText"/> (lifted to 4.5:1 on the track on a dark one-hue palette, #430) with no rest fill
     /// and a faint pill (<see cref="UiPalette.Separator"/>) under the pointer. Its height is
     /// <see cref="UiMetrics.ButtonHeight"/>, so it shares a row with buttons.
     /// </para>
@@ -178,8 +178,13 @@ public static partial class Builder
         // Derived once per build: it is a handful of contrast measures, and hosts build every frame.
         // Neutral: DimText moved toward the track in fortieths (a tenth overshoots 4.5:1 on a track DimText only just clears), to the last step that keeps 4.5:1 on the rest fill (HeaderBg).
         // The hover fill (Separator) is not held to it: the palette's own DimText already misses 4.5:1 there.
+        // The unchosen ink is UiPalette.ControlDimText: DimText, lifted to 4.5:1 on a dark one-hue palette (#430).
+        var unchosenInk = palette.ControlDimText;
+        // Where the ink was lifted (a dark one-hue palette, same helper), chosen and unchosen share one ink and differ only by a ~1.1:1 pill,
+        // so the chosen segment or run gets a 3:1 edge on the track, laid OVER it (a border on the segment itself would change its size). Pixel forms only.
+        var chosenEdge = !accentOn && !locked ? palette.ControlChosenEdge : null;
         var dimInk = accentOn ? accent.TintDimInkOrDerived
-            : SegmentedAccentStyle.DimInk(palette.DimText, palette.HeaderBg, 40, palette.HeaderBg);
+            : SegmentedAccentStyle.DimInk(unchosenInk, palette.HeaderBg, 40, palette.HeaderBg);
 
         var count = options.Length;
         var many = chosen is not null;
@@ -268,7 +273,7 @@ public static partial class Builder
             {
                 var across = SegmentedInset / 2f;
                 var down = locked ? SegmentedInset - 1f : SegmentedInset;
-                items = [.. segments.Select(x => HStack(x).Pad(across, down).HFixed(metrics.ButtonHeight))];
+                items = [.. segments.Select((x, i) => HStack(isChosen[i] ? Edged(x) : x).Pad(across, down).HFixed(metrics.ButtonHeight))];
                 // The item's padding is half the inset (the neighbour supplies the other half), so the bar is drawn that much
                 // LONGER at each row end: the row end is then SegmentedInset from the first segment, as on the one-row track (R1.4).
                 // The wrap pads the same amount on its main axis, so the grown bar stays inside the room offered.
@@ -336,18 +341,28 @@ public static partial class Builder
             var items = new List<(Node, int, int)>(segments.Length);
             for (var i = 0; i < segments.Length; i++)
             {
-                if (!many || !isChosen[i]) { items.Add((segments[i], i, i)); continue; }
+                if (!isChosen[i]) { items.Add((segments[i], i, i)); continue; }
+                if (!many) { items.Add((Edged(segments[i]), i, i)); continue; }
                 var end = i;
                 while (end + 1 < segments.Length && isChosen[end + 1]) end++;
                 var run = HStack(segments[i..(end + 1)]).HStar()
                     .Bg(locked ? palette.Separator : accentOn ? accent.ChosenFill : palette.SeparatorStrong)
                     .Radius(accentOn ? 0f : SegmentRadius);
                 if (fillTrack) run = run.WStar();
-                items.Add((run, i, end));
+                items.Add((Edged(run), i, end));
                 i = end;
             }
 
             return items;
+        }
+
+        // The chosen edge: a transparent-filled, bordered spacer over the node in an Overlay, the way RoundEnds lays its patch, so nothing measures differently.
+        Node Edged(Node chosenNode)
+        {
+            if (chosenEdge is not { } edge) return chosenNode;
+            var ring = Spacer().WStar().HStar().Border(edge, 1f, SegmentRadius);
+            var over = Overlay(chosenNode, ring).HStar();
+            return fillTrack ? over.WStar() : over;
         }
 
         Node[] Runs(Node[] segments) => [.. RunItems(segments).Select(x => x.Node)];
@@ -397,7 +412,7 @@ public static partial class Builder
             var enabled = option.DisabledReason is null;
             var ink = locked ? (isSelected ? palette.DimText : palette.SeparatorStrong)
                 : accentOn ? (isSelected ? accent.ChosenInk : accent.TintInk)
-                : isSelected ? palette.BodyText : palette.DimText;
+                : isSelected ? palette.BodyText : unchosenInk;
             if (option.Ink is { } ownInk) ink = ownInk;
             else if (option.Dim && !isSelected && !locked) ink = dimInk;
 
