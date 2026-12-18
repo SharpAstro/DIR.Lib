@@ -9,6 +9,29 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 12.8
+
+**A CPU fill pays for its own pixels, not the surface's.** `PolygonRasterizer` cleared and handed over every row it
+swept across the whole surface width, and `CoverageMask.FlushTo` walked every dirty row across the whole width too, so a
+small fill on a wide surface cost two full-width passes per row it covered. A drawing of thousands of small fills spent
+most of its time there: 40% of a 1,448 px wide page of 2,400 fills went into that walk. Additive; no pixel moves.
+
+- A sweep row clears and hands over only the columns its spans wrote. `CoverageMask.MaxRow(y, x0, values)` takes a row
+  that starts at a column; `MaxRow(y, values)` is that from column 0.
+- The mask keeps the columns it was given as well as the rows, and composites and clears only that rectangle, a row at a
+  time (`RgbaImage.BlendCoverageRow`, internal: the clip and the mapping settled once per row, and a pixel at full alpha
+  written rather than blended, which compositing makes the same).
+- The crossings of a sub-scanline are insertion-sorted and the edges sorted with a struct comparer, where both went
+  through a comparison delegate. The order among equal values does not reach a pixel: the span between equal crossings
+  is empty, and the winding past a run of them is the same in any order.
+- **A transparent `FlushTo` now clears what was gathered.** It returned before clearing, so the next operation
+  composited the transparent one's coverage in its own colour.
+
+Measured on a PDF page renderer built on these, drawing at 2048 px, steady state, medians of three alternating rounds of
+20: an architectural sheet 1,354 to 362 ms, a hatched detail sheet 285 to 75 ms, a vector cover 73 to 28 ms, a plan page 80 to
+45 ms. `CoverageSweepEquivalenceTests` holds random fills on a plain, a clipped and a quarter-turned image to the sweep
+and flush as they were, byte for byte.
+
 ## 12.6
 
 - **Segmented: a segment's icon and word are centred in its height (#428).** The icon and the word of a segment sat in a

@@ -453,6 +453,65 @@ public sealed class RgbaImage
         BlendPixel(Pixels, i, color.Red, color.Green, color.Blue, color.Alpha);
     }
 
+    /// <summary>
+    /// Blends <paramref name="color"/> along row <paramref name="y"/> from column <paramref name="x0"/>, each
+    /// pixel at the alpha its coverage gives it: <c>color.Alpha</c> times the coverage clamped to 1, rounded,
+    /// and nothing where that comes to zero. The same pixels as <see cref="BlendPixelAt"/> called for each,
+    /// with the clip and the mapping settled once for the row, and a pixel at full alpha written rather than
+    /// blended, which over-compositing makes the same: <see cref="BlendPixel"/> at 255 keeps the source
+    /// colour and alpha 255 exactly. <see cref="CoverageMask.FlushTo"/> is the caller; a page of large fills
+    /// spent a fifth of its render in the per-pixel checks this hoists.
+    /// </summary>
+    internal void BlendCoverageRow(int y, int x0, ReadOnlySpan<float> coverage, RGBAColor32 color)
+    {
+        var alpha = color.Alpha;
+        if (alpha == 0) return;
+
+        if (_mapped)
+        {
+            // A quarter turn sends a row to a column: per pixel, through the mapping, as before.
+            for (var i = 0; i < coverage.Length; i++)
+            {
+                var a = CoverageAlpha(alpha, coverage[i]);
+                if (a != 0) BlendPixelAt(x0 + i, y, new RGBAColor32(color.Red, color.Green, color.Blue, a));
+            }
+            return;
+        }
+
+        if (y < _clipY0 || y >= _clipY1) return;
+        var from = Math.Max(x0, _clipX0);
+        var to = Math.Min(x0 + coverage.Length, _clipX1);
+        if (from >= to) return;
+
+        var pixels = Pixels;
+        var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
+        var rowStart = y * Width;
+        var opaque = (uint)color.Red | ((uint)color.Green << 8) | ((uint)color.Blue << 16) | 0xFF000000u;
+
+        for (var x = from; x < to; x++)
+        {
+            var a = CoverageAlpha(alpha, coverage[x - x0]);
+            if (a == 0) continue;
+            if (a == 255)
+            {
+                words[rowStart + x] = opaque;
+                continue;
+            }
+            BlendPixel(pixels, (rowStart + x) * 4, color.Red, color.Green, color.Blue, a);
+        }
+    }
+
+    /// <summary>The alpha a pixel covered by <paramref name="coverage"/> takes: coverage scales the source
+    /// alpha, which is what makes a half-covered pixel a half-strength mark rather than a differently
+    /// coloured one.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static byte CoverageAlpha(byte alpha, float coverage)
+    {
+        if (coverage <= 0f) return 0;
+        if (coverage > 1f) coverage = 1f;
+        return (byte)Math.Clamp(MathF.Round(alpha * coverage), 0, 255);
+    }
+
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private static void BlendPixel(byte[] pixels, int i, byte sr, byte sg, byte sb, byte sa)
     {
