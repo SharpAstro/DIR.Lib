@@ -7,7 +7,7 @@ namespace DIR.Lib.Tests;
 /// A backend that only fills rectangles gets <see cref="Renderer{TSurface}"/>'s default line and ellipse outline, which
 /// cut the shape with SharpAstro.Raster's <see cref="ShapeSpans"/> as <see cref="RgbaImage"/> does. So it draws the
 /// pixels RgbaImage draws, on a plain, a clipped and a quarter-turned image, and there is no second copy of either walk
-/// to drift from it. The colour is translucent, so a pixel filled twice would show.
+/// to drift from it. The test pins delegation (the same arguments and sink semantics as RgbaImage), not coverage per pixel.
 /// </summary>
 public class RendererDefaultsTests
 {
