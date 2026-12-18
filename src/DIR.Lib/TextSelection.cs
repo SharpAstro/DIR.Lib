@@ -6,7 +6,7 @@ namespace DIR.Lib;
 /// Drags the mouse over the text a page marked selectable (see <see cref="SelectableTextRegion"/>) and keeps what it covered: the one selection
 /// component for a raster host, where <see cref="PixelWidgetBase{TSurface}"/> only RECORDS <see cref="SelectableTextRegion"/>s (the web
 /// host overlays real spans, a terminal its own drag-select) and the glyphs are the host's own. A view lays a Fill leaf over its
-/// page, calls <see cref="Frame"/> and <see cref="Paint"/> from that leaf, and gives <see cref="HandleInput(InputEvent, Func{float, float, bool})"/> its pointer events
+/// page, calls <see cref="Frame(ReadOnlySpan{SelectableTextRegion}, RectF32)"/> and <see cref="Paint"/> from that leaf, and gives <see cref="HandleInput(InputEvent, Func{float, float, bool})"/> its pointer events
 /// ahead of the router; the copy is the view's own (<see cref="Text"/> to its <c>CopyText</c>), so any host can use
 /// the same component beside its own menus.
 /// <para>
@@ -57,7 +57,7 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     /// <summary>
     /// Lets go of the selection. An armed press (<see cref="Pending"/>) is KEPT: the row's own click may clear the selection on the
     /// same press that armed it, and the armed drag must survive that. An armed press ends only at the next left press, at its
-    /// release, at a move of 4 px (which starts the drag) or at <see cref="Cancel"/>; a <see cref="Frame"/> that drops the
+    /// release, at a move of 4 px (which starts the drag) or at <see cref="Cancel"/>; a <see cref="Frame(ReadOnlySpan{SelectableTextRegion}, RectF32)"/> that drops the
     /// selection keeps it too.
     /// </summary>
     public void Clear()
