@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace DIR.Lib;
 
 /// <summary>
@@ -53,8 +55,10 @@ public sealed class PolygonRasterizer
         BuildEdges(points, contourStarts, n);
         if (_edges.Count == 0) return;
 
-        // Sorting by YMin is what makes the active list a moving window rather than a rescan.
-        _edges.Sort(static (p, q) => p.YMin.CompareTo(q.YMin));
+        // Sorting by YMin is what makes the active list a moving window rather than a rescan. A struct
+        // comparer, not a lambda: the sort calls it O(n log n) times and a delegate call is not inlined.
+        // The order among equal YMin does not reach a pixel (see SortByX).
+        CollectionsMarshal.AsSpan(_edges).Sort(new ByYMin());
 
         float minY = float.MaxValue, maxY = float.MinValue;
         foreach (var e in _edges)
@@ -67,6 +71,10 @@ public sealed class PolygonRasterizer
         var yEnd = Math.Min(target.Height - 1, (int)MathF.Ceiling(maxY));
         if (yStart > yEnd) return;
 
+        // The row buffer is all zero between rows (and between calls): each row clears exactly the columns
+        // its spans wrote, [lo, hi], and hands over only those. It used to clear and hand over the whole
+        // surface width, so a small fill on a wide page cleared and scanned the row twice for every row it
+        // covered, which was 40% of rendering a page of 2,400 small fills.
         if (_coverage.Length < target.Width) _coverage = new float[target.Width];
         var coverage = _coverage.AsSpan(0, target.Width);
 
@@ -76,7 +84,7 @@ public sealed class PolygonRasterizer
 
         for (var py = yStart; py <= yEnd; py++)
         {
-            coverage.Clear();
+            int lo = int.MaxValue, hi = -1;
 
             var rowBottom = py + 1f;
             while (next < _edges.Count && _edges[next].YMin < rowBottom) _active.Add(next++);
@@ -109,22 +117,65 @@ public sealed class PolygonRasterizer
                 }
 
                 if (_crossings.Count < 2) continue;
-                _crossings.Sort(static (p, q) => p.X.CompareTo(q.X));
+                var crossings = CollectionsMarshal.AsSpan(_crossings);
+                SortByX(crossings);
 
                 var winding = 0;
-                for (var c = 0; c < _crossings.Count - 1; c++)
+                for (var c = 0; c < crossings.Length - 1; c++)
                 {
-                    winding += _crossings[c].Dir;
+                    winding += crossings[c].Dir;
                     var inside = evenOdd
                         ? ((c + 1) & 1) == 1          // parity of crossings passed
                         : winding != 0;
                     if (!inside) continue;
 
-                    AddSpan(coverage, _crossings[c].X, _crossings[c + 1].X, weight);
+                    AddSpan(coverage, crossings[c].X, crossings[c + 1].X, weight, ref lo, ref hi);
                 }
             }
 
-            target.MaxRow(py, coverage);
+            if (hi < lo) continue;
+            var touched = coverage[lo..(hi + 1)];
+            target.MaxRow(py, lo, touched);
+            touched.Clear();
+        }
+    }
+
+    private readonly struct ByYMin : IComparer<Edge>
+    {
+        public int Compare(Edge p, Edge q) => p.YMin.CompareTo(q.YMin);
+    }
+
+    private readonly struct ByX : IComparer<(float X, int Dir)>
+    {
+        public int Compare((float X, int Dir) p, (float X, int Dir) q) => p.X.CompareTo(q.X);
+    }
+
+    /// <summary>
+    /// The crossings of one sub-scanline in x order: an insertion sort for the few a sub-scanline usually
+    /// has, which a delegate-driven sort spent 6% of a vector page's render on. <para>The order among equal
+    /// x does not reach a pixel, so neither does a stable sort where an unstable one was: the span between
+    /// two equal crossings is empty, and the winding (or parity) past a run of equal crossings is the same
+    /// in any order, so every span of positive width is inside or outside exactly as before.</para>
+    /// </summary>
+    private static void SortByX(Span<(float X, int Dir)> crossings)
+    {
+        if (crossings.Length > 32)
+        {
+            crossings.Sort(new ByX());
+            return;
+        }
+
+        for (var i = 1; i < crossings.Length; i++)
+        {
+            var item = crossings[i];
+            var j = i - 1;
+            // CompareTo, not >, so a NaN crossing sorts as the comparer above sorts it.
+            while (j >= 0 && crossings[j].X.CompareTo(item.X) > 0)
+            {
+                crossings[j + 1] = crossings[j];
+                j--;
+            }
+            crossings[j + 1] = item;
         }
     }
 
@@ -174,9 +225,9 @@ public sealed class PolygonRasterizer
     /// <summary>
     /// Adds <paramref name="weight"/> coverage across [xa, xb), exact at both ends. The fractional
     /// endpoints are where horizontal anti-aliasing comes from, so this is deliberately not a
-    /// rounded span.
+    /// rounded span. Widens [<paramref name="lo"/>, <paramref name="hi"/>] to the columns it wrote.
     /// </summary>
-    private static void AddSpan(Span<float> coverage, float xa, float xb, float weight)
+    private static void AddSpan(Span<float> coverage, float xa, float xb, float weight, ref int lo, ref int hi)
     {
         if (xb <= xa) return;
 
@@ -187,6 +238,11 @@ public sealed class PolygonRasterizer
 
         var ia = (int)MathF.Floor(xa);
         var ib = (int)MathF.Floor(xb);
+
+        // Both inside the row: xa is at least 0 and below xb, which is at most the width.
+        if (ia < lo) lo = ia;
+        var last = Math.Min(ib, width - 1);
+        if (last > hi) hi = last;
 
         if (ia == ib)
         {
