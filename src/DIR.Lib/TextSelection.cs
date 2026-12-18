@@ -24,6 +24,8 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
 
     private readonly List<SelectableTextRegion> _frame = [];
     private RectF32 _viewport;
+    // The part of the page the selection was laid over (WithSelection's node), or empty for no limit: a press outside it starts nothing.
+    private RectF32 _area;
     private Spot? _anchor;
     private string _anchorText = "";
     private Spot? _caret;
@@ -79,11 +81,20 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     /// when nothing scrolls). Call it from the page's Fill leaf, which is painted after the text and before any menu laid over
     /// it. A frame that no longer holds the selected text drops the selection, unless the same text sits nearby.
     /// </summary>
-    public void Frame(ReadOnlySpan<SelectableTextRegion> regions, RectF32 viewport)
+    public void Frame(ReadOnlySpan<SelectableTextRegion> regions, RectF32 viewport) => Frame(regions, viewport, default);
+
+    /// <summary>
+    /// As <see cref="Frame(ReadOnlySpan{SelectableTextRegion}, RectF32)"/>, plus <paramref name="area"/>: the rect of the part of the page
+    /// the selection was laid over (<see cref="PixelWidgetBase{TSurface}"/>'s WithSelection node, as its Fill leaf was arranged). A press
+    /// outside it starts nothing, however near a line it lies: beside the page is another widget (a rail, a side panel) whose press it
+    /// is. Empty sets no limit, as the two-argument overload does.
+    /// </summary>
+    internal void Frame(ReadOnlySpan<SelectableTextRegion> regions, RectF32 viewport, RectF32 area)
     {
         _frame.Clear();
         _frame.AddRange(regions);
         _viewport = viewport;
+        _area = area;
         _byTop = _byBottom = null;
         if (_anchor is { } a && _caret is { } c)
         {
@@ -202,7 +213,8 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     /// Whether a left press at the point would start a selection, which is what <see cref="HandleInput(InputEvent, Func{float, float, bool})"/> decides with the same
     /// rule: on the text; beside it on its line (five letters of its size, at least 24 px, to the left or right); or in the leading
     /// just above or below a line (up to half the gap to the nearest text on that side that shares its columns, 4 px with none
-    /// there), the same reach left and right. Never across another region on the press's row. The router shows the I-beam there
+    /// there), the same reach left and right. Never across another region on the press's row, and never outside the part of the page
+    /// the selection was laid over (WithSelection's node), so the reach stops at the widget's edge. The router shows the I-beam there
     /// (when nothing that acts on a press is under the point), so the reach of a press is seen before it is tried.
     /// </summary>
     public bool StartsAt(float x, float y) => PressAt(x, y) is not null;
@@ -327,10 +339,17 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
     // Where a press at the point starts a selection, or null on no text: in a region, its character; level with a line, the nearest
     // one within BesideSlop to its left or right; above or below a line, the nearest one the press lies in the leading of (half the
     // gap to the nearest text on that side that shares its columns, LoneLeading with none) within the same reach, never across
-    // another region on the press's row. Of the lines that answer, the one nearest the press wins (a run straight above and a run
-    // level beside it can both answer). One rule for HandleInput and StartsAt, so the I-beam and the press agree.
+    // another region on the press's row, nor outside the area the selection was laid over. Of the lines that answer, the one nearest
+    // the press wins (a run straight above and a run level beside it can both answer). One rule for HandleInput and StartsAt, so the
+    // I-beam and the press agree.
     private Spot? PressAt(float x, float y)
     {
+        // Five letters beside a line reach past the page's edge from its first column, into a rail or a panel beside it that has no
+        // region of its own there to say so (pilot's nav rail, 2026-12-18): the press is that widget's, never this selection's.
+        if (_area is { Width: > 0, Height: > 0 } area && !(x >= area.X && x < area.X + area.Width && y >= area.Y && y < area.Y + area.Height))
+        {
+            return null;
+        }
         if (RegionAt(x, y) is var hit and >= 0)
         {
             return new Spot(hit, CharAt(_frame[hit], x));
