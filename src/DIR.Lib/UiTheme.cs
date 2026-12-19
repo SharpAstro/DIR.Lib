@@ -370,6 +370,14 @@ public sealed record UiPalette
     }
 
     /// <summary>
+    /// The two colours this palette redraws a colour glyph (an emoji) between, for a palette of one hue such as a night view: its darkest
+    /// and its brightest emoji ink, in the palette's own hue. Null, the default, draws a colour glyph in its own colours, as a light or dark
+    /// palette wants. A renderer takes it with <see cref="Renderer{TSurface}.UsePalette(UiPalette)"/>, so an app states its night colours
+    /// here and wires no tint of its own (SharpAstro/.github#35; the recolour itself is <see cref="GlyphTint"/>, SharpAstro/.github#33).
+    /// </summary>
+    public GlyphTint? ColorGlyphTint { get; init; }
+
+    /// <summary>
     /// The ink that reads on <paramref name="fill"/>: <see cref="BodyText"/> or <see cref="ContentBg"/>, whichever has the
     /// higher <see cref="RGBAColor32.ContrastRatio"/> against it. The one rule for the text and icon on an
     /// <see cref="Accent"/> (or any other solid) fill, so a chosen segment or an on-state toggle reads in every palette

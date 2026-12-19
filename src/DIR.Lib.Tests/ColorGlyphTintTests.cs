@@ -79,6 +79,37 @@ public class ColorGlyphTintTests
         tinted.Surface.Pixels.ShouldBe(plain.Surface.Pixels);
     }
 
+    /// <summary>
+    /// SharpAstro/.github#35: a palette carries its tint and <see cref="Renderer{TSurface}.UsePalette(UiPalette)"/> hands it to the renderer,
+    /// so an app states its night colours in the palette and sets no tint itself; a palette without one turns a tint off again.
+    /// </summary>
+    [Fact]
+    public void UsePaletteDrawsAColourGlyphAsThePaletteSays()
+    {
+        var day = Prototyping.Prototype.DefaultTheme.Palette;
+        var night = day with { ColorGlyphTint = Night };
+        day.ColorGlyphTint.ShouldBeNull("a palette has no tint unless it states one");
+
+        using var own = Draw(Arrows, EmojiFont, new RGBAColor32(255, 255, 255), tint: null);
+        using var renderer = new RgbaImageRenderer(64, 64);
+        void Frame(UiPalette palette)
+        {
+            renderer.UsePalette(palette);
+            renderer.Surface.Clear(Black);
+            renderer.DrawText(Arrows, EmojiFont, 32f, new RGBAColor32(255, 255, 255), new RectInt(new PointInt(64, 64), new PointInt(0, 0)), TextAlign.Near, TextAlign.Near);
+        }
+
+        Frame(night);
+        renderer.ColorGlyphTint.ShouldBe(Night);
+        var (red, green, blue) = Sums(renderer);
+        red.ShouldBeGreaterThan(0, "drawn at all");
+        (green, blue).ShouldBe((0L, 0L), "the night palette's tint leaves nothing but red");
+
+        Frame(day);
+        renderer.ColorGlyphTint.ShouldBeNull();
+        renderer.Surface.Pixels.ShouldBe(own.Surface.Pixels, "a palette without a tint draws the glyph in its own colours again");
+    }
+
     [Fact]
     public void DrawGlyphBitmapTintsAColourGlyphToo()
     {

@@ -511,6 +511,18 @@ public abstract class Renderer<TSurface>(TSurface surface) : IDisposable
     /// </summary>
     public virtual GlyphTint? ColorGlyphTint { get; set; }
 
+    /// <summary>
+    /// Draws what follows the way <paramref name="palette"/> asks of a renderer: today its <see cref="UiPalette.ColorGlyphTint"/>, so a
+    /// colour glyph is recoloured under a night palette and drawn in its own colours under any other. The one call an app makes where it
+    /// picks the palette of a frame, so no app sets the tint itself (SharpAstro/.github#35). Cheap enough to make every frame: the
+    /// recoloured glyphs are kept per tint.
+    /// </summary>
+    public void UsePalette(UiPalette palette)
+    {
+        ArgumentNullException.ThrowIfNull(palette);
+        ColorGlyphTint = palette.ColorGlyphTint;
+    }
+
     public abstract void DrawText(ReadOnlySpan<char> text, string fontFamily, float fontSize, RGBAColor32 fontColor, in RectInt layout,
         TextAlign horizAlignment = TextAlign.Center, TextAlign vertAlignment = TextAlign.Near);
 

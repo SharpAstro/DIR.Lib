@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.3
+
+**A palette carries its colour glyph tint, and one call hands it to a renderer** (SharpAstro/.github#35). Additive.
+
+- `UiPalette.ColorGlyphTint` (`GlyphTint?`, null by default): the two colours a palette of one hue (a night view) redraws colour
+  emoji between. A light or dark palette leaves it null and emoji keep their own colours.
+- `Renderer.UsePalette(UiPalette)`: sets `ColorGlyphTint` from the palette. It is the one line an app writes where it picks the
+  palette of a frame, so the tint is declared once, in the palette, and no app wires it itself. pilot set its night tint in its own
+  code in 14.1's first consumer (SharpAstro/pilot#1997); pilot (SharpAstro/pilot#2001) and tianwen (SharpAstro/tianwen#2848) move
+  to this. Nothing changes for a palette that states no tint.
+
 ## 14.2
 
 **One line and one ellipse outline: `Renderer`'s defaults draw through SharpAstro.Raster's `ShapeSpans`, and the CPU
