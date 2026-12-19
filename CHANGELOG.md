@@ -9,6 +9,19 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.5
+
+Dependencies only. SharpAstro.Fonts 3.2 (and Fonts.Shaping, which ships the same number), whose `SmoothRasterizer` is an
+adapter over SharpAstro.Raster's `PolygonRasterizer` (SharpAstro/Fonts.Lib#54), and the Codecs packages at 4.7, which that
+needs.
+
+- Text, colour glyphs and icons are drawn by the sweep the vector pages use. Glyph bitmaps keep their size and placement;
+  Fonts.Lib measured 8 of 654,468 covered pixels one level off over 3,014 glyphs, and none more. Glyph rasterization takes
+  0.92 of the old time at 12 px per em and 0.66 at 96.
+- **The Codecs floor rises to 4.7** (SharpAstro.Raster, Png, Svg). A consumer that pins any of them below 4.7 raises the pin
+  in the same change as this bump, or restore fails on a package downgrade (NU1605 for a direct pin, NU1109 under
+  transitive pinning).
+
 ## 14.4
 
 Additive. A symbol that a bold or mono face lacks (pause, hourglass, raised hand under DejaVu Sans Bold) is drawn from
