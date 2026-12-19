@@ -37,7 +37,7 @@
          2.1 carries the managed glyph rasterizer DIR.Lib used to hold (SharpAstro/Fonts.Lib#49, #432).
          3.0 takes Codecs 4.0: its colour type is RGBAColor32, the scene's Rgba32 being gone.
          3.1 adds GlyphTint, which Renderer.ColorGlyphTint applies (SharpAstro/.github#33). -->
-    <PackageVersion Include="SharpAstro.Fonts" Version="3.1.*" />
+    <PackageVersion Include="SharpAstro.Fonts" Version="3.2.*" />
     <!-- The SVG reader behind VectorIcon and the bake tool's svg option. 3.36 is the first release with
          gradients, use and style sheets, and with the scene types in the SharpAstro.VectorGraphics namespace
          that SharpAstro.Fonts 1.18 draws. 3.37 adds clips, masks, markers, paint-order, images and patterns,
@@ -56,23 +56,23 @@
          4.0: RGBAColor32 is the one colour type (in SharpAstro.Codecs.Abstractions, namespace still SharpAstro.Raster)
          and the scene's Rgba32 is gone, so an SVG's currentColor is a UI colour as it is. Raster and Abstractions must
          be one major: Raster 3.46 beside Abstractions 4.0 declares the colour twice (CS0433). -->
-    <PackageVersion Include="SharpAstro.Svg" Version="4.4.*" />
+    <PackageVersion Include="SharpAstro.Svg" Version="4.7.*" />
     <!-- The PNG and animated PNG decoder behind a prototype's image element. Declared directly because
          SharpAstro.Fonts 2.0 only floors it at 3.23, which has no PngReader.EnumerateFrames. Moves with Svg.
          3.43 to 3.45 did not change PNG or APNG decoding (JPEG CMYK, JBIG2 and JPEG 2000 releases); the pin
          moves so DIR.Lib is tested against the decoder its consumers load (the Drawboard PDF Viewer pins
          SharpAstro.Png 3.45.*) and Png does not sit a minor behind Svg and Vector. -->
     <!-- 3.46 keeps Png in step with Raster, Svg and Vector (one Codecs minor); PNG decoding did not change. 4.0 likewise. -->
-    <PackageVersion Include="SharpAstro.Png" Version="4.4.*" />
+    <PackageVersion Include="SharpAstro.Png" Version="4.7.*" />
     <!-- RgbaImage, RGBAColor32, ContentTransform, Rotation90, CoverageMask and PolygonRasterizer, the software raster
          types DIR.Lib used to carry itself (12.8's code unchanged), now shared through the Codecs repo
          (SharpAstro/Codecs#121, DIR.Lib#432). Namespace SharpAstro.Raster. 4.0 moves RGBAColor32 into
          SharpAstro.Codecs.Abstractions (same namespace; Raster forwards it, so DIR.Lib 13.0 still runs on it). -->
-    <PackageVersion Include="SharpAstro.Raster" Version="4.4.*" />
+    <PackageVersion Include="SharpAstro.Raster" Version="4.7.*" />
     <!-- The pure-managed shaping engine, consumed by the DIR.Lib.Shaping satellite (the
          ITextShaper adapter). Same Fonts.Lib CI cadence as SharpAstro.Fonts — one
          -p:Version covers the whole repo, so the two always ship the same number. -->
-    <PackageVersion Include="SharpAstro.Fonts.Shaping" Version="3.0.*" />
+    <PackageVersion Include="SharpAstro.Fonts.Shaping" Version="3.2.*" />
     <!-- LALR.CC drives the markdown + LaTeX grammars baked into the
          DIR.Lib.Markdown subsystem. Source generator runs build-time;
          the runtime LALR.CC assembly is referenced for the Parser /
