@@ -321,4 +321,70 @@ public sealed class FontFallbackResolverTests
         runs[0].ShouldBe(("☕", Font(Emoji)));
         runs[1].ShouldBe((" Support", Font(DejaVu)));
     }
+
+    private const string Bold = "DejaVuSans-Bold.ttf";
+    private const string Mono = "DejaVuSansMono.ttf";
+
+    private static FontFallbackResolver Roles()
+        => FontFallbackResolver.FromRoles(Font(DejaVu), emojiFontPath: Font(Emoji));
+
+    [Fact]
+    public void ForFace_PrimaryNullAndEmpty_ReturnTheSameInstance()
+    {
+        var r = Roles();
+        r.ForFace(Font(DejaVu)).ShouldBeSameAs(r);
+        r.ForFace(null).ShouldBeSameAs(r);
+        r.ForFace("").ShouldBeSameAs(r);
+    }
+
+    [Fact]
+    public void ForFace_TextDefaultSymbolMissingFromFaces_ResolvesToEmojiAndLetterToBold()
+    {
+        var bold = Roles().ForFace(Font(Bold));
+        bold.TryResolveFont(new Rune(0x23F8)).ShouldBe(Font(Emoji));
+        bold.TryResolveFont(new Rune('P')).ShouldBe(Font(Bold));
+    }
+
+    [Fact]
+    public void ForFace_MonoLackingAGlyph_FallsToTheRegularFace()
+    {
+        Roles().ForFace(Font(Mono)).TryResolveFont(new Rune(0x01C4)).ShouldBe(Font(DejaVu));
+    }
+
+    [Fact]
+    public void ForFace_EmojiPresentationRune_ResolvesToEmojiFace()
+    {
+        Roles().ForFace(Font(Bold)).TryResolveFont(new Rune(0x231B)).ShouldBe(Font(Emoji));
+    }
+
+    [Fact]
+    public void ForFace_IsCachedAndIdempotent()
+    {
+        var r = Roles();
+        var a = r.ForFace(Font(Bold));
+        r.ForFace(Font(Bold)).ShouldBeSameAs(a);
+        a.ForFace(Font(DejaVu)).ShouldBeSameAs(r);
+        a.ForFace(Font(Bold)).ShouldBeSameAs(a);
+        a.ForFace(Font(Mono)).ShouldBeSameAs(r.ForFace(Font(Mono)));
+    }
+
+    [Fact]
+    public void ForFace_CoverageRuns_SplitEmojiThenBold()
+    {
+        var runs = Roles().ForFace(Font(Bold)).CoverageRuns("\u23F8 Pause");
+        runs.Count.ShouldBe(2);
+        runs[0].FontPath.ShouldBe(Font(Emoji));
+        runs[1].FontPath.ShouldBe(Font(Bold));
+    }
+
+    [Fact]
+    public void ForFace_KnownPath_AllocatesNothing()
+    {
+        var r = Roles();
+        var bold = Font(Bold);
+        r.ForFace(bold);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) r.ForFace(bold);
+        (GC.GetAllocatedBytesForCurrentThread() - before).ShouldBe(0L);
+    }
 }

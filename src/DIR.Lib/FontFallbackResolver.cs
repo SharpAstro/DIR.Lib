@@ -27,7 +27,10 @@ public sealed class FontFallbackResolver
     private readonly string _primaryFontPath;
     private readonly List<string> _fallbackPaths = new();
     // Lazily-loaded face per path for cmap coverage checks. Null = load failed / not present.
-    private readonly ConcurrentDictionary<string, OpenTypeFont?> _faces = new();
+    private readonly ConcurrentDictionary<string, OpenTypeFont?> _faces;
+    // The resolver ForFace derives from (null on a root), and on a root its derived resolvers by face path.
+    private readonly FontFallbackResolver? _root;
+    private readonly ConcurrentDictionary<string, FontFallbackResolver> _byFace = new(StringComparer.Ordinal);
     // codepoint -> the font that covers it, or null when none of the available faces does.
     // The hot cache: each codepoint is classified once, for both the drawing path (which
     // substitutes the primary on a miss) and TryResolveFont (which reports the miss).
@@ -39,10 +42,48 @@ public sealed class FontFallbackResolver
     public FontFallbackResolver(string primaryFontPath, IEnumerable<string> fallbackFontPaths)
     {
         _primaryFontPath = primaryFontPath;
+        _faces = new();
         foreach (var p in fallbackFontPaths)
             if (!string.IsNullOrEmpty(p) && FaceFileExists(p))
                 _fallbackPaths.Add(p);
         _primaryCoversAscii = new Lazy<bool>(PrimaryCoversAsciiRange);
+    }
+
+    // A resolver for runs in another face: that face first, then the root's primary, then its fallbacks
+    // (the face itself skipped). Shares the root's loaded faces.
+    private FontFallbackResolver(FontFallbackResolver root, string facePath)
+    {
+        _root = root;
+        _primaryFontPath = facePath;
+        _faces = root._faces;
+        _fallbackPaths.Add(root._primaryFontPath);
+        foreach (var p in root._fallbackPaths)
+            if (!string.Equals(p, facePath, StringComparison.Ordinal))
+                _fallbackPaths.Add(p);
+        SymbolFontPath = root.SymbolFontPath;
+        EmojiFontPath = root.EmojiFontPath;
+        _primaryCoversAscii = new Lazy<bool>(PrimaryCoversAsciiRange);
+    }
+
+    /// <summary>
+    /// The resolver for runs drawn in another face (a bold or mono face). Its order is that face first,
+    /// then this resolver's primary (the regular face, the nearest in style, so a glyph the styled face
+    /// lacks is drawn in the face closest to it before any symbol, emoji or script face is tried), then
+    /// the fallbacks in their order (the face itself skipped). <see cref="SymbolFontPath"/> and
+    /// <see cref="EmojiFontPath"/> carry over, so the emoji default-presentation rule holds as for the
+    /// regular face. Returns this resolver for its own primary and for a null or empty path. Derived
+    /// resolvers are cached per path and share the loaded faces; on a derived resolver the call resolves
+    /// from the root, so it is idempotent. A face that fails to load covers nothing, so its runs fall to
+    /// the regular face.
+    /// </summary>
+    public FontFallbackResolver ForFace(string? facePath)
+    {
+        var root = _root ?? this;
+        if (string.IsNullOrEmpty(facePath)
+            || ReferenceEquals(facePath, root._primaryFontPath)
+            || string.Equals(facePath, root._primaryFontPath, StringComparison.Ordinal))
+            return root;
+        return root._byFace.GetOrAdd(facePath, static (path, r) => new FontFallbackResolver(r, path), root);
     }
 
     // The ASCII shortcut, valid only once the primary is known to cover ASCII.
