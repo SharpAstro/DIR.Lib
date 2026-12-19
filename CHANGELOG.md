@@ -9,6 +9,21 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.4
+
+Additive. A symbol that a bold or mono face lacks (pause, hourglass, raised hand under DejaVu Sans Bold) is drawn from
+the face that has it instead of as nothing (DIR.Lib#440, pilot PIL1966 R1.2).
+
+- `FontFallbackResolver.ForFace(path)`: the resolver for runs in another face (that face, then the regular face, then the
+  fallbacks), cached per path and idempotent.
+- A bold or mono run is measured (`PixelMeasureContext`), fitted (`TextFit`), drawn (layout painter) and underlined through
+  `Fallback.ForFace(runPath)`, so the arranged rect holds what is drawn. A regular-face run is unchanged.
+- A hand-placed run in another face (`DrawText`, `DrawSelectableText`, `FitFontSize(text, fontPath, ...)`) keeps that face
+  as its primary.
+- The hover underline follows a resolver split, so it is as wide as the drawn runs.
+- Not changed: the width helpers `MeasureWithEmoji`, `MeasureButtonWidth` and `MeasureValueColumnWidth` still measure a
+  resolver-split run in one face, for regular and bold alike.
+
 ## 14.3
 
 **A palette carries its colour glyph tint, and one call hands it to a renderer** (SharpAstro/.github#35). Additive.
