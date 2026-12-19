@@ -1980,11 +1980,11 @@ namespace DIR.Lib
                             // the run knows which half of itself carries the meaning, which is why the
                             // policy travels with the run rather than living here.
                             //
-                            // The run's own face and weight, resolved by the context that measured it. A run in
-                            // another face than the regular one is fitted and drawn with that face alone: the
-                            // fallback chain is built around the regular face, as the measure already assumed.
+                            // The run's own face and weight, resolved by the context that measured it. The resolver is
+                            // the one for that face (ForFace: the face, then the regular face, then the fallbacks), as
+                            // the measure uses, so a symbol the bold or mono face lacks is drawn from the face that has it.
                             var runPath = ctx.ResolveFontPath(text.Face, text.Weight);
-                            var runFallback = ReferenceEquals(runPath, fp) ? ctx.Fallback : null;
+                            var runFallback = ctx.Fallback?.ForFace(runPath);
                             // ONE emoji face for the fit, the draw and the underline: the one the context measured
                             // with, else the widget's own (a context built by hand without one still draws its emoji).
                             var runEmoji = ctx.StatedEmojiFontPath ?? EmojiFontPath;
@@ -2037,11 +2037,11 @@ namespace DIR.Lib
                                     openPopoverDepth >= 0, paintOrder))
                             {
                                 // The runs as drawn: the width from the same split DrawText uses, the height of the text face's line.
+                                // Resolver split first, then EmojiRuns, then one face: the order TextFit.Measure uses.
                                 var run = Renderer.MeasureText(value.AsSpan(), runPath, fontSize);
-                                if (runEmoji is { } underlineEmoji && EmojiRuns.Applies(underlineEmoji, runPath, value)
-                                    && (runFallback is null || runFallback.PrimaryCoversAll(value)))
+                                if (runFallback is not null || runEmoji is not null)
                                 {
-                                    run = (EmojiRuns.Measure(Renderer, value, runPath, underlineEmoji, fontSize), run.Height);
+                                    run = (TextFit.Measure(Renderer, value.AsSpan(), runPath, runFallback, runEmoji, fontSize), run.Height);
                                 }
                                 var runW = MathF.Min(run.Width, bounds.Width);
                                 var runX = text.HAlign switch
@@ -2472,6 +2472,10 @@ namespace DIR.Lib
             float fontSize, RGBAColor32 color, TextAlign horizAlign, TextAlign vertAlign)
         {
             if (string.IsNullOrEmpty(fontPath)) return;
+
+            // The resolver for this run's face (idempotent), so a hand-placed run in a bold or mono face keeps that face
+            // as its primary, as the measure (TextFit.Measure) assumes.
+            fallback = fallback?.ForFace(fontPath);
 
             // A run draws with exactly one font, so any string whose glyphs don't all live in one face has
             // to be split. The general form is coverage-driven: ask the resolver which font covers each

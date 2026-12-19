@@ -372,6 +372,9 @@ public static class TextFit
     internal static float Measure<TSurface>(Renderer<TSurface> renderer, ReadOnlySpan<char> text, string fontPath,
         FontFallbackResolver? fallback, string? emojiFont, float fontSize)
     {
+        // The resolver for THIS run's face (idempotent, the resolver itself for its own primary), so a run in a bold or
+        // mono face is measured with the faces it is drawn with: its own first, then the regular one, then the fallbacks.
+        fallback = fallback?.ForFace(fontPath);
         if (fallback is { } resolver && !resolver.PrimaryCoversAll(text))
         {
             return resolver.Measure(renderer, text, fontSize).Width;
