@@ -24,6 +24,9 @@ public class FaceRunFallbackTests
     private static readonly string Regular = Path.Combine(Fonts, "DejaVuSans.ttf");
     private static readonly string Bold = Path.Combine(Fonts, "DejaVuSans-Bold.ttf");
     private static readonly string Mono = Path.Combine(Fonts, "DejaVuSansMono.ttf");
+    // No mono-bold fixture exists, so the bold DejaVu stands in: what matters is that the face differs from Mono, so a
+    // mono-bold run that wrongly took the mono face (or the regular one) is told apart.
+    private static readonly string MonoBold = Bold;
     private static readonly string Emoji = Path.Combine(Fonts, "NotoColorEmoji.ttf");
 
     private static UiTheme Theme => new()
@@ -73,7 +76,7 @@ public class FaceRunFallbackTests
         };
         widget.Ui.BoldFontPath = Bold;
         widget.Ui.MonoFontPath = Mono;
-        widget.Ui.MonoBoldFontPath = null;
+        widget.Ui.MonoBoldFontPath = MonoBold;
         return widget;
     }
 
@@ -88,7 +91,8 @@ public class FaceRunFallbackTests
     private static string FaceOf(string kind) => kind switch
     {
         "bold" => Bold,
-        "mono" or "monobold" => Mono,
+        "mono" => Mono,
+        "monobold" => MonoBold,
         _ => Regular,
     };
 
@@ -139,6 +143,9 @@ public class FaceRunFallbackTests
         widget.Render(Builder.HStack(run), new RectF32(0, 0, 200, 100), 1f);
 
         renderer.Runs.ShouldNotBeEmpty();
+        // On main the pause is drawn as nothing (the bold face lacks it); here it comes from the emoji face.
+        renderer.Runs.Any(r => r.Text.Contains('\u23F8') && r.Font == Emoji).ShouldBeTrue();
+        renderer.Runs.Where(r => !r.Text.Contains('\u23F8')).ShouldAllBe(r => r.Font == Bold);
         var left = renderer.Runs.Min(r => r.Rect.UpperLeft.X);
         var right = renderer.Runs.Max(r => r.Rect.UpperLeft.X + renderer.MeasureText(r.Text, r.Font, r.Size).Width);
         (right - left).ShouldBeLessThanOrEqualTo(room + 0.5f);
@@ -169,5 +176,34 @@ public class FaceRunFallbackTests
 
         renderer.Runs.Single(r => r.Text.Contains('\u23F8')).Font.ShouldBe(Emoji);
         renderer.Runs.Single(r => r.Text.Contains("Pause", StringComparison.Ordinal)).Font.ShouldBe(Bold);
+    }
+
+    private sealed class FitWidget(Renderer<RgbaImage> renderer) : PixelWidgetBase<RgbaImage>(renderer)
+    {
+        public float Fit(string text, string fontPath, float max) => FitFontSize(text.AsSpan(), fontPath, 14f, max);
+    }
+
+    [Fact]
+    public void AHandPlacedFitAndTextFitMeasureKeepTheBoldFaceAsThePrimary()
+    {
+        using var renderer = new RecordingRenderer(400, 100);
+        var widget = new FitWidget(renderer)
+        {
+            FontPath = Regular,
+            FontFallback = FontFallbackResolver.FromRoles(Regular, emojiFontPath: Emoji),
+        };
+
+        var bold = TextFit.Measure(renderer, Pause, Bold, widget.FontFallback, null, 14f);
+        var regular = TextFit.Measure(renderer, Pause, Regular, widget.FontFallback, null, 14f);
+        bold.ShouldBeGreaterThan(regular, "the letters are measured in the bold face, which is wider");
+
+        var drawn = new Widget(renderer) { FontPath = Regular, FontFallback = widget.FontFallback };
+        drawn.Place(Pause, Bold);
+        bold.ShouldBe(DrawnWidth(renderer), 0.5f);
+
+        var max = bold / 2f;
+        var size = widget.Fit(Pause, Bold, max);
+        size.ShouldBeLessThan(14f);
+        TextFit.Measure(renderer, Pause, Bold, widget.FontFallback, null, size).ShouldBeLessThanOrEqualTo(max + 0.5f);
     }
 }

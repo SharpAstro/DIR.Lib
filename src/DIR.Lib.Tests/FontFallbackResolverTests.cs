@@ -358,6 +358,29 @@ public sealed class FontFallbackResolverTests
     }
 
     [Fact]
+    public void ForFace_AFaceThatFailsToLoadCoversNothingSoItsRunsFallToTheRegularFace()
+    {
+        var corrupt = Path.Combine(Path.GetTempPath(), $"dirlib-corrupt-{Guid.NewGuid():N}.ttf");
+        File.WriteAllBytes(corrupt, [1, 2, 3, 4, 5, 6, 7, 8]);
+        try
+        {
+            foreach (var broken in new[] { corrupt, Path.Combine(Path.GetTempPath(), $"dirlib-missing-{Guid.NewGuid():N}.ttf") })
+            {
+                var root = Roles();
+                var face = root.ForFace(broken);
+                face.ShouldNotBeSameAs(root);
+                face.TryResolveFont(new Rune('a')).ShouldBe(Font(DejaVu));
+                face.TryResolveFont(new Rune(0x01C4)).ShouldBe(Font(DejaVu));
+                face.TryResolveFont(new Rune(0x231B)).ShouldBe(Font(Emoji));
+            }
+        }
+        finally
+        {
+            File.Delete(corrupt);
+        }
+    }
+
+    [Fact]
     public void ForFace_IsCachedAndIdempotent()
     {
         var r = Roles();
