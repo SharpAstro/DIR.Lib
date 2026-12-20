@@ -57,4 +57,17 @@ public sealed class DragCapture(Action<PointerMove> onMove, Action<PointerMove> 
 
     /// <summary>Deliver the release that ends the gesture.</summary>
     public void Release(in PointerMove release) => onRelease(release);
+
+    /// <summary>
+    /// Undoes what the press lifted and ends the gesture like a release does: the capture is spent after it
+    /// and gets no release. Init-only, so the two-argument constructor keeps its identity (a binary
+    /// compatibility rule). A capture with no cancel cannot be cancelled, and Escape then routes as it always did.
+    /// </summary>
+    public Action? OnCancel { get; init; }
+
+    /// <summary>True when the gesture can be called off, that is when <see cref="OnCancel"/> is set.</summary>
+    public bool CanCancel => OnCancel is not null;
+
+    /// <summary>Call the gesture off (Escape); a no-op when there is no <see cref="OnCancel"/>.</summary>
+    public void Cancel() => OnCancel?.Invoke();
 }
