@@ -616,6 +616,68 @@ public class InputRouterTests
         harness.Front.Pointer.ShouldBe((30f, 10f));
     }
 
+    // ---- Escape cancels a drag (DIR.Lib#443) --------------------------------------------------
+
+    [Fact]
+    public void EscapeDuringACancellableDragCancelsItAndSwallowsTheRelease()
+    {
+        var harness = new Harness();
+        var moves = 0;
+        var cancels = 0;
+        var released = 0;
+        var clicked = 0;
+        harness.Paint(front: Layout.Builder.Box(50f, 20f)
+            .Clickable(new HitResult.ButtonHit("go"), _ => clicked++)
+            .Pressable(new HitResult.ButtonHit("go"), _ => new DragCapture(_ => moves++, _ => released++) { OnCancel = () => cancels++ }));
+
+        harness.Press(10f, 10f);
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+        harness.Move(20f, 10f, MouseButton.Left);
+        harness.Release(20f, 10f).ShouldBeTrue();
+
+        cancels.ShouldBe(1);
+        released.ShouldBe(0);
+        moves.ShouldBe(0, "the capture is spent, so a later move is a hover");
+        clicked.ShouldBe(0);
+        harness.UnhandledEvents.ShouldAllBe(e => e is InputEvent.MouseMove, "neither the key nor the release reaches the host; the move is a hover again");
+    }
+
+    [Fact]
+    public void EscapeDuringADragWithNoCancelRoutesAsBefore()
+    {
+        var harness = new Harness();
+        var released = 0;
+        harness.Paint(front: Layout.Builder.Box(50f, 20f).Pressable(
+            new HitResult.ButtonHit("drag"), _ => new DragCapture(_ => { }, _ => released++)));
+
+        harness.Press(10f, 10f);
+        harness.Key(InputKey.Escape);
+        harness.Release(20f, 10f);
+
+        harness.UnhandledEvents.ShouldHaveSingleItem().ShouldBeOfType<InputEvent.KeyDown>();
+        released.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ACancelWhoseReleaseNeverCameDoesNotSwallowTheNextGesture()
+    {
+        var harness = new Harness();
+        var clicked = 0;
+        var cancelTree = Layout.Builder.Box(50f, 20f).Pressable(
+            new HitResult.ButtonHit("drag"), _ => new DragCapture(_ => { }, _ => { }) { OnCancel = () => { } });
+        harness.Paint(front: cancelTree);
+        harness.Press(10f, 10f);
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+
+        harness.Paint(front: Layout.Builder.Box(50f, 20f).Clickable(new HitResult.ButtonHit("go"), _ => clicked++));
+        harness.Press(10f, 10f);
+        harness.Release(10f, 10f);
+
+        clicked.ShouldBe(1);
+    }
+
+    // The popover case (cancellable drag plus an open popover) needs popover plumbing the harness lacks, so it is not covered here.
+
     [Fact]
     public void AReleaseWithNoGestureReachesTheHostsOwnRouting()
     {

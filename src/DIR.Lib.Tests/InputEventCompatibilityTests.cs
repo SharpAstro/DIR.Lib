@@ -77,6 +77,21 @@ public class InputEventCompatibilityTests
     }
 
     [Fact]
+    public void DragCaptureKeepsItsTwoActionConstructorAndOnCancelIsInitOnly()
+    {
+        typeof(DragCapture)
+            .GetConstructor([typeof(Action<PointerMove>), typeof(Action<PointerMove>)])
+            .ShouldNotBeNull("a published host compiled against the two-argument form calls exactly this");
+        typeof(DragCapture).GetConstructors(BindingFlags.Public | BindingFlags.Instance).Length.ShouldBe(1);
+
+        var setter = typeof(DragCapture).GetProperty(nameof(DragCapture.OnCancel))?.SetMethod;
+        setter.ShouldNotBeNull();
+        setter.ReturnParameter.GetRequiredCustomModifiers()
+            .Select(t => t.FullName)
+            .ShouldContain("System.Runtime.CompilerServices.IsExternalInit");
+    }
+
+    [Fact]
     public void MouseMoveKeepsItsTwoParameterConstructorInTheASSEMBLY()
     {
         // SdlVulkan.Renderer: new InputEvent.MouseMove(x, y).

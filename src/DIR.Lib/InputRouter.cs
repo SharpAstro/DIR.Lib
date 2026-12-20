@@ -99,6 +99,10 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
     // pointer travels, which no region under the pointer can state (see CursorAt).
     private CursorKind? _captureCursor;
 
+    // The button of a capture Escape cancelled: its release, when it comes, ends nothing and reaches no selection,
+    // click or Unhandled. Moves after the cancel route as with no capture (hover and tooltips resume), so need no code.
+    private MouseButton? _cancelledButton;
+
     private (float X, float Y)? _pointer;
     private TooltipRequest? _tooltip;
     private DateTimeOffset _tooltipSince;
@@ -651,6 +655,9 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
     {
         _pointer = (down.X, down.Y);
 
+        // A release the platform never delivered (let go outside the window) must not swallow this gesture's release.
+        _cancelledButton = null;
+
         // A side button means navigation, never a click: it activates no region, arms no drag and takes
         // the keyboard off no field. The app reads it through Unhandled and goes back or forward.
         if (IsSideButton(down.Button))
@@ -1050,6 +1057,13 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
             return Unhandled?.Invoke(up) ?? false;
         }
 
+        // The release of a drag Escape cancelled is spent with it.
+        if (_capture is null && _cancelledButton == up.Button)
+        {
+            _cancelledButton = null;
+            return true;
+        }
+
         if (_capture is null && SelectionInput(Widgets(), up))
         {
             // A click with no drag selected nothing: it was a click on what lies beneath the text, run as that region's.
@@ -1379,6 +1393,18 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
 
     private bool HandleKeyDown(InputEvent.KeyDown key)
     {
+        // A drag in flight is what the person is doing, so Escape calls it off ahead of any popover or modal. Cleared
+        // BEFORE the cancel runs (as HandleMouseUp does), so a handler that arms a new gesture keeps it.
+        if (_capture is { CanCancel: true } cancelling && key.Key == InputKey.Escape)
+        {
+            _capture = null;
+            _captureCursor = null;
+            _cancelledButton = _captureButton;
+            cancelling.Cancel();
+            requestRedraw();
+            return true;
+        }
+
         // An overlay that is on screen owns the keyboard: Escape closes a popover before anything else
         // reads the key. Topmost first, which is the LAST one painted -- so a modal over a popover takes
         // the key, and dismissing it gives the keyboard back to the one underneath on the next frame,
