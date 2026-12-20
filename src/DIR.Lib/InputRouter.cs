@@ -656,7 +656,12 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
         _pointer = (down.X, down.Y);
 
         // A release the platform never delivered (let go outside the window) must not swallow this gesture's release.
-        _cancelledButton = null;
+        // Only a press of the SAME button clears it: another button pressed while the cancelled one is still held must not
+        // let that button's release through to Unhandled.
+        if (_cancelledButton == down.Button)
+        {
+            _cancelledButton = null;
+        }
 
         // A side button means navigation, never a click: it activates no region, arms no drag and takes
         // the keyboard off no field. The app reads it through Unhandled and goes back or forward.
@@ -1402,6 +1407,13 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
             _cancelledButton = _captureButton;
             cancelling.Cancel();
             requestRedraw();
+            return true;
+        }
+
+        // The OS auto-repeat of the Escape that just cancelled a drag is part of that keypress: swallow it until the
+        // release ends the cancelled gesture, so holding Escape does not also close the popover or modal the drag sat in.
+        if (_cancelledButton is not null && key is { Key: InputKey.Escape, Repeat: true })
+        {
             return true;
         }
 

@@ -701,7 +701,91 @@ public class InputRouterTests
         clicked.ShouldBe(1);
     }
 
-    // The popover case (cancellable drag plus an open popover) needs popover plumbing the harness lacks, so it is not covered here.
+    [Fact]
+    public void EscapeCancelsADragAheadOfAnOpenPopoverAndTheNextEscapeClosesIt()
+    {
+        var harness = new Harness();
+        var popover = new PopoverState();
+        var cancelled = 0;
+        var dropped = 0;
+        var drag = Layout.Builder.Box(50f, 20f).Pressable(
+            new HitResult.ButtonHit("drag"), _ => new DragCapture(_ => { }, _ => dropped++) { OnCancel = () => cancelled++ });
+        harness.Paint(back: drag);
+        harness.Press(10f, 10f);
+
+        popover.Open();
+        harness.Paint(back: drag, front: Layout.Builder.Popover(new RectF32(40f, 60f, 20f, 10f), Layout.Builder.Box(50f, 30f), popover));
+        var unhandledBefore = harness.UnhandledEvents.Count;
+
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+        cancelled.ShouldBe(1);
+        popover.IsOpen.ShouldBeTrue("the drag took the key, not the popover");
+
+        harness.Release(10f, 10f).ShouldBeTrue();
+        dropped.ShouldBe(0);
+        harness.UnhandledEvents.Count.ShouldBe(unhandledBefore);
+
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+        popover.IsOpen.ShouldBeFalse("the keyboard went back to the popover");
+        cancelled.ShouldBe(1);
+    }
+
+    [Fact]
+    public void EscapeCancelsADragAheadOfAModalsDismissAndTheNextEscapeDismisses()
+    {
+        var harness = new Harness();
+        var cancelled = 0;
+        var dismissed = 0;
+        var drag = Layout.Builder.Box(50f, 20f).Pressable(
+            new HitResult.ButtonHit("drag"), _ => new DragCapture(_ => { }, _ => { }) { OnCancel = () => cancelled++ });
+        harness.Paint(front: drag);
+        harness.Press(10f, 10f);
+
+        var top = Layout.Builder.AnchoredTo(new RectF32(120f, 100f, 0f, 0f), Layout.Builder.Box(50f, 20f));
+        harness.Paint(front: Layout.Builder.Modal(drag, top, () => dismissed++));
+
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+        cancelled.ShouldBe(1);
+        dismissed.ShouldBe(0, "the drag took the key, not the modal");
+
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+        dismissed.ShouldBe(1);
+        cancelled.ShouldBe(1);
+    }
+
+    [Fact]
+    public void APressOfAnotherButtonDoesNotLetTheCancelledDragsReleaseThrough()
+    {
+        var harness = new Harness();
+        harness.Paint(front: Layout.Builder.Box(50f, 20f).Pressable(
+            new HitResult.ButtonHit("drag"), _ => new DragCapture(_ => { }, _ => { }) { OnCancel = () => { } }));
+        harness.Press(10f, 10f);
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+
+        harness.Router.Handle(new InputEvent.MouseDown(10f, 10f, MouseButton.Right, InputModifier.None, 1));
+        var unhandledBefore = harness.UnhandledEvents.Count;
+        harness.Release(10f, 10f).ShouldBeTrue();
+
+        harness.UnhandledEvents.Count.ShouldBe(unhandledBefore, "the left release stays swallowed");
+    }
+
+    [Fact]
+    public void TheRepeatOfTheEscapeThatCancelledADragReachesNeitherPopoverNorModal()
+    {
+        var harness = new Harness();
+        var popover = new PopoverState();
+        var drag = Layout.Builder.Box(50f, 20f).Pressable(
+            new HitResult.ButtonHit("drag"), _ => new DragCapture(_ => { }, _ => { }) { OnCancel = () => { } });
+        harness.Paint(back: drag);
+        harness.Press(10f, 10f);
+        popover.Open();
+        harness.Paint(back: drag, front: Layout.Builder.Popover(new RectF32(40f, 60f, 20f, 10f), Layout.Builder.Box(50f, 30f), popover));
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+
+        harness.Router.Handle(new InputEvent.KeyDown(InputKey.Escape) { Repeat = true }).ShouldBeTrue();
+
+        popover.IsOpen.ShouldBeTrue("held Escape does not also close what the drag sat in");
+    }
 
     [Fact]
     public void AReleaseWithNoGestureReachesTheHostsOwnRouting()
