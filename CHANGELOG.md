@@ -16,7 +16,9 @@ Additive: a new type, and an init-only property on a class.
 - `DragCapture.OnCancel` (init-only, so the two-argument constructor keeps its identity), `CanCancel` and `Cancel()`:
   a drag in flight can be called off. `InputRouter` cancels a cancellable capture on Escape ahead of popovers and modals
   and swallows the release of that drag's button, so it reaches neither the capture nor `Unhandled`. A capture without
-  `OnCancel` routes as before.
+  `OnCancel` routes as before. The swallow ends with that button's next press or release (a press of another button
+  keeps it), and the OS auto-repeat of the cancelling Escape is swallowed too, so holding Escape does not also close
+  the popover or modal the drag sat in.
 - `RowDrag.Begin` and `RowDrag.EdgeStep`, lifted from pilot's `Pilot.Ui.RowDrag` (DIR.Lib#443). `Begin` lifts a row on a
   left press (when allowed) and returns a `DragCapture` for the moves and the drop, with an optional cancel that rides
   `OnCancel`; `EdgeStep` gives -1, 0 or +1 for a pointer near a scroll viewport's top or bottom edge, driven by the
