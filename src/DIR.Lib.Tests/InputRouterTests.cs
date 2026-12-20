@@ -643,6 +643,31 @@ public class InputRouterTests
     }
 
     [Fact]
+    public void EscapeCancelsARowDragAndItsReleaseReachesNothing()
+    {
+        var harness = new Harness();
+        var lifted = 0;
+        var moved = 0;
+        var dropped = 0;
+        var cancelled = 0;
+        harness.Paint(front: Layout.Builder.Box(50f, 20f).Pressable(
+            new HitResult.ButtonHit("row"),
+            press => RowDrag.Begin(press, true, () => lifted++, _ => moved++, _ => dropped++, () => cancelled++)));
+
+        harness.Press(10f, 10f);
+        harness.Move(20f, 10f, MouseButton.Left);
+        harness.Key(InputKey.Escape).ShouldBeTrue();
+        var unhandledBefore = harness.UnhandledEvents.Count;
+        harness.Release(20f, 10f).ShouldBeTrue();
+
+        lifted.ShouldBe(1);
+        moved.ShouldBe(1);
+        cancelled.ShouldBe(1);
+        dropped.ShouldBe(0);
+        harness.UnhandledEvents.Count.ShouldBe(unhandledBefore, "the release reaches neither the capture nor Unhandled");
+    }
+
+    [Fact]
     public void EscapeDuringADragWithNoCancelRoutesAsBefore()
     {
         var harness = new Harness();

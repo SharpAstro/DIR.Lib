@@ -9,6 +9,21 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.6
+
+Additive: a new type, and an init-only property on a class.
+
+- `DragCapture.OnCancel` (init-only, so the two-argument constructor keeps its identity), `CanCancel` and `Cancel()`:
+  a drag in flight can be called off. `InputRouter` cancels a cancellable capture on Escape ahead of popovers and modals
+  and swallows the release of that drag's button, so it reaches neither the capture nor `Unhandled`. A capture without
+  `OnCancel` routes as before.
+- `RowDrag.Begin` and `RowDrag.EdgeStep`, lifted from pilot's `Pilot.Ui.RowDrag` (DIR.Lib#443). `Begin` lifts a row on a
+  left press (when allowed) and returns a `DragCapture` for the moves and the drop, with an optional cancel that rides
+  `OnCancel`; `EdgeStep` gives -1, 0 or +1 for a pointer near a scroll viewport's top or bottom edge, driven by the
+  moves with no timer.
+- Consumer note: pilot deletes its own `Pilot.Ui.RowDrag` when it pins 14.6, since inside namespace `Pilot.Ui` its copy
+  shadows `DIR.Lib.RowDrag` without a compile error.
+
 ## 14.5
 
 Dependencies only. SharpAstro.Fonts 3.2 (and Fonts.Shaping, which ships the same number), whose `SmoothRasterizer` is an
