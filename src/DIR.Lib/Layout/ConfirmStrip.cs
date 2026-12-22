@@ -134,7 +134,8 @@ public static partial class Builder
 
         var icon = Icon(consequence == Consequence.Destroys ? IconKind.Error : IconKind.Warning, StripIconSize, colour);
         var confirm = StripButton(state, theme, 0, confirmLabel, palette.InkOn(colour), colour, null, innerHeight, Confirm(state, onConfirm));
-        var cancel = StripButton(state, theme, 1, "Cancel", palette.DimText, null, null, innerHeight, state.Cancel);
+        // The body text, never the dim ink: that is made for a panel, and on the tint or under the pointer a dark palette takes it to 3 or 4:1.
+        var cancel = StripButton(state, theme, 1, "Cancel", palette.BodyText, null, null, innerHeight, state.Cancel);
         var tint = RGBAColor32.Mix(palette.PanelBg, colour, StripTint);
 
         Node Chrome(Node strip) => strip.Pad(StripPad)

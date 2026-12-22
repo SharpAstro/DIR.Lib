@@ -802,7 +802,10 @@ public sealed record ControlStyles
                 DisabledInk = ButtonStyle.DisabledInkOn(palette, palette.PanelBg),
             },
             Hyperlink = new HyperlinkStyle { Color = LinkColor(palette), ArrowGap = metrics.LinkArrowGap },
-            Destructive = standardStyle with { Ink = ErrorInk(palette, standardStyle) },
+            Destructive = standardStyle with
+            {
+                Ink = WordsOn(palette, palette.Error, standardStyle.RestFill ?? standardStyle.HoverFill, standardStyle.HoverFill, standardStyle.PressedFill),
+            },
             Pass = StatusPill(palette, metrics, palette.Success),
             Pending = StatusPill(palette, metrics, palette.Warn),
             Fail = StatusPill(palette, metrics, palette.Error),
@@ -919,21 +922,27 @@ public sealed record ControlStyles
         return LeastContrast(c, p) < LinkMinContrast ? p.BodyText : c;
     }
 
-    // Error as the label of a destroying button, when it reaches 4.5:1 on the button's three fills, else stepped towards
-    // BodyText until it does (bounded; BodyText itself is the last resort), as LinkColor does for the accent.
-    private static RGBAColor32 ErrorInk(UiPalette p, ButtonStyle standard)
+    /// <summary>
+    /// A palette colour as the words on a control's <paramref name="fills"/> (Error on a destroying button, Success on a done one, the dim ink on
+    /// a busy one): itself when it reaches 4.5:1 on all of them, else stepped towards <see cref="UiPalette.ControlText"/> until it does (bounded;
+    /// ControlText itself is the last resort), as LinkColor does for the accent.
+    /// </summary>
+    internal static RGBAColor32 WordsOn(UiPalette p, RGBAColor32 ink, params ReadOnlySpan<RGBAColor32> fills)
     {
-        var c = p.Error;
-        for (int i = 0; i < LinkMaxSteps && LeastContrast(c, standard) < LinkMinContrast; i++)
+        var c = ink;
+        for (int i = 0; i < LinkMaxSteps && LeastContrast(c, fills) < LinkMinContrast; i++)
         {
             c = RGBAColor32.Mix(c, p.ControlText, LinkStep);
         }
-        return LeastContrast(c, standard) < LinkMinContrast ? p.ControlText : c;
+        return LeastContrast(c, fills) < LinkMinContrast ? p.ControlText : c;
     }
 
-    private static float LeastContrast(RGBAColor32 c, ButtonStyle s)
-        => MathF.Min(RGBAColor32.ContrastRatio(c, s.RestFill ?? s.HoverFill),
-            MathF.Min(RGBAColor32.ContrastRatio(c, s.HoverFill), RGBAColor32.ContrastRatio(c, s.PressedFill)));
+    private static float LeastContrast(RGBAColor32 c, ReadOnlySpan<RGBAColor32> fills)
+    {
+        var least = float.MaxValue;
+        foreach (var fill in fills) least = MathF.Min(least, RGBAColor32.ContrastRatio(c, fill));
+        return least;
+    }
 
     private static float LeastContrast(RGBAColor32 c, UiPalette p)
         => MathF.Min(RGBAColor32.ContrastRatio(c, p.PanelBg), RGBAColor32.ContrastRatio(c, p.ContentBg));

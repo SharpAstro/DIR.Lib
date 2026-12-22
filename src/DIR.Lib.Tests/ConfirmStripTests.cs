@@ -37,6 +37,16 @@ public class ConfirmStripTests
 
     private static readonly UiTheme Dark = new() { Palette = DarkPalette, Metrics = new UiMetrics(14f, 6f, 30f, 24f, 28f) };
 
+    private static readonly (string Name, UiPalette Palette)[] Palettes =
+    [
+        ("tianwen's dark", DarkPalette),
+        ("dark", NotificationsRenderTests.Dark),
+        ("light", NotificationsRenderTests.Light),
+        ("one hue", NotificationsRenderTests.OneHue),
+        ("night", NotificationsRenderTests.Night),
+        ("pilot's night", SegmentedOneHueTests.Night),
+    ];
+
     private sealed class FloatCtx : IMeasureContext<float>
     {
         public Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length * 8f, 14f);
@@ -405,6 +415,36 @@ public class ConfirmStripTests
     {
         var state = new ConfirmState();
         Should.Throw<ArgumentException>(() => Builder.ConfirmChoices(state, Dark, "q", [new ConfirmChoice("Only", ConfirmChoiceLook.Accent, () => { })]));
+    }
+
+    // ---- ink ----
+
+    /// <summary>
+    /// Cancel is read on the strip's tint and under the pointer: at 4.5:1, or as well as the palette's body text is there (a red night has no
+    /// ink that reaches it).
+    /// </summary>
+    [Theory]
+    [InlineData(Consequence.Destroys)]
+    [InlineData(Consequence.Hazard)]
+    public void Cancel_is_read_at_rest_and_under_the_pointer(Consequence consequence)
+    {
+        foreach (var (name, palette) in Palettes)
+        {
+            var theme = new UiTheme { Palette = palette, Metrics = Dark.Metrics };
+            var state = new ConfirmState();
+            state.Ask();
+            var asking = Arrange(RowOf(Builder.ConfirmStrip(state, theme, open => Builder.Button("Goto", ButtonKind.Standard, open, theme),
+                "Goto the Sun?", "Goto", () => { }, consequence)));
+            var tint = asking.Single(n => n.Node.DeclaredList is not null).Node.Background.ShouldNotBeNull();
+            var cancel = asking.Single(n => n.Node.Hit is HitResult.ListItemHit { Index: 1 }).Node;
+            var ink = cancel.ShouldBeOfType<Node.Leaf>().Content.ShouldBeOfType<Content.Text>().Color;
+
+            foreach (var fill in new[] { tint, cancel.HoverBackground.ShouldNotBeNull() })
+            {
+                RGBAColor32.ContrastRatio(ink, fill).ShouldBeGreaterThanOrEqualTo(
+                    MathF.Min(4.5f, RGBAColor32.ContrastRatio(palette.BodyText, fill)), $"{name}: {ink} on {fill}");
+            }
+        }
     }
 
     // ---- baselines ----
