@@ -929,13 +929,20 @@ public sealed record ControlStyles
     /// control's own ink, not the palette's: a host may restyle the control with a fill of the other lightness.
     /// </summary>
     internal static RGBAColor32 WordsOn(RGBAColor32 toward, RGBAColor32 ink, params ReadOnlySpan<RGBAColor32> fills)
+        => StepUntil(toward, ink, LinkMinContrast, fills);
+
+    /// <summary>
+    /// <see cref="WordsOn"/> with the contrast to reach stated: a mark needs less than words do, and stopping where it is seen
+    /// keeps more of its own colour.
+    /// </summary>
+    internal static RGBAColor32 StepUntil(RGBAColor32 toward, RGBAColor32 ink, float minContrast, params ReadOnlySpan<RGBAColor32> fills)
     {
         var c = ink;
-        for (int i = 0; i < LinkMaxSteps && LeastContrast(c, fills) < LinkMinContrast; i++)
+        for (int i = 0; i < LinkMaxSteps && LeastContrast(c, fills) < minContrast; i++)
         {
             c = RGBAColor32.Mix(c, toward, LinkStep);
         }
-        return LeastContrast(c, fills) < LinkMinContrast ? toward : c;
+        return LeastContrast(c, fills) < minContrast ? toward : c;
     }
 
     private static float LeastContrast(RGBAColor32 c, ReadOnlySpan<RGBAColor32> fills)

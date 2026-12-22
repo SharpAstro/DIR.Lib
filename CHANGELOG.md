@@ -62,7 +62,7 @@ ink misses 4.5:1 on the tint (4.4:1 in a red night already at full brightness), 
 **Fix, in a 14.7 patch: a `BusyButton`'s words can be read in every palette.** While it worked its label was in the dim ink, 1.6
 to 3.4:1 on the button in the red night palettes, and the done label's Success was 4.3:1 in a light one. Each is moved toward the
 control ink only as far as 4.5:1 needs, as the destroying button's Error always was; where it was read before, nothing changed.
-The Stop square is moved the same way where it misses 3:1, as on a Standard button restyled with a fill of the other lightness
+The Stop square is moved the same way where it misses 3:1, and only until it reaches that, as on a Standard button restyled with a fill of the other lightness
 (about 1.25:1 on a white one in a dark palette).
 
 **Fix, in a 14.7 patch: the words of a locked `Segmented` can be read.** Its two greys were as low as 1.1:1. Every locked

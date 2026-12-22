@@ -322,6 +322,20 @@ public class BusyButtonTests
         RGBAColor32.ContrastRatio(square.HitHoverBackground.ShouldNotBeNull(), hoverFill).ShouldBeGreaterThanOrEqualTo(3f);
     }
 
+    /// <summary>A square that misses 3:1 is moved only until it is seen, so it stays the Error colour rather than the 4.5:1 of words.</summary>
+    [Fact]
+    public void The_Stop_square_under_the_pointer_stops_stepping_once_it_is_seen()
+    {
+        var theme = new UiTheme { Palette = NotificationsRenderTests.Dark, Metrics = Theme.Metrics };
+        var arranged = Arrange(Builder.BusyButton("Plate solve", "Solving…", BusyState.Busy, null, () => { }, () => { }, theme));
+        var square = arranged.Select(n => n.Node).Single(n => n.HitHoverBackground is not null);
+        var hoverFill = Stop(arranged).ShouldNotBeNull().Node.HoverBackground.ShouldNotBeNull();
+        var hovered = square.HitHoverBackground.ShouldNotBeNull();
+
+        RGBAColor32.ContrastRatio(theme.Palette.Error, hoverFill).ShouldBeLessThan(3f, "the case: Error alone is not seen here");
+        RGBAColor32.ContrastRatio(hovered, hoverFill).ShouldBeInRange(3f, 4.5f, $"{hovered} on {hoverFill}");
+    }
+
     private static ArrangedNode<float> Arc(List<ArrangedNode<float>> a) => a.Single(n => n.Node is Node.Leaf { Content: Content.Icon { Kind: IconKind.Spinner } });
 
     private static RGBAColor32 InkOfIcon(ArrangedNode<float> icon) => ((Content.Icon)((Node.Leaf)icon.Node).Content).Color;
