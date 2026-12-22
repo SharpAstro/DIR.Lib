@@ -443,8 +443,9 @@ public class ConfirmStripTests
     // ---- ink ----
 
     /// <summary>
-    /// The question and Cancel are read on what they stand on, at rest and under the pointer: at 4.5:1, or as well as the palette's control
-    /// ink is there (under the pointer some red nights have no ink of their hue that reaches it). Both forms of the strip, which the width picks.
+    /// The question and Cancel are read on what they stand on: at 4.5:1 on the strip's tint wherever the control ink reads that on the panel
+    /// the tint is mixed into, and under the pointer at 4.5:1 or as well as the control ink is there (some red nights have no ink of their
+    /// hue that reaches it). Both forms of the strip, which the width picks.
     /// </summary>
     [Theory]
     [InlineData(Consequence.Destroys, 400f)]
@@ -464,11 +465,11 @@ public class ConfirmStripTests
             var cancel = asking.Single(n => n.Node.Hit is HitResult.ListItemHit { Index: 1 }).Node;
             var hover = cancel.HoverBackground.ShouldNotBeNull();
 
-            ShouldRead(InkOfText(cancel), tint, palette, name);
+            ShouldReadOnTint(InkOfText(cancel), tint, palette, name);
             ShouldRead(InkOfText(cancel), hover, palette, name);
             var question = asking.Select(n => n.Node).Where(n => n is Node.Leaf { Content: Content.Text { Value: not ("Go" or "Cancel" or "") } }).ToList();
             question.ShouldNotBeEmpty(name);
-            foreach (var words in question) ShouldRead(InkOfText(words), tint, palette, name);
+            foreach (var words in question) ShouldReadOnTint(InkOfText(words), tint, palette, name);
         }
     }
 
@@ -493,6 +494,10 @@ public class ConfirmStripTests
     private static void ShouldRead(RGBAColor32 ink, RGBAColor32 fill, UiPalette palette, string name)
         => RGBAColor32.ContrastRatio(ink, fill).ShouldBeGreaterThanOrEqualTo(
             MathF.Min(4.5f, RGBAColor32.ContrastRatio(palette.ControlText, fill)), $"{name}: {ink} on {fill}");
+
+    private static void ShouldReadOnTint(RGBAColor32 ink, RGBAColor32 tint, UiPalette palette, string name)
+        => RGBAColor32.ContrastRatio(ink, tint).ShouldBeGreaterThanOrEqualTo(
+            MathF.Min(4.5f, RGBAColor32.ContrastRatio(palette.ControlText, palette.PanelBg)), $"{name}: {ink} on {tint}");
 
     // ---- baselines ----
 

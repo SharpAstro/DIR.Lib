@@ -56,11 +56,14 @@ night themes and a disabled accent button).
 **Fix, in a 14.7 patch: Cancel on a `ConfirmStrip` can be read.** It was written in the dim ink, which is made for a panel, on
 the strip's tint: 4.0 to 4.2:1 in a dark palette, 4.3:1 under the pointer, about 3:1 in a red night one. It is in the control
 ink (`UiPalette.ControlText`) now, as are the strip's question and the Cancel of `ConfirmChoices`, which were in the body text:
-4.2 to 4.3:1 on the tint in a red night. The control ink is the body text on every palette but a dim one-hue one.
+4.2 to 4.3:1 on the tint in a red night. The control ink is the body text on every palette but a dim one-hue one. Where even that
+ink misses 4.5:1 on the tint (4.4:1 in a red night already at full brightness), the tint is made fainter until it reads.
 
 **Fix, in a 14.7 patch: a `BusyButton`'s words can be read in every palette.** While it worked its label was in the dim ink, 1.6
 to 3.4:1 on the button in the red night palettes, and the done label's Success was 4.3:1 in a light one. Each is moved toward the
 control ink only as far as 4.5:1 needs, as the destroying button's Error always was; where it was read before, nothing changed.
+The Stop square is moved the same way where it misses 3:1, as on a Standard button restyled with a fill of the other lightness
+(about 1.25:1 on a white one in a dark palette).
 
 **Fix, in a 14.7 patch: the words of a locked `Segmented` can be read.** Its two greys were as low as 1.1:1. Every locked
 word now reads 3:1 or more on what it stands on: an unchosen one in its own ink dimmed toward the track, the chosen one in

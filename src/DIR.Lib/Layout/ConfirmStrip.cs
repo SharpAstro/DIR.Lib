@@ -69,6 +69,7 @@ public static partial class Builder
     private const float StripButtonPad = 10f;
     private const float StripIconSize = 14f;
     private const float StripTint = 0.18f;
+    private const float StripInkMinContrast = 4.5f;
     private const float ChoicesPad = 8f;
     private const float ChoicesGap = 8f;
     private const float ChoicesHeightScale = 52f / 28f;
@@ -135,9 +136,10 @@ public static partial class Builder
         var icon = Icon(consequence == Consequence.Destroys ? IconKind.Error : IconKind.Warning, StripIconSize, colour);
         var confirm = StripButton(state, theme, 0, confirmLabel, palette.InkOn(colour), colour, null, innerHeight, Confirm(state, onConfirm));
         // The control ink, never the dim one: that is made for a panel, and on the tint or under the pointer a dark palette takes it to 3 or
-        // 4:1. It is the body text except on a dim one-hue palette (a red night), where the body text itself misses 4.5:1 there.
+        // 4:1. It is the body text except on a dim one-hue palette whose body text misses 4.5:1 on a control fill, where it is that hue at
+        // full brightness. That choice does not look at this strip, so the tint below gives way where the ink would not read on it.
         var cancel = StripButton(state, theme, 1, "Cancel", palette.ControlText, null, null, innerHeight, state.Cancel);
-        var tint = RGBAColor32.Mix(palette.PanelBg, colour, StripTint);
+        var tint = StripGround(palette, colour);
 
         Node Chrome(Node strip) => strip.Pad(StripPad)
             .Bg(tint).Border(colour, 1f, metrics.ControlRadius).Radius(metrics.ControlRadius)
@@ -224,6 +226,19 @@ public static partial class Builder
         var row = HStack(Spacer().WStar(), WrapH(buttons).WithGap(ChoicesGap).WithLineGap(ChoicesGap).WAuto()).WStar();
         var narrow = Chrome(VStack(words, row).WithGap(ChoicesGap));
         return Modal(Spacer(), full.OrWhenNarrow(narrow), state.Cancel).WStar();
+    }
+
+    // The asking strip's tint, backed off in tenths towards the panel while the control ink misses 4.5:1 on it: a red night whose
+    // ink is already at full brightness reads 4.4:1 on the whole tint, and the edge and the icon still say which colour is asking.
+    private static RGBAColor32 StripGround(UiPalette palette, RGBAColor32 colour)
+    {
+        var tint = RGBAColor32.Mix(palette.PanelBg, colour, StripTint);
+        for (var step = 9; step >= 0 && RGBAColor32.ContrastRatio(palette.ControlText, tint) < StripInkMinContrast; step--)
+        {
+            tint = RGBAColor32.Mix(palette.PanelBg, colour, StripTint * step / 10f);
+        }
+
+        return tint;
     }
 
     private static RGBAColor32 ConsequenceColour(UiPalette palette, Consequence consequence)
