@@ -11,7 +11,7 @@ changed and why.
 
 ## 14.7
 
-A text field inside a disabled node is disabled with it. Additive: two init-only properties.
+A text field inside a disabled node is disabled with it. Additive: two init-only properties and a method.
 
 - A `Content.TextInput` or `Content.TextEditor` under `.Disabled(reason)`, its own or a container's, was drawn as if it
   could be used and could be: it kept the I-beam, took the press, Tab, its shortcut and `FocusOnOpen`, and then whatever
@@ -23,8 +23,9 @@ A text field inside a disabled node is disabled with it. Additive: two init-only
 - `ArrangedNode<T>.IsDisabled` (init-only) says on a captured node whether it is disabled by its own reason or by a node it
   stands in. `LayoutDamage.PaintSignature.Disabled` (init-only) makes becoming disabled a change of everything the node
   holds, which the damage diff missed.
-- Consumer note: a cell surface that captures its own nodes (Console.Lib) marks them the same way for its shortcuts, and
-  leaves its disabled fields out of what it registers.
+- `TextInputColors.DisabledOver(behind)` gives a field's colours in a disabled node, so every painter dims it alike.
+- Consumer note: a cell surface that captures its own nodes (Console.Lib) marks them the same way for its shortcuts,
+  leaves its disabled fields out of what it registers, and draws them in those colours.
 
 ## 14.6
 
