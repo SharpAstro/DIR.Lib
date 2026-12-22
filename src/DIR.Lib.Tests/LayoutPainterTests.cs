@@ -341,6 +341,33 @@ public class LayoutPainterTests
         PixelAt(renderer.Surface, 20, 20).ShouldBe(Fill);
     }
 
+    /// <summary>A Box leaf's own fill goes under the border its node declares, as a background does. Painted with the
+    /// contents it lay over it, so <c>Box(w, h, c).Border(...)</c> had no border at all.</summary>
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(10f)]
+    public void ABoxLeafsOwnFillLeavesItsBorderToBeSeen(float radius)
+    {
+        using var renderer = new RgbaImageRenderer(40, 40);
+        renderer.Surface.Clear(Backdrop);
+        var edge = new RGBAColor32(200, 120, 40, 255);
+        var box = Layout.Builder.Box(0f, 0f, Fill).Stretch().Border(edge, 2f, radius);
+        new TestWidget(renderer).Render(box, new RectF32(0, 0, 40, 40));
+
+        foreach (var at in new[] { 0, 1, 38, 39 })
+        {
+            PixelAt(renderer.Surface, at, 20).ShouldBe(edge, $"the border at x {at}");
+            PixelAt(renderer.Surface, 20, at).ShouldBe(edge, $"the border at y {at}");
+        }
+
+        foreach (var at in new[] { 2, 20, 37 })
+        {
+            PixelAt(renderer.Surface, at, 20).ShouldBe(Fill, $"the fill at x {at}");
+        }
+
+        PixelAt(renderer.Surface, 0, 0).ShouldBe(radius > 0f ? Backdrop : edge, "the fill keeps to the border's corner");
+    }
+
     // --- emoji font fallback ---
 
     [Fact]

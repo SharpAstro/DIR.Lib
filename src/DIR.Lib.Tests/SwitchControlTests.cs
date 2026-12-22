@@ -13,8 +13,9 @@ namespace DIR.Lib.Tests;
 /// <summary>
 /// the sized <c>Builder.Switch</c> (DSN-1 v4): the arranged geometry of both sizes and the knob's side, that only the track is the hit,
 /// locked and changing taking no press, locked and refused showing their reason, a null onToggle registering nothing, and
-/// the knob colours in tianwen's Dark and Light and a one-hue Night palette. Pixel baselines switch_v4_states_dark.png (the
-/// screen's States panel) and switch_v4_sizes_themes.png (its Sizes and themes panel).
+/// the knob colours in tianwen's Dark and Light and a one-hue Night palette, in the style and in the pixels: a style that
+/// says "outlined" and a node that declares it were both right while nothing was drawn. Pixel baselines
+/// switch_v4_states_dark.png (the screen's States panel) and switch_v4_sizes_themes.png (its Sizes and themes panel).
 /// </summary>
 public class SwitchControlTests
 {
@@ -72,29 +73,49 @@ public class SwitchControlTests
     private static ArrangedNode<float> Track(List<ArrangedNode<float>> a)
         => a.Single(n => n.Node.Hit is HitResult.ButtonHit);
 
+    // The knob is the round box with a fill; its ink is its background, which a hover fill can replace.
     private static ArrangedNode<float> Knob(List<ArrangedNode<float>> a, float diameter)
-        => a.Single(n => n.Node is Node.Leaf { Content: Content.Box b } && b.Width == diameter && b.Color != default);
+        => a.Single(n => n.Node is Node.Leaf { Content: Content.Box, Background: not null } && n.Node.CornerRadius == diameter / 2f);
 
     [Theory]
     [InlineData(SwitchSize.Regular, 40f, 22f, 18f)]
     [InlineData(SwitchSize.Small, 30f, 16f, 12f)]
     public void Both_sizes_are_the_designed_track_with_the_knob_at_the_side_the_value_says(SwitchSize size, float w, float h, float d)
     {
-        var off = Arrange(Builder.Switch(false, _ => { }, Dark, size));
-        var offTrack = Track(off).Bounds;
-        offTrack.Width.ShouldBe(w);
-        offTrack.Height.ShouldBe(h);
-        var offKnob = Knob(off, d).Bounds;
-        offKnob.X.ShouldBe(offTrack.X + 2f);
-        offKnob.Y.ShouldBe(offTrack.Y + 2f);
+        // In every palette: the outline a light one gives the off knob is part of the knob, not 2 units more of it.
+        foreach (var theme in new[] { Dark, Light, Night })
+        {
+            var off = Arrange(Builder.Switch(false, _ => { }, theme, size));
+            var offTrack = Track(off).Bounds;
+            offTrack.Width.ShouldBe(w);
+            offTrack.Height.ShouldBe(h);
+            Knob(off, d).Bounds.ShouldBe(new Rect<float>(offTrack.X + 2f, offTrack.Y + 2f, d, d));
 
-        var on = Arrange(Builder.Switch(true, _ => { }, Dark, size));
-        var onTrack = Track(on).Bounds;
-        Knob(on, d).Bounds.X.ShouldBe(onTrack.X + w - 2f - d);
+            var on = Arrange(Builder.Switch(true, _ => { }, theme, size));
+            var onTrack = Track(on).Bounds;
+            Knob(on, d).Bounds.ShouldBe(new Rect<float>(onTrack.X + w - 2f - d, onTrack.Y + 2f, d, d));
 
-        var changing = Arrange(Builder.Switch(true, _ => { }, Dark, size, changing: true));
-        var mid = Track(changing).Bounds;
-        Knob(changing, d).Bounds.X.ShouldBe(mid.X + (w - d) / 2f);
+            var changing = Arrange(Builder.Switch(true, _ => { }, theme, size, changing: true));
+            var mid = Track(changing).Bounds;
+            Knob(changing, d).Bounds.ShouldBe(new Rect<float>(mid.X + (w - d) / 2f, mid.Y + 2f, d, d));
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_knob_of_the_labelled_form_is_as_big_off_as_on(int which)
+    {
+        var theme = new[] { Dark, Light, Night }[which];
+        var style = theme.Controls.SwitchOrDerived;
+        var d = theme.Metrics.ButtonHeight * style.HeightScale - 2f * style.KnobInset;
+        foreach (var on in new[] { false, true })
+        {
+            var knob = Knob(Arrange(Builder.Switch(on, _ => { }, theme, "Cooling")), d).Bounds;
+            knob.Width.ShouldBe(d, on ? "on" : "off");
+            knob.Height.ShouldBe(d, on ? "on" : "off");
+        }
     }
 
     [Fact]
@@ -123,18 +144,41 @@ public class SwitchControlTests
 
     private sealed class Rig
     {
+        private readonly RgbaImageRenderer _renderer = new(300u, 60u);
+
         public List<bool> Toggles { get; } = [];
         public Widget Widget { get; }
         public InputRouter Router { get; }
 
         public Rig(Func<Action<bool>, Node> build)
         {
-            var renderer = new RgbaImageRenderer(300u, 60u);
-            Widget = new Widget(renderer) { FontPath = FontPath };
+            Widget = new Widget(_renderer) { FontPath = FontPath };
             Router = new InputRouter(Widget.Ui, new BackgroundTaskTracker(), static () => { }) { Widgets = () => [Widget] };
             Widget.Tree = Builder.HStack(build(Toggles.Add)).Stretch();
+            Paint();
+        }
+
+        public void Paint()
+        {
             Widget.Render(300f, 60f);
             Router.AfterPaint();
+        }
+
+        /// <summary>The pixels through the middle of the track, from its left edge to its right one, as drawn.</summary>
+        public RGBAColor32[] MiddleOfTheTrack()
+        {
+            var track = Regions().Single(r => r.Result is HitResult.ButtonHit);
+            var img = _renderer.Surface;
+            var at = ((int)(track.Y + track.Height / 2f) * img.Width + (int)track.X) * 4;
+            return [.. Enumerable.Range(0, (int)track.Width).Select(x => at + x * 4)
+                .Select(i => new RGBAColor32(img.Pixels[i], img.Pixels[i + 1], img.Pixels[i + 2], img.Pixels[i + 3]))];
+        }
+
+        public void PointAtTheTrack()
+        {
+            var track = Regions().Single(r => r.Result is HitResult.ButtonHit);
+            Router.Handle(new InputEvent.MouseMove(track.X + track.Width / 2f, track.Y + track.Height / 2f));
+            Paint();
         }
 
         public List<ClickableRegion> Regions()
@@ -237,7 +281,7 @@ public class SwitchControlTests
         style.OnKnob.ShouldBe(Hex(knob));
         style.OnFill.ShouldBe(Hex(track));
         var arranged = Arrange(Builder.Switch(true, _ => { }, theme, SwitchSize.Regular));
-        ((Content.Box)((Node.Leaf)Knob(arranged, 18f).Node).Content).Color.ShouldBe(Hex(knob));
+        Knob(arranged, 18f).Node.Background.ShouldBe(Hex(knob));
         Track(arranged).Node.Background.ShouldBe(Hex(track));
     }
 
@@ -315,6 +359,50 @@ public class SwitchControlTests
             .Node.HitHoverBackground.ShouldBe(style.OffHoverKnobOrDerived);
         Arrange(Builder.Switch(false, _ => { }, Dark, SwitchSize.Regular, lockedReason: "Locked")).Any(n => n.Node.HitHoverBackground is not null).ShouldBeFalse();
         Arrange(Builder.Switch(true, _ => { }, Dark, SwitchSize.Regular)).Any(n => n.Node.HitHoverBackground is not null).ShouldBeFalse();
+    }
+
+    // ---- the same, in the pixels ----
+
+    [Theory]
+    [InlineData(SwitchSize.Regular, 18)]
+    [InlineData(SwitchSize.Small, 12)]
+    public void A_light_palettes_off_knob_is_drawn_with_its_outline_and_is_as_wide_as_a_dark_ones(SwitchSize size, int d)
+    {
+        var light = Light.Controls.SwitchOrDerived;
+        var outline = light.OffKnobEdge.ShouldNotBeNull();
+        var row = new Rig(t => Builder.Switch(false, t, Light, size)).MiddleOfTheTrack();
+        row[0].ShouldBe(light.OffEdge.ShouldNotBeNull(), "the track's edge");
+        row[1].ShouldBe(light.OffFill, "the track between its edge and the knob");
+        row[2].ShouldBe(outline, "the knob's outline, left");
+        row[3..(1 + d)].ShouldAllBe(p => p == light.OffKnob);
+        row[1 + d].ShouldBe(outline, "the knob's outline, right");
+        row[2 + d].ShouldBe(light.OffFill, "the track after the knob");
+
+        var dark = Dark.Controls.SwitchOrDerived;
+        var plain = new Rig(t => Builder.Switch(false, t, Dark, size)).MiddleOfTheTrack();
+        plain[1].ShouldBe(dark.OffFill);
+        plain[2..(2 + d)].ShouldAllBe(p => p == dark.OffKnob);
+        plain[2 + d].ShouldBe(dark.OffFill);
+    }
+
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("night")]
+    [InlineData("light")]
+    public void The_off_knob_is_drawn_in_its_hover_ink_under_the_pointer(string name)
+    {
+        var theme = name switch { "dark" => Dark, "light" => Light, _ => Night };
+        var style = theme.Controls.SwitchOrDerived;
+        // A light palette's knob is as light as it gets, so there only the track changes and the outline has to stay.
+        (style.OffHoverKnobOrDerived == style.OffKnob).ShouldBe(name == "light");
+
+        var rig = new Rig(t => Builder.Switch(false, t, theme, SwitchSize.Regular));
+        rig.MiddleOfTheTrack()[11].ShouldBe(style.OffKnob);
+        rig.PointAtTheTrack();
+        var row = rig.MiddleOfTheTrack();
+        row[11].ShouldBe(style.OffHoverKnobOrDerived);
+        row[25].ShouldBe(style.OffHoverFill);
+        row[2].ShouldBe(style.OffKnobEdge ?? style.OffHoverKnobOrDerived);
     }
 
     // ---- row-height form (11.132) ----

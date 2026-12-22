@@ -101,7 +101,9 @@ public abstract record Content
     /// <summary>A fixed-size piece (icon, swatch, separator, spacer) -- intrinsic size is <paramref name="Width"/> x <paramref name="Height"/> design units. The painter fills it only when <see cref="Color"/> is non-transparent, so a transparent Box is a pure spacer.</summary>
     public sealed record Box(float Width, float Height) : Content
     {
-        /// <summary>Fill colour. Default transparent => the painter draws nothing (spacer).</summary>
+        /// <summary>Fill colour. Default transparent => the painter draws nothing (spacer). It is painted under the node's
+        /// border and over its <see cref="Node.Background"/>, so it also hides a hover, pressed or focus fill: a box that is
+        /// to change under the pointer states its colour with <c>Bg</c> instead.</summary>
         public RGBAColor32 Color { get; init; }
     }
 

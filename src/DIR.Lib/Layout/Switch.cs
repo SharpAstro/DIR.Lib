@@ -71,17 +71,20 @@ public static partial class Builder
             labelInk = knobInk;
         }
 
-        var knob = Box(knobSize, knobSize).Bg(knobInk).Radius(knobSize / 2f);
-        if (!on && enabled && style.OffKnobEdge is { } knobEdge) knob = knob.Border(knobEdge, style.EdgeWidth, knobSize / 2f);
+        var knob = SwitchKnob(knobSize, knobInk, !on && enabled ? style.OffKnobEdge : null, style.EdgeWidth);
         if (!on && enabled && style.OffHoverKnob is { } hoverKnob) knob = knob.BgHoverWithHit(hoverKnob);
         var id = hit ?? new HitResult.ButtonHit(label ?? "switch");
         if (onChange is not null) knob = knob.WithKnob(new KnobSlide(id, on, !enabled));
+        var edge = lit ? null : style.OffEdge;
+        // The track's own edge is reserved inside it, so it is part of the inset: on top of it, the room left was 2 units
+        // lower than the knob, and a knob that was off came out squashed.
+        var inset = MathF.Max(0f, style.KnobInset - (edge is null ? 0f : style.EdgeWidth));
         // The knob sits at the end when on: a stretching spacer before it pushes it there.
         var track = (on ? HStack(Spacer().Stretch(), knob) : HStack(knob, Spacer().Stretch()))
-            .CrossCenter().Pad(style.KnobInset, style.KnobInset)
+            .CrossCenter().Pad(inset, inset)
             .WFixed(width).HFixed(height).Radius(height / 2f)
             .Bg(lit ? style.OnFill : style.OffFill);
-        if (!lit && style.OffEdge is { } edge) track = track.Border(edge, style.EdgeWidth, height / 2f);
+        if (edge is { } ring) track = track.Border(ring, style.EdgeWidth, height / 2f);
 
         Action<InputModifier>? press = enabled ? _ => onChange?.Invoke(!on) : null;
         track = track.Clickable(id, press);
@@ -118,6 +121,18 @@ public static partial class Builder
         parts.Add(track);
         if (caption is not null && !labelBefore) parts.Add(caption);
         return HStack([.. parts]).WithGap(IconWordGap).CrossCenter().HFixed(theme.Metrics.ButtonHeight);
+    }
+
+    /// <summary>
+    /// The round knob of a switch, <paramref name="size"/> design units across with an outline or without one: a border is
+    /// reserved outside a node's content, so an outlined knob's content is smaller by it on every side. The ink is the
+    /// node's background and not the box's own colour, because a hover fill replaces a background and is hidden by the other.
+    /// </summary>
+    private static Node SwitchKnob(float size, RGBAColor32 ink, RGBAColor32? outline, float outlineWidth)
+    {
+        var content = outline is null ? size : MathF.Max(0f, size - 2f * outlineWidth);
+        var knob = Box(content, content).Bg(ink).Radius(size / 2f);
+        return outline is { } colour ? knob.Border(colour, outlineWidth, size / 2f) : knob;
     }
 
     /// <summary>
@@ -180,8 +195,7 @@ public static partial class Builder
         }
         if (refusedReason is not null) edge = style.RefusedEdgeOrDerived;
 
-        var thumb = Box(knob, knob, knobInk).Radius(knob / 2f);
-        if (knobEdge is { } ke) thumb = thumb.Border(ke, style.EdgeWidth, knob / 2f);
+        var thumb = SwitchKnob(knob, knobInk, knobEdge, style.EdgeWidth);
         // The off knob lightens with its track under the pointer (DSN-1 home's "Off, hover").
         if (interactive && !lit) thumb = thumb.BgHoverWithHit(style.OffHoverKnobOrDerived);
         var id = hit ?? new HitResult.ButtonHit("switch");
