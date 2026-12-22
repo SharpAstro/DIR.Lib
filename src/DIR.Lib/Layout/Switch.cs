@@ -84,13 +84,13 @@ public static partial class Builder
 
         Action<InputModifier>? press = enabled ? _ => onChange?.Invoke(!on) : null;
         track = track.Clickable(id, press);
-        if (enabled) track = track.Activatable(press!);
+        if (press is not null) track = track.Activatable(press);
 
         Node? caption = null;
         if (label is not null)
         {
             caption = Text(label, theme.Metrics.BaseFontSize, labelInk, TextAlign.Near, TextAlign.Center).Clickable(id, press);
-            if (enabled) caption = caption.Activatable(press!);
+            if (press is not null) caption = caption.Activatable(press);
         }
 
         if (disabledReason is { } why)
@@ -221,11 +221,11 @@ public static partial class Builder
         {
             Action<InputModifier>? press = interactive ? _ => onToggle(!on) : null;
             track = track.Clickable(id, press);
-            if (locked) track = track.Disabled(lockedReason!);
+            if (lockedReason is { } held) track = track.Disabled(held);
             else if (changing) track = track.Disabled(SwitchChangingReason);
-            else
+            else if (press is not null)
             {
-                track = track.Activatable(press!)
+                track = track.Activatable(press)
                     .BgHover(lit ? style.OnHoverFill : style.OffHoverFill)
                     .WithFocusRing(palette.Focus, metrics.FocusRingWidth, metrics.FocusRingGap)
                     .WithCursor(CursorKind.Pointer);

@@ -98,6 +98,43 @@ public class DisabledControlInkTests
     }
 
     [Fact]
+    public void A_single_disabled_segment_reads_at_3_to_1_on_what_it_stands_on()
+    {
+        foreach (var (theme, t) in ThemesAndTheNightOnes)
+        {
+            var accent = t.Controls.SegmentedAccentOrDerived;
+            foreach (var (look, chosen, fill) in new[]
+            {
+                (SegmentedLook.Neutral, false, t.Palette.HeaderBg),
+                (SegmentedLook.Neutral, true, t.Palette.SeparatorStrong),
+                (SegmentedLook.Accent, false, accent.TintFill),
+                (SegmentedLook.Accent, true, accent.ChosenFill),
+            })
+            {
+                var bar = Builder.Segmented<string>(
+                    [new("Off") { Label = "Off", DisabledReason = Why, Dim = true }, new("Auto") { Label = "Auto" }],
+                    chosen ? "Off" : "Auto", _ => { }, t, new ListCursor(), "bar", look);
+
+                var ink = Draw(bar, t).InkOf("Off");
+
+                RGBAColor32.ContrastRatio(ink, fill).ShouldBeGreaterThanOrEqualTo(3f, $"{theme}: {look}, chosen: {chosen}, {ink}");
+            }
+        }
+    }
+
+    [Fact]
+    public void A_disabled_segments_own_ink_is_still_dimmed()
+    {
+        var theme = Themes[0].Theme;
+        var own = new RGBAColor32(0xf0, 0x40, 0x40, 0xff);
+        var bar = Builder.Segmented<string>(
+            [new("Off") { Label = "Off", Ink = own, DisabledReason = Why }, new("Auto") { Label = "Auto" }],
+            "Auto", _ => { }, theme, new ListCursor(), "bar");
+
+        Draw(bar, theme).InkOf("Off").ShouldBe(HalfWay(own, theme.Palette.HeaderBg), "the caller's colour is nobody's disabled ink");
+    }
+
+    [Fact]
     public void A_one_hue_palette_rings_the_locked_chosen_segment()
     {
         var t = ThemeOf(SegmentedOneHueTests.Night);

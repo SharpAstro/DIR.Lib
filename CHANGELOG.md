@@ -45,7 +45,8 @@ padding it stood for. Only the pictures with a switch in them changed, and in th
 **Fix, in a 14.7 patch: a disabled control is drawn in the ink its style states.** The pixel painter dims what a caller
 disables half way to its background, and it did so to the library's own controls too, on top of the ink their style had
 already dimmed. An ink chosen to read at 3:1 or 4.5:1 reached the screen at 1.7:1 to 2.3:1. These are now drawn in the ink they state: a `Button` of every kind (the `BusyButton`
-at rest with it), a `Chip`, a `RemovableChip`, a `SplitButton`, a `ToggleTile`, a labelled `Switch` and a locked `Segmented`.
+at rest with it), a `Chip`, a `RemovableChip`, a `SplitButton`, a `ToggleTile`, a labelled `Switch`, a locked `Segmented`
+and a single disabled segment of a `Segmented`, which reads 3:1 or more on the fill it stands on.
 Everything else in a disabled node is dimmed as before: a caller's own text and marks, an `IconToggle`, a `Checkbox`, a
 dropdown row, a `SettingRow`, a segment's own `Ink`, and the `NavigationStrip`, whose colours are the host's. A cell surface
 dims no text, so nothing changes there.
