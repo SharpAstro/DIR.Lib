@@ -111,13 +111,14 @@ public class DisabledControlInkTests
                 (SegmentedLook.Accent, true, accent.ChosenFill),
             })
             {
-                var bar = Builder.Segmented<string>(
-                    [new("Off") { Label = "Off", DisabledReason = Why, Dim = true }, new("Auto") { Label = "Auto" }],
-                    chosen ? "Off" : "Auto", _ => { }, t, new ListCursor(), "bar", look);
+                RGBAColor32 InkOfOff(bool dim) => Draw(Builder.Segmented<string>(
+                    [new("Off") { Label = "Off", DisabledReason = Why, Dim = dim }, new("Auto") { Label = "Auto" }],
+                    chosen ? "Off" : "Auto", _ => { }, t, new ListCursor(), "bar", look), t).InkOf("Off");
 
-                var ink = Draw(bar, t).InkOf("Off");
+                var ink = InkOfOff(dim: false);
 
                 RGBAColor32.ContrastRatio(ink, fill).ShouldBeGreaterThanOrEqualTo(3f, $"{theme}: {look}, chosen: {chosen}, {ink}");
+                InkOfOff(dim: true).ShouldBe(ink, $"{theme}: {look}, chosen: {chosen}, a disabled segment's ink wins over Dim");
             }
         }
     }
