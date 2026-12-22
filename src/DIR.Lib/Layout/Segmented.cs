@@ -146,7 +146,7 @@ public static partial class Builder
         bool fillTrack = false, float fontSize = 14f)
     {
         ArgumentNullException.ThrowIfNull(chosen);
-        return SegmentedCore(options, default!, null, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, chosen, onPress);
+        return SegmentedCore(options, default, null, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, chosen, onPress);
     }
 
     /// <summary>
@@ -160,10 +160,15 @@ public static partial class Builder
         bool fillTrack = false, float fontSize = 14f)
     {
         ArgumentNullException.ThrowIfNull(chosen);
-        return SegmentedCore(options, default!, null, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, chosen, onPress, wrap);
+        return SegmentedCore(options, default, null, theme, cursor, listId, lockedReason, fillTrack, fontSize, look, chosen, onPress, wrap);
     }
 
-    private static Node SegmentedCore<T>(ReadOnlySpan<ButtonGroupOption<T>> options, T selected, Action<T>? onSelect,
+    // An ink under 3:1 on the fill (DimText on a red night palette) cannot be dimmed into a readable one: the control ink takes over.
+    private static RGBAColor32 DisabledSegmentInk(UiPalette palette, RGBAColor32 fill, RGBAColor32 ink)
+        => ButtonStyle.TintedDisabledInk(
+            RGBAColor32.ContrastRatio(ink, fill) >= ButtonStyle.TintedDisabledMinContrast ? ink : palette.ControlText, fill);
+
+    private static Node SegmentedCore<T>(ReadOnlySpan<ButtonGroupOption<T>> options, T? selected, Action<T>? onSelect,
         UiTheme theme, ListCursor cursor, string listId, string? lockedReason, bool fillTrack, float fontSize, SegmentedLook look,
         IReadOnlySet<T>? chosen = null, Action<T, InputModifier>? onPress = null, bool wrap = false)
     {
@@ -199,7 +204,7 @@ public static partial class Builder
         var isChosen = new bool[options.Length];
         for (var i = 0; i < options.Length; i++)
         {
-            if (many ? chosen!.Contains(options[i].Value) : comparer.Equals(options[i].Value, selected))
+            if (chosen is not null ? chosen.Contains(options[i].Value) : comparer.Equals(options[i].Value, selected))
             {
                 isChosen[i] = true;
                 if (selectedIndex < 0) selectedIndex = i;
@@ -419,8 +424,18 @@ public static partial class Builder
             var ink = locked ? (isSelected ? lockedChosenInk : lockedInk)
                 : accentOn ? (isSelected ? accent.ChosenInk : accent.TintInk)
                 : isSelected ? palette.BodyText : unchosenInk;
+            // One disabled segment of an unlocked bar states its ink too, so the painter does not dim it a second time: dimmed
+            // toward the fill it stands on, at 3:1 or more on it.
+            var statesDisabledInk = interactive && !enabled && !locked && option.Ink is null;
+            if (statesDisabledInk)
+            {
+                ink = accentOn
+                    ? ButtonStyle.TintedDisabledInk(ink, isSelected ? accent.ChosenFill : accent.TintFill)
+                    : DisabledSegmentInk(palette, isSelected ? palette.SeparatorStrong : palette.HeaderBg, ink);
+            }
+
             if (option.Ink is { } ownInk) ink = ownInk;
-            else if (option.Dim && !isSelected && !locked) ink = dimInk;
+            else if (option.Dim && !isSelected && !locked && !statesDisabledInk) ink = dimInk;
 
             Node face;
             if (option.Icon is { } icon)
@@ -481,8 +496,8 @@ public static partial class Builder
             var value = option.Value;
             var hit = option.Hit ?? new HitResult.ListItemHit(listId, index);
             Action<InputModifier>? press = !enabled || locked ? null
-                : many ? m => onPress!(value, m)
-                : !isSelected ? _ => onSelect!(value) : null;
+                : many ? (onPress is { } pressMany ? m => pressMany(value, m) : null)
+                : !isSelected && onSelect is { } select ? _ => select(value) : null;
             cell = cell.Clickable(hit, press);
             // Multi-select: the cursor moves apart from the choice, so the segment under it declares its own ring (as a Chip does).
             if (many && enabled && !locked && declaresList)
@@ -497,7 +512,8 @@ public static partial class Builder
             }
             else if (!enabled)
             {
-                cell = cell.Disabled(option.DisabledReason ?? string.Empty);
+                var why = option.DisabledReason ?? string.Empty;
+                cell = statesDisabledInk ? cell.DisabledInItsInk(why) : cell.Disabled(why);
             }
             else
             {
