@@ -79,6 +79,14 @@ on the accent it was between 1.0:1 and 2.3:1 in five of the six test palettes, s
 bar with nothing on it. It now takes the ink a disabled `Lit` pill has, dimmer than the button's own and at least 3:1 on the
 fill. A chip, a tile and a split button that are on need nothing: disabled, they drop the accent.
 
+**Fix, in a 14.7 patch: a finished tree is let go, and with it its renderer.** What the engine works out about a node (its last
+measures, whether they may be kept, what it holds) was kept in static tables that named the node, for up to twenty seconds past its
+last read, or until its host drew again. With a tree they held all its handlers capture and the renderer that had measured it: a
+program that draws one window after another held 75 finished pictures at once (389 MB). The facts are now on the node itself and go
+with it, and a kept measure names its renderer by an identity instead of holding it. Laying out is faster too, with no table to
+lock: a tree of 3,500 nodes built anew each frame takes 7.3 ms where it took 10.6, a kept one 0.35 where it took 0.65, and 7 MB stay
+held afterwards where 55 did. Nothing public changes, and a measured node still equals its unmeasured twin.
+
 ## 14.6
 
 Additive: a new type, and an init-only property on a class.

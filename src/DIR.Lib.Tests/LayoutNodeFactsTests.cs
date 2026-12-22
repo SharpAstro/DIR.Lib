@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using DIR.Lib.Layout;
 using Shouldly;
 using Xunit;
@@ -5,159 +6,206 @@ using Xunit;
 namespace DIR.Lib.Tests;
 
 /// <summary>
-/// The engine's per-node facts live in a two-generation cache keyed by node reference, not in weak tables whose GC handles a tree
-/// built per frame churned (SharpAstro/DIR.Lib#341): a node that goes on being asked about keeps its facts, one nobody asks about
-/// goes within two generations of entries or of time, and a copy is a node of its own.
+/// What the engine works out about a node is kept on that node. So nothing process-wide holds a tree: a finished one goes with its
+/// host, and with it what its handlers capture and the renderer it was measured with. The tables it was kept in before were weak
+/// ones, whose GC handles a tree built per frame churned (SharpAstro/DIR.Lib#341), and then strong ones, which kept 75 finished
+/// pictures (389 MB) of a program that draws one window after another.
 /// </summary>
 public class LayoutNodeFactsTests
 {
-    private sealed class Known(int n)
+    private static readonly Size<float> Room = new(200f, 100f);
+
+    private sealed class Held
     {
-        public int N { get; } = n;
+        public int Pressed;
     }
 
-    private sealed class Clock : TimeProvider
+    /// <summary>Measures a character as one unit of either kind, under a key of its own, and counts how often it is asked.</summary>
+    private sealed class PixelCtx : IMeasureContext<float>
     {
-        private long _ticks;
+        public int Asked { get; private set; }
 
-        public override long GetTimestamp() => _ticks;
+        public Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize)
+        {
+            Asked++;
+            return new Size<float>(text.Length * fontSize, fontSize);
+        }
 
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public float ToSurface(float designUnits) => designUnits;
 
-        public void Advance(TimeSpan by) => _ticks += by.Ticks;
+        public object? MeasureKey => "pixels";
     }
 
-    private static Node Leaf(int i) => Builder.Text($"row {i}", 13f);
+    private sealed class CellCtx : IMeasureContext<int>
+    {
+        public int Asked { get; private set; }
+
+        public Size<int> MeasureText(ReadOnlySpan<char> text, float fontSize)
+        {
+            Asked++;
+            return new Size<int>(text.Length, 1);
+        }
+
+        public int ToSurface(float designUnits) => (int)designUnits;
+
+        public object? MeasureKey => "cells";
+    }
+
+    private static Node Rows(string first) => Builder.VStack(Builder.Text(first, 13f), Builder.Text("two", 13f)).WStar().HAuto().Pad(4f);
 
     [Fact]
-    public void ANodeAskedAboutAgainKeepsItsFactsWhileGenerationsOfOthersComeAndGo()
+    public void AFinishedTreeGoesWithWhatItsHandlersCaptureAndTheRendererItWasMeasuredWith()
     {
-        var facts = new NodeFacts<Known>();
-        var kept = Leaf(-1);
-        facts.GetValue(kept, new Known(1));
+        var (tree, captured, renderer) = DrawnOnce();
 
-        // Four generations of nodes built once and dropped, as a tree built per frame makes; the kept node is asked about between,
-        // once through each lookup, so both move a node found in the previous generation forward.
-        for (var i = 0; i < NodeFacts<Known>.GenerationSize * 4; i++)
+        Collect();
+
+        tree.IsAlive.ShouldBeFalse("the tree");
+        captured.IsAlive.ShouldBeFalse("what a press handler captures");
+        renderer.IsAlive.ShouldBeFalse("the renderer, with its picture");
+    }
+
+    [Fact]
+    public void ANodeAHostKeepsDoesNotKeepTheRendererItWasMeasuredWith()
+    {
+        var kept = Rows("kept");
+        var renderer = MeasuredOnce(kept);
+
+        Collect();
+
+        renderer.IsAlive.ShouldBeFalse();
+        NodeFacts.KnownOf(kept).ShouldNotBeNull("the node itself still knows its measures").Measures.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void WhatTheEngineKnowsOfANodeIsNoPartOfItsValue()
+    {
+        var measured = Builder.Text("a row", 13f).RowH(20f);
+        var twin = Builder.Text("a row", 13f).RowH(20f);
+        var printed = measured.ToString();
+
+        Engine.Measure(measured, Room, new PixelCtx());
+
+        NodeFacts.KnownOf(measured).ShouldNotBeNull();
+        NodeFacts.KnownOf(twin).ShouldBeNull();
+        measured.Equals(twin).ShouldBeTrue();
+        measured.GetHashCode().ShouldBe(twin.GetHashCode());
+        measured.ToString().ShouldBe(printed);
+    }
+
+    [Fact]
+    public void ACopyMadeWithWithStartsWithNoFactsAndLeavesItsSourceItsOwn()
+    {
+        // The copy constructor copies every field, the facts too: a copy that took them for its own would answer with the size its
+        // source has.
+        var ctx = new PixelCtx();
+        var source = new Node.Leaf(new Content.Text("ab", 10f));
+        Engine.Measure(source, Room, ctx).Width.ShouldBe(20f);
+        var facts = NodeFacts.KnownOf(source);
+
+        var copy = source with { Content = new Content.Text("abcd", 10f) };
+        NodeFacts.KnownOf(copy).ShouldBeNull();
+        Engine.Measure(copy, Room, ctx).Width.ShouldBe(40f);
+
+        NodeFacts.KnownOf(source).ShouldBeSameAs(facts);
+        Engine.Measure(source, Room, ctx).Width.ShouldBe(20f);
+        ctx.Asked.ShouldBe(2, "each was measured once");
+    }
+
+    [Fact]
+    public void ACopyHoldsItsSourceOnlyUntilItIsMeasuredItself()
+    {
+        var (source, copy) = CopyOfAMeasuredNode();
+        Engine.Measure(copy, Room, new PixelCtx());
+
+        Collect();
+
+        source.IsAlive.ShouldBeFalse();
+        GC.KeepAlive(copy);
+    }
+
+    [Fact]
+    public void ATreeDrawnInPixelsAndInCellsKeepsTheMeasuresOfBoth()
+    {
+        var tree = Rows("one");
+        var pixels = new PixelCtx();
+        var cells = new CellCtx();
+        var inPixels = Engine.Measure(tree, Room, pixels);
+        var inCells = Engine.Measure(tree, new Size<int>(80, 25), cells);
+
+        for (var again = 0; again < 2; again++)
         {
-            facts.GetValue(Leaf(i), new Known(i));
-            if (i % 2000 == 0)
+            Engine.Measure(tree, Room, pixels).ShouldBe(inPixels);
+            Engine.Measure(tree, new Size<int>(80, 25), cells).ShouldBe(inCells);
+        }
+
+        pixels.Asked.ShouldBe(2, "two texts, each measured once in pixels");
+        cells.Asked.ShouldBe(2, "and once in cells");
+    }
+
+    [Fact]
+    public async Task TwoThreadsThatMeetANewNodeAtOnceGoOnWithTheSameFacts()
+    {
+        var nodes = Enumerable.Range(0, 20_000).Select(i => Builder.Text($"row {i}", 13f)).ToArray();
+        using var bothReady = new Barrier(2);
+        NodeFacts[] Ask()
+        {
+            var facts = new NodeFacts[nodes.Length];
+            bothReady.SignalAndWait(TestContext.Current.CancellationToken);
+            for (var i = 0; i < nodes.Length; i++)
             {
-                facts.TryGetValue(kept, out var again).ShouldBeTrue();
-                again.N.ShouldBe(1);
+                facts[i] = NodeFacts.Of(nodes[i]);
             }
-            else if (i % 1000 == 0)
+
+            return facts;
+        }
+
+        var one = Task.Factory.StartNew(Ask, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var other = Task.Factory.StartNew(Ask, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        var (first, second) = (await one, await other);
+
+        for (var i = 0; i < nodes.Length; i++)
+        {
+            if (!ReferenceEquals(first[i], second[i]) || !ReferenceEquals(first[i].Owner, nodes[i]))
             {
-                facts.GetValue(kept, new Known(99)).N.ShouldBe(1);
+                Assert.Fail($"node {i} has two sets of facts, or another node's");
             }
         }
-
-        facts.TryGetValue(kept, out var last).ShouldBeTrue();
-        last.N.ShouldBe(1);
-        facts.Count.ShouldBeLessThanOrEqualTo(2 * NodeFacts<Known>.GenerationSize);
     }
 
-    [Fact]
-    public void ANodeNobodyAsksAboutIsLetGoWithinTwoGenerations()
+    // Not inlined, so that none of its locals outlives the call. The same goes for the next two.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Tree, WeakReference Captured, WeakReference Renderer) DrawnOnce()
     {
-        var facts = new NodeFacts<Known>();
-        var once = Leaf(-1);
-        facts.GetValue(once, new Known(1));
-
-        for (var i = 0; i < NodeFacts<Known>.GenerationSize * 2 + 1; i++)
-        {
-            facts.GetValue(Leaf(i), new Known(i));
-        }
-
-        facts.TryGetValue(once, out _).ShouldBeFalse();
+        var held = new Held();
+        var tree = Builder.VStack(
+            Builder.Text("a row", 13f).RowH(20f).Clickable(new HitResult.ButtonHit("row"), _ => held.Pressed++),
+            Builder.Box(4f, 4f, new RGBAColor32(1, 2, 3, 255))).WStar().HStar();
+        return (new WeakReference(tree), new WeakReference(held), MeasuredOnce(tree));
     }
 
-    [Fact]
-    public void AHostThatStillReadsButNoLongerBuildsLetsGoOfWhatItDroppedWithinTwoTurnsOfTime()
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference MeasuredOnce(Node tree)
     {
-        // A kept tree is read every frame and adds nothing, so no count would ever push a dropped node out: age does.
-        var clock = new Clock();
-        var facts = new NodeFacts<Known>(clock);
-        var kept = Leaf(1);
-        var dropped = Leaf(2);
-        facts.GetValue(kept, new Known(1));
-        facts.GetValue(dropped, new Known(2));
-
-        for (var turn = 0; turn < 3; turn++)
-        {
-            clock.Advance(NodeFacts<Known>.TurnAfter);
-            facts.TryGetValue(kept, out var again).ShouldBeTrue();
-            again.N.ShouldBe(1);
-        }
-
-        facts.TryGetValue(dropped, out _).ShouldBeFalse();
+        var renderer = new RgbaImageRenderer(64, 48);
+        var ctx = new PixelMeasureContext<RgbaImage>(renderer, Path.Combine(AppContext.BaseDirectory, "Fonts", "DejaVuSans.ttf"));
+        Engine.Measure(tree, new Size<float>(64f, 48f), ctx);
+        Engine.Arrange(tree, new Rect<float>(0f, 0f, 64f, 48f), ctx).Length.ShouldBeGreaterThan(1);
+        return new WeakReference(renderer);
     }
 
-    [Fact]
-    public void TurnIfOldAgesATableNobodyLooksUpSoWhatItHeldGoesWithinTwoTurns()
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Source, Node Copy) CopyOfAMeasuredNode()
     {
-        // MeasurePurity's table is read only when the measure memo misses; MeasureMemo.Enter ages it once a pass through TurnIfOld,
-        // so a host that keeps its tree and never misses still lets its dropped nodes go.
-        var clock = new Clock();
-        var facts = new NodeFacts<Known>(clock);
-        var dropped = Leaf(1);
-        facts.GetValue(dropped, new Known(1));
-
-        clock.Advance(NodeFacts<Known>.TurnAfter);
-        facts.TurnIfOld();
-        facts.Count.ShouldBe(1, "one turn: in the previous generation, still held");
-
-        clock.Advance(NodeFacts<Known>.TurnAfter);
-        facts.TurnIfOld();
-        facts.Count.ShouldBe(0, "two turns with no lookup: let go");
-
-        // Mutation caught: a TurnIfOld that turns on every call. Younger than TurnAfter, nothing turns; then one real turn leaves the
-        // entry in the previous generation. Read by count, not by a lookup, which would find it in either generation.
-        facts.GetValue(Leaf(2), new Known(2));
-        clock.Advance(NodeFacts<Known>.TurnAfter - TimeSpan.FromMilliseconds(1));
-        facts.TurnIfOld();
-        clock.Advance(TimeSpan.FromMilliseconds(1));
-        facts.TurnIfOld();
-        facts.Count.ShouldBe(1, "a turn on every call would have turned twice here and let the entry go");
+        var source = Rows("source");
+        Engine.Measure(source, Room, new PixelCtx());
+        return (new WeakReference(source), source.Pad(6f));
     }
 
-    [Fact]
-    public void TurnIfOldDoesNotTurnOneMillisecondBeforeTurnAfter()
+    private static void Collect()
     {
-        // Mutation caught: a threshold one millisecond short, which turns once at TurnAfter minus 1 ms. A turn restarts the age, so
-        // that early turn would make the next call (1 ms later) see a young generation and the entry would survive the final turn.
-        // Real code: a and b both sit in the current generation at the on-time turn, then go with the next one (Count 0).
-        // Early copy: a is turned out early, b is added after that turn and is still held at the end (Count 1).
-        var clock = new Clock();
-        var facts = new NodeFacts<Known>(clock);
-        facts.GetValue(Leaf(1), new Known(1));
-
-        clock.Advance(NodeFacts<Known>.TurnAfter - TimeSpan.FromMilliseconds(1));
-        facts.TurnIfOld();
-        facts.GetValue(Leaf(2), new Known(2));
-
-        clock.Advance(TimeSpan.FromMilliseconds(1));
-        facts.TurnIfOld();
-
-        clock.Advance(NodeFacts<Known>.TurnAfter);
-        facts.TurnIfOld();
-
-        facts.Count.ShouldBe(0, "both entries were held by the on-time turn and let go by the next; an early turn would keep the second");
-    }
-
-    [Fact]
-    public void ACopyMadeWithWithIsANodeOfItsOwn()
-    {
-        // By reference: an equal-looking copy shares nothing, so a copy that changed nothing measures once more and never reads a
-        // fact its source holds for a size it was not given.
-        var facts = new NodeFacts<Known>();
-        var source = Leaf(1);
-        facts.GetValue(source, new Known(1));
-
-        var copy = source with { };
-
-        copy.ShouldBe(source);
-        facts.TryGetValue(copy, out _).ShouldBeFalse();
-        facts.GetValue(source, new Known(2)).N.ShouldBe(1);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
     }
 }

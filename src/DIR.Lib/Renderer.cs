@@ -4,6 +4,13 @@ public abstract class Renderer<TSurface>(TSurface surface) : IDisposable
 {
     public TSurface Surface { get; } = surface;
 
+    /// <summary>
+    /// Stands for this renderer in the keys kept measures are looked up by
+    /// (<see cref="PixelMeasureContext{TSurface}.MeasureKey"/>): one object of its own per renderer, so a key tells two renderers
+    /// apart without keeping either.
+    /// </summary>
+    internal object MeasureIdentity { get; } = new();
+
     public abstract uint Width { get; }
     public abstract uint Height { get; }
 

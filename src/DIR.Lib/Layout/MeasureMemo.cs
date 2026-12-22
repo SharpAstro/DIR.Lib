@@ -16,29 +16,24 @@ namespace DIR.Lib.Layout;
 /// </summary>
 internal static class MeasurePurity
 {
-    private sealed class Box(bool pure)
+    /// <summary>What <see cref="NodeFacts.Purity"/> holds: a node nobody asked about yet is neither.</summary>
+    internal enum Answer
     {
-        public readonly bool Pure = pure;
+        NotAsked,
+        Pure,
+        ReadsMutable,
     }
-
-    private static readonly NodeFacts<Box> Cache = new();
-
-    /// <summary>
-    /// Ages the table, as a lookup would. It is read only when the measure memo misses, so a host that keeps its tree and hits
-    /// the memo every time never reads it; every pass ages it from <see cref="MeasureMemo{T}.Enter"/> instead, one lock a pass.
-    /// </summary>
-    public static void TurnIfOld() => Cache.TurnIfOld();
 
     /// <summary>True when nothing under <paramref name="node"/> measures from mutable state. Computed once per node.</summary>
     public static bool IsPure(Node node)
     {
-        if (Cache.TryGetValue(node, out var known))
+        var facts = NodeFacts.Of(node);
+        if (facts.Purity == Answer.NotAsked)
         {
-            return known.Pure;
+            facts.Purity = Compute(node) ? Answer.Pure : Answer.ReadsMutable;
         }
 
-        var pure = Compute(node);
-        return Cache.GetValue(node, new Box(pure)).Pure;
+        return facts.Purity == Answer.Pure;
     }
 
     private static bool Compute(Node node)
@@ -109,9 +104,8 @@ internal static class MeasurePurity
 /// per-thread table keyed by node reference, available size and context reference, so no child is measured twice at
 /// the same available size in one pass (the state cannot change during a pass).</item>
 /// <item>Across calls, only when the context names a <see cref="IMeasureContext{T}.MeasureKey"/> and the subtree is
-/// pure (<see cref="MeasurePurity"/>): a small ring of (available, key, result) slots per node in a <see cref="NodeFacts{TValue}"/>,
-/// kept while the node goes on being measured (SharpAstro/DIR.Lib#341: a weak table's GC handles, one per node of every frame of a
-/// tree built per frame, were most of such a consumer's CPU).</item>
+/// pure (<see cref="MeasurePurity"/>): a small ring of (available, key, result) slots, kept on the node itself and so for as long as
+/// the node (<see cref="NodeFacts"/> says why not in a table).</item>
 /// </list>
 /// Nodes are keyed by REFERENCE, never by record equality, which would walk the whole subtree and equate two
 /// distinct nodes that merely look alike.
@@ -127,16 +121,52 @@ internal static class MeasureMemo<T> where T : INumber<T>
         public Size<T> Result;
     }
 
-    private sealed class Entry(bool pure)
+    /// <summary>The ring of one node. Read and written under a lock on the entry itself: only this class can name one, and an object
+    /// of its own to lock on would be one more for every node of every tree.</summary>
+    private sealed class Entry : KeptMeasures
     {
-        public readonly bool Pure = pure;
-        public readonly object Gate = new();
         public readonly Slot[] Slots = new Slot[MeasureMemo<T>.Slots];
         public int Count;
         public int Next;
     }
 
-    private static readonly NodeFacts<Entry> Kept = new();
+    /// <summary>What is kept of <paramref name="node"/>'s measures in this coordinate type, or null.</summary>
+    private static Entry? KeptOf(Node node) => FirstFrom(NodeFacts.KnownOf(node)?.Measures);
+
+    private static Entry? FirstFrom(KeptMeasures? kept)
+    {
+        for (; kept is not null; kept = kept.Other)
+        {
+            if (kept is Entry entry)
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The same, made when there is none yet. When two threads make one at once, the first on the node wins.</summary>
+    private static Entry KeepOn(Node node)
+    {
+        var facts = NodeFacts.Of(node);
+        Entry? made = null;
+        while (true)
+        {
+            var first = facts.Measures;
+            if (FirstFrom(first) is { } known)
+            {
+                return known;
+            }
+
+            made ??= new Entry();
+            made.Other = first;
+            if (ReferenceEquals(Interlocked.CompareExchange(ref facts.Measures, made, first), first))
+            {
+                return made;
+            }
+        }
+    }
 
     private readonly struct CallKey(Node node, IMeasureContext<T> ctx, Size<T> available) : IEquatable<CallKey>
     {
@@ -160,14 +190,8 @@ internal static class MeasureMemo<T> where T : INumber<T>
     [ThreadStatic]
     private static int _depth;
 
-    /// <summary>Opens (or joins) this thread's pass. Pair with <see cref="Exit"/> in a finally. The outermost one ages the purity table.</summary>
-    public static void Enter()
-    {
-        if (_depth++ == 0)
-        {
-            MeasurePurity.TurnIfOld();
-        }
-    }
+    /// <summary>Opens (or joins) this thread's pass. Pair with <see cref="Exit"/> in a finally.</summary>
+    public static void Enter() => _depth++;
 
     /// <summary>Leaves the pass; the outermost exit drops the per-call table, so nothing outlives the call.</summary>
     public static void Exit()
@@ -212,9 +236,9 @@ internal static class MeasureMemo<T> where T : INumber<T>
             return true;
         }
 
-        if (key is not null && Kept.TryGetValue(node, out var entry) && entry.Pure)
+        if (key is not null && KeptOf(node) is { } entry)
         {
-            lock (entry.Gate)
+            lock (entry)
             {
                 for (var i = 0; i < entry.Count; i++)
                 {
@@ -237,22 +261,13 @@ internal static class MeasureMemo<T> where T : INumber<T>
     {
         (_call ??= [])[new CallKey(node, ctx, available)] = size;
 
-        if (key is null)
+        if (key is null || !MeasurePurity.IsPure(node))
         {
             return;
         }
 
-        if (!Kept.TryGetValue(node, out var entry))
-        {
-            entry = Kept.GetValue(node, new Entry(MeasurePurity.IsPure(node)));
-        }
-
-        if (!entry.Pure)
-        {
-            return;
-        }
-
-        lock (entry.Gate)
+        var entry = KeepOn(node);
+        lock (entry)
         {
             // Replace the same (available, key) in place, else the oldest slot.
             var at = -1;
@@ -283,4 +298,14 @@ internal static class MeasureMemo<T> where T : INumber<T>
             entry.Slots[at] = new Slot { Available = available, Key = key, Result = size };
         }
     }
+}
+
+/// <summary>
+/// What a node keeps of its measures in one coordinate type (<see cref="MeasureMemo{T}"/>). A tree drawn both in pixels and in cells
+/// is measured in two, so a node holds a chain of them, one or two long.
+/// </summary>
+internal abstract class KeptMeasures
+{
+    /// <summary>What the same node keeps in another coordinate type, or null.</summary>
+    public KeptMeasures? Other;
 }
