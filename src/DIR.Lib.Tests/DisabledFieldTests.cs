@@ -277,6 +277,18 @@ public class DisabledFieldTests
         form.Renderer.LastTextColor.ShouldBe(new RGBAColor32(150, 125, 125, 255));
     }
 
+    [Fact]
+    public void ItsColoursAreHalfWayToWhatEachIsDrawnOnAndShowNoFocus()
+    {
+        var dimmed = Colors.DisabledOver(Panel);
+
+        dimmed.Background.ShouldBe(new RGBAColor32(60, 10, 10, 255), "half way to the panel");
+        dimmed.Text.ShouldBe(new RGBAColor32(150, 125, 125, 255), "half way to the box it is written in, not to the panel");
+        dimmed.Placeholder.ShouldBe(new RGBAColor32(90, 65, 65, 255));
+        (dimmed.BackgroundActive, dimmed.BorderActive).ShouldBe((dimmed.Background, dimmed.Border));
+        (dimmed.Cursor, dimmed.Selection).ShouldBe((dimmed.Background, dimmed.Background));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

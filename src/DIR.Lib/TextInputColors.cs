@@ -65,6 +65,42 @@ public record TextInputColors
         Selection = palette.Selection,
     };
 
+    /// <summary>
+    /// These colours for a field inside a disabled node (<see cref="Layout.Node.DisabledReason"/>), drawn over
+    /// <paramref name="behind"/>: its box half way toward what is behind it, and its text half way toward that box, which is
+    /// what the text is drawn on.
+    /// </summary>
+    /// <remarks>
+    /// The focused colours are the resting ones and the caret and the selection are the box, so a field disabled while it had
+    /// the keyboard does not show as having it for the one frame before it is blurred. Public because every painter of a
+    /// field owes the same look: the pixel one, and a cell surface's.
+    /// </remarks>
+    public TextInputColors DisabledOver(RGBAColor32 behind)
+    {
+        var box = HalfWay(Background, behind);
+        var edge = HalfWay(Border, behind);
+        return this with
+        {
+            Background = box,
+            BackgroundActive = box,
+            Border = edge,
+            BorderActive = edge,
+            Text = HalfWay(Text, box),
+            Placeholder = HalfWay(Placeholder, box),
+            Cursor = box,
+            Selection = box,
+        };
+    }
+
+    /// <summary>The one dimming rule of a disabled node, <c>PixelWidgetBase.DimTowards</c>: half way to
+    /// <paramref name="background"/>, with the colour's own alpha.</summary>
+    internal static RGBAColor32 HalfWay(RGBAColor32 color, RGBAColor32 background)
+        => new(
+            (byte)((color.Red + background.Red) / 2),
+            (byte)((color.Green + background.Green) / 2),
+            (byte)((color.Blue + background.Blue) / 2),
+            color.Alpha);
+
     private static RGBAColor32 Blend(RGBAColor32 a, RGBAColor32 b, float t)
     {
         static byte Lerp(byte x, byte y, float u) => (byte)(x + ((y - x) * u));

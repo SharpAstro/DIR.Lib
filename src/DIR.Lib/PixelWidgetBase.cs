@@ -836,33 +836,7 @@ namespace DIR.Lib
         /// </para>
         /// </remarks>
         protected static RGBAColor32 DimTowards(RGBAColor32 color, RGBAColor32 background)
-            => new(
-                (byte)((color.Red + background.Red) / 2),
-                (byte)((color.Green + background.Green) / 2),
-                (byte)((color.Blue + background.Blue) / 2),
-                color.Alpha);
-
-        /// <summary>
-        /// A field's colours inside a disabled node: its box halved toward what is behind it, its text toward that
-        /// box, which is what the text is drawn on. The focused colours are the resting ones, so a field disabled
-        /// while it had the keyboard does not show as having it for the one frame before it is blurred.
-        /// </summary>
-        private static TextInputColors DimTowards(TextInputColors colors, RGBAColor32 background)
-        {
-            var box = DimTowards(colors.Background, background);
-            var edge = DimTowards(colors.Border, background);
-            return colors with
-            {
-                Background = box,
-                BackgroundActive = box,
-                Border = edge,
-                BorderActive = edge,
-                Text = DimTowards(colors.Text, box),
-                Placeholder = DimTowards(colors.Placeholder, box),
-                Cursor = box,
-                Selection = box,
-            };
-        }
+            => TextInputColors.HalfWay(color, background);
 
         /// <summary>
         /// Registers a text input field — renders it and registers the clickable region.
@@ -2215,7 +2189,7 @@ namespace DIR.Lib
                             {
                                 // Dimmed as the label beside it is, and not a field: one that kept its hit took
                                 // the press, the Tab and the typing of a form that says it is not to be used.
-                                fieldColors = DimTowards(fieldColors, behind);
+                                fieldColors = fieldColors.DisabledOver(behind);
                                 RenderDisabledTextInput(field.State, fieldRect, fp, fieldPx, fieldColors, lead, disabledSays);
                             }
                             else
@@ -2256,7 +2230,7 @@ namespace DIR.Lib
                                     (int)MathF.Round(bounds.X), (int)MathF.Round(bounds.Y),
                                     (int)MathF.Round(bounds.Width), (int)MathF.Round(bounds.Height),
                                     fp, editorPx, editorLine, ctx.Scale,
-                                    DimTowards(editor.Colors ?? TextInputRenderer.Colors, behind));
+                                    (editor.Colors ?? TextInputRenderer.Colors).DisabledOver(behind));
                                 break;
                             }
 
