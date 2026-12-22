@@ -53,6 +53,14 @@ dims no text, so this change to the painter does nothing there. It draws the ink
 declared inks show there too: a single disabled `Segmented` segment, and the three fixes below (a locked `Segmented`, the red
 night themes and a disabled accent button).
 
+**Fix, in a 14.7 patch: Cancel on a `ConfirmStrip` can be read.** It was written in the dim ink, which is made for a panel, on
+the strip's tint: 4.0 to 4.2:1 in a dark palette, 4.3:1 under the pointer, about 3:1 in a red night one. It is in the body text
+now, as it is in `ConfirmChoices`.
+
+**Fix, in a 14.7 patch: a `BusyButton`'s words can be read in every palette.** While it worked its label was in the dim ink, 1.6
+to 3.4:1 on the button in the red night palettes, and the done label's Success was 4.3:1 in a light one. Each is moved toward the
+control ink only as far as 4.5:1 needs, as the destroying button's Error always was; where it was read before, nothing changed.
+
 **Fix, in a 14.7 patch: the words of a locked `Segmented` can be read.** Its two greys were as low as 1.1:1. Every locked
 word now reads 3:1 or more on what it stands on: an unchosen one in its own ink dimmed toward the track, the chosen one in
 the dim ink, or in the control ink where the dim one falls short on the pill. A dark one-hue palette rings the locked chosen

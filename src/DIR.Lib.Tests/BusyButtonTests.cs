@@ -262,6 +262,34 @@ public class BusyButtonTests
         arranged.Any(n => n.Node is Node.Leaf { Content: Content.Icon { Kind: IconKind.Spinner } }).ShouldBeFalse();
     }
 
+    /// <summary>
+    /// A busy, a stopping and a done button's words are read on the button's own fill in every palette. The dim ink was 1.6 to 3.4:1 on it in the red
+    /// night ones, and Success 4.3:1 in a light one.
+    /// </summary>
+    [Fact]
+    public void Every_states_words_read_at_4_5_to_1_on_the_buttons_fill()
+    {
+        (string Name, UiPalette Palette)[] palettes =
+        [
+            ("this class's dark", Palette),
+            ("dark", NotificationsRenderTests.Dark),
+            ("light", NotificationsRenderTests.Light),
+            ("one hue", NotificationsRenderTests.OneHue),
+            ("night", NotificationsRenderTests.Night),
+            ("pilot's night", SegmentedOneHueTests.Night),
+        ];
+        foreach (var (name, palette) in palettes)
+        {
+            var theme = new UiTheme { Palette = palette, Metrics = Theme.Metrics };
+            var fill = theme.Controls.Standard.RestFill.ShouldNotBeNull();
+            foreach (var (state, words) in new[] { (BusyState.Busy, "Solving…"), (BusyState.Stopping, "Cancelling…"), (BusyState.Done("done"), "Solved") })
+            {
+                var ink = InkOf(Arrange(Measured(state, theme, "Solving…", "Solved")), words).ShouldNotBeNull($"{name}: {words}");
+                RGBAColor32.ContrastRatio(ink, fill).ShouldBeGreaterThanOrEqualTo(4.5f, $"{name}: {words} in {ink} on {fill}");
+            }
+        }
+    }
+
     private static ArrangedNode<float> Arc(List<ArrangedNode<float>> a) => a.Single(n => n.Node is Node.Leaf { Content: Content.Icon { Kind: IconKind.Spinner } });
 
     private static RGBAColor32 InkOfIcon(ArrangedNode<float> icon) => ((Content.Icon)((Node.Leaf)icon.Node).Content).Color;
