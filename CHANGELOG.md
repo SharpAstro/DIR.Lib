@@ -49,7 +49,9 @@ at rest with it), a `Chip`, a `RemovableChip`, a `SplitButton`, a `ToggleTile`, 
 and a single disabled segment of a `Segmented`, which reads 3:1 or more on the fill it stands on.
 Everything else in a disabled node is dimmed as before: a caller's own text and marks, an `IconToggle`, a `Checkbox`, a
 dropdown row, a `SettingRow`, a segment's own `Ink`, and the `NavigationStrip`, whose colours are the host's. A cell surface
-dims no text, so nothing changes there.
+dims no text, so this change to the painter does nothing there. It draws the ink a control declares, though, so the changes to
+declared inks show there too: a single disabled `Segmented` segment, and the three fixes below (a locked `Segmented`, the red
+night themes and a disabled accent button).
 
 **Fix, in a 14.7 patch: the words of a locked `Segmented` can be read.** Its two greys were as low as 1.1:1. Every locked
 word now reads 3:1 or more on what it stands on: an unchosen one in its own ink dimmed toward the track, the chosen one in
