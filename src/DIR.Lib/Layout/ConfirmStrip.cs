@@ -134,8 +134,9 @@ public static partial class Builder
 
         var icon = Icon(consequence == Consequence.Destroys ? IconKind.Error : IconKind.Warning, StripIconSize, colour);
         var confirm = StripButton(state, theme, 0, confirmLabel, palette.InkOn(colour), colour, null, innerHeight, Confirm(state, onConfirm));
-        // The body text, never the dim ink: that is made for a panel, and on the tint or under the pointer a dark palette takes it to 3 or 4:1.
-        var cancel = StripButton(state, theme, 1, "Cancel", palette.BodyText, null, null, innerHeight, state.Cancel);
+        // The control ink, never the dim one: that is made for a panel, and on the tint or under the pointer a dark palette takes it to 3 or
+        // 4:1. It is the body text except on a dim one-hue palette (a red night), where the body text itself misses 4.5:1 there.
+        var cancel = StripButton(state, theme, 1, "Cancel", palette.ControlText, null, null, innerHeight, state.Cancel);
         var tint = RGBAColor32.Mix(palette.PanelBg, colour, StripTint);
 
         Node Chrome(Node strip) => strip.Pad(StripPad)
@@ -147,7 +148,7 @@ public static partial class Builder
         // Full form: the whole question counts in the natural width (WStarUpToContent), the gap after it is a Spacer. The row is as
         // tall as the strip was when it was fixed (button height less the pad and the 1-unit border either side), so the buttons
         // overflow it exactly as before.
-        var text = Text(question, fontSize, palette.BodyText, TextAlign.Near, TextAlign.Center);
+        var text = Text(question, fontSize, palette.ControlText, TextAlign.Near, TextAlign.Center);
         var rowFull = (width is null
                 ? HStack(icon, text, confirm, cancel)
                 : HStack(icon, text.WStarUpToContent(), Spacer().WStar(), confirm, cancel).WStar())
@@ -155,7 +156,7 @@ public static partial class Builder
 
         // Narrow form: the question on its own lines above the buttons, which wrap rather than run past the room. The swap happens
         // on this inner row, so the strip around it (edge, tint, hit, list) is one node in both forms and grows to the narrow row.
-        var words = WrappedWords.Build(question, fontSize, palette.BodyText, NarrowQuestionLines);
+        var words = WrappedWords.Build(question, fontSize, palette.ControlText, NarrowQuestionLines);
         var buttons = HStack(Spacer().WStar(), WrapH(confirm, cancel).WithGap(StripGap).WithLineGap(StripGap).WAuto()).WStar();
         var rowNarrow = VStack(HStack(icon, words).WithGap(StripGap).CrossCenter().WStar(), buttons).WithGap(StripGap).WStar();
 
@@ -209,7 +210,7 @@ public static partial class Builder
             buttons[i] = StripButton(state, theme, i, choice.Label, ink, fill, edge, buttonHeight, Confirm(state, choice.OnChoose));
         }
 
-        buttons[^1] = StripButton(state, theme, choices.Length, "Cancel", palette.BodyText, palette.PanelBg, palette.SeparatorStrong, buttonHeight, state.Cancel);
+        buttons[^1] = StripButton(state, theme, choices.Length, "Cancel", palette.ControlText, palette.PanelBg, palette.SeparatorStrong, buttonHeight, state.Cancel);
         for (var i = 0; i < buttons.Length; i++) parts[i + 2] = buttons[i];
 
         Node Chrome(Node strip) => strip.Pad(ChoicesPad).WStar()

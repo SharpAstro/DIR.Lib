@@ -804,7 +804,7 @@ public sealed record ControlStyles
             Hyperlink = new HyperlinkStyle { Color = LinkColor(palette), ArrowGap = metrics.LinkArrowGap },
             Destructive = standardStyle with
             {
-                Ink = WordsOn(palette, palette.Error, standardStyle.RestFill ?? standardStyle.HoverFill, standardStyle.HoverFill, standardStyle.PressedFill),
+                Ink = WordsOn(standardStyle.Ink, palette.Error, standardStyle.RestFill ?? standardStyle.HoverFill, standardStyle.HoverFill, standardStyle.PressedFill),
             },
             Pass = StatusPill(palette, metrics, palette.Success),
             Pending = StatusPill(palette, metrics, palette.Warn),
@@ -924,17 +924,18 @@ public sealed record ControlStyles
 
     /// <summary>
     /// A palette colour as the words on a control's <paramref name="fills"/> (Error on a destroying button, Success on a done one, the dim ink on
-    /// a busy one): itself when it reaches 4.5:1 on all of them, else stepped towards <see cref="UiPalette.ControlText"/> until it does (bounded;
-    /// ControlText itself is the last resort), as LinkColor does for the accent.
+    /// a busy one): itself when it reaches 4.5:1 on all of them, else stepped towards <paramref name="toward"/>, the ink of the control those
+    /// fills belong to, until it does (bounded; <paramref name="toward"/> itself is the last resort), as LinkColor does for the accent. The
+    /// control's own ink, not the palette's: a host may restyle the control with a fill of the other lightness.
     /// </summary>
-    internal static RGBAColor32 WordsOn(UiPalette p, RGBAColor32 ink, params ReadOnlySpan<RGBAColor32> fills)
+    internal static RGBAColor32 WordsOn(RGBAColor32 toward, RGBAColor32 ink, params ReadOnlySpan<RGBAColor32> fills)
     {
         var c = ink;
         for (int i = 0; i < LinkMaxSteps && LeastContrast(c, fills) < LinkMinContrast; i++)
         {
-            c = RGBAColor32.Mix(c, p.ControlText, LinkStep);
+            c = RGBAColor32.Mix(c, toward, LinkStep);
         }
-        return LeastContrast(c, fills) < LinkMinContrast ? p.ControlText : c;
+        return LeastContrast(c, fills) < LinkMinContrast ? toward : c;
     }
 
     private static float LeastContrast(RGBAColor32 c, ReadOnlySpan<RGBAColor32> fills)
