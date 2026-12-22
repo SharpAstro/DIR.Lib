@@ -39,4 +39,11 @@ public sealed record BorderStyle
 
     /// <summary>The sides drawn and reserved. Default <see cref="BorderSides.All"/>.</summary>
     public BorderSides Sides { get; init; } = BorderSides.All;
+
+    /// <summary>
+    /// True: on a pixel surface the stroke is drawn over the node's edge and reserves nothing. A reserved border is a whole
+    /// number of pixels while the padding and extents beside it are not (1 unit is 2 px at 150%, a padding of 1 unit 1.5), so a
+    /// node that must arrange the same with an outline and without one cannot reserve it. A cell grid reserves it as any other.
+    /// </summary>
+    internal bool Overlaid { get; init; }
 }

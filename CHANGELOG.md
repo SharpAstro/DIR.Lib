@@ -38,8 +38,9 @@ surface always drew it. It still covers the background and so a hover fill: a bo
 its colour with `Bg`. The switch's knob does, so an off one now lightens with its track, as its style always said.
 
 **Fix, in a 14.7 patch: a switch's knob is one size.** An outlined knob is as big as a plain one (it was 2 units bigger),
-and the off knob of the labelled switch is round (the track's edge took 2 units off its height, so it was drawn squashed).
-Only the pictures with a switch in them changed, and in those only the knob.
+and the off knob is round (the track's edge took room from it, so it was drawn squashed), at every display scale: on a
+pixel surface the switch's two outlines now take no layout room, where a whole-pixel border had cost more at 150% than the
+padding it stood for. Only the pictures with a switch in them changed, and in those only the knob.
 
 ## 14.6
 

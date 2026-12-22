@@ -59,16 +59,16 @@ public class SwitchControlTests
 
     // ---- arranged geometry ----
 
-    private sealed class FloatCtx : IMeasureContext<float>
+    private sealed class FloatCtx(float scale = 1f) : IMeasureContext<float>
     {
         public Size<float> MeasureText(ReadOnlySpan<char> text, float fontSize) => new(text.Length * 8f, 14f);
-        public float ToSurface(float designUnits) => designUnits;
-        public float ToSurfaceX(float designUnits) => designUnits;
-        public float ToSurfaceY(float designUnits) => designUnits;
+        public float ToSurface(float designUnits) => designUnits * scale;
+        public float ToSurfaceX(float designUnits) => designUnits * scale;
+        public float ToSurfaceY(float designUnits) => designUnits * scale;
     }
 
-    private static List<ArrangedNode<float>> Arrange(Node root)
-        => [.. Engine.Arrange(root, new Rect<float>(0, 0, 400f, 100f), new FloatCtx())];
+    private static List<ArrangedNode<float>> Arrange(Node root, float scale = 1f)
+        => [.. Engine.Arrange(root, new Rect<float>(0, 0, 800f, 200f), new FloatCtx(scale))];
 
     private static ArrangedNode<float> Track(List<ArrangedNode<float>> a)
         => a.Single(n => n.Node.Hit is HitResult.ButtonHit);
@@ -359,6 +359,43 @@ public class SwitchControlTests
             .Node.HitHoverBackground.ShouldBe(style.OffHoverKnobOrDerived);
         Arrange(Builder.Switch(false, _ => { }, Dark, SwitchSize.Regular, lockedReason: "Locked")).Any(n => n.Node.HitHoverBackground is not null).ShouldBeFalse();
         Arrange(Builder.Switch(true, _ => { }, Dark, SwitchSize.Regular)).Any(n => n.Node.HitHoverBackground is not null).ShouldBeFalse();
+    }
+
+    // A reserved border is whole pixels (2 at 150% and 175%) and the padding beside it is not.
+    [Theory]
+    [InlineData(1.25f)]
+    [InlineData(1.5f)]
+    [InlineData(1.75f)]
+    public void An_off_knob_is_round_and_as_big_as_an_on_one_at_a_fractional_display_scale(float scale)
+    {
+        foreach (var theme in new[] { Dark, Light, Night })
+        {
+            var style = theme.Controls.SwitchOrDerived;
+            var row = theme.Metrics.ButtonHeight - 2f * (theme.Metrics.FocusRingWidth + theme.Metrics.FocusRingGap);
+            var labelled = theme.Metrics.ButtonHeight * style.HeightScale - 2f * style.KnobInset;
+            (Func<bool, Node> Build, float Diameter, float Inset)[] forms =
+            [
+                (on => Builder.Switch(on, _ => { }, theme, SwitchSize.Regular), 18f, 2f),
+                (on => Builder.Switch(on, _ => { }, theme, SwitchSize.Small), 12f, 2f),
+                (on => Builder.Switch(on, _ => { }, theme, SwitchSize.Row), row - 4f, 2f),
+                (on => Builder.Switch(on, _ => { }, theme, "Cooling"), labelled, style.KnobInset),
+            ];
+            foreach (var (build, d, inset) in forms)
+            {
+                foreach (var on in new[] { false, true })
+                {
+                    var arranged = Arrange(build(on), scale);
+                    // The labelled form's caption carries the track's hit too, so the track is the one that is no leaf.
+                    var track = arranged.Single(n => n.Node.Hit is HitResult.ButtonHit && n.Node is not Node.Leaf).Bounds;
+                    var knob = Knob(arranged, d).Bounds;
+                    var why = $"{d} units, {(on ? "on" : "off")}, at {scale}";
+                    knob.Width.ShouldBe(d * scale, 0.001f, why);
+                    knob.Height.ShouldBe(d * scale, 0.001f, why);
+                    knob.Y.ShouldBe(track.Y + inset * scale, 0.001f, why);
+                    (on ? track.X + track.Width - knob.X - knob.Width : knob.X - track.X).ShouldBe(inset * scale, 0.001f, why);
+                }
+            }
+        }
     }
 
     // ---- the same, in the pixels ----
