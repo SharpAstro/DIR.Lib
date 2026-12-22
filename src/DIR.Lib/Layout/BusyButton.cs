@@ -181,11 +181,11 @@ public static partial class Builder
         if (onStop is not null && !stopping)
         {
             // The square itself turns Error while the pointer is over the segment (DSN-1 busy's "Hover on Stop").
-            // Each colour is kept where it reads 3:1 on what the square stands on, else moved toward the button's own ink: a host may
-            // restyle the button with a fill of the other lightness.
+            // Each colour is kept where it reads 3:1 on what the square stands on, else moved toward the button's own ink only until it
+            // does: a host may restyle the button with a fill of the other lightness.
             var hoverFill = RGBAColor32.Mix(standard.RestFill ?? palette.HeaderBg, palette.Error, BusyStopHover);
             RGBAColor32 Mark(RGBAColor32 colour, RGBAColor32 fill)
-                => RGBAColor32.ContrastRatio(colour, fill) >= BusyMarkMinContrast ? colour : ControlStyles.WordsOn(standard.Ink, colour, fill);
+                => ControlStyles.StepUntil(standard.Ink, colour, BusyMarkMinContrast, fill);
             var square = Spacer().WFixed(BusyStopSquare).HFixed(BusyStopSquare)
                 .Bg(Mark(palette.BodyText, ground)).BgHoverWithHit(Mark(palette.Error, hoverFill)).Radius(2f);
             var stopId = stopHit ?? new HitResult.ButtonHit((hit is HitResult.ButtonHit own ? own.Action : label) + "/stop");
