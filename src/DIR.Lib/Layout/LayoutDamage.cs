@@ -84,6 +84,10 @@ namespace DIR.Lib
             /// <summary>A wrap's per-line bar, or null. Init-only for the same reason as <see cref="Border"/>. The bars lie
             /// inside <see cref="Bounds"/>, so <see cref="LayoutDamage.DamageRect"/> grows by nothing for them.</summary>
             public Layout.WrapLineBarStyle? LineBar { get; init; }
+
+            /// <summary>The node is disabled, by its own reason or by a node it stands in, so its text, marks and fields
+            /// are drawn dimmed. Init-only for the same reason as <see cref="Border"/>; an enabled node leaves it false.</summary>
+            public bool Disabled { get; init; }
         }
 
         /// <summary>
@@ -166,13 +170,14 @@ namespace DIR.Lib
         {
             var n = node.Node;
             var bounds = node.Bounds;
+            var disabled = node.IsDisabled || n.IsDisabled;
 
-            var background = n.PressedBackground is { } pressed && !n.IsDisabled
+            var background = n.PressedBackground is { } pressed && !disabled
                     && Contains(bounds, pointer) && Contains(bounds, pressOrigin) ? pressed
                 // The signature holds no cursor: whether the cursor is on the node (FocusHoverBackground, FocusBackground)
                 // is resolved by the painter, and a cursor move needs a host repaint, as the FocusRing doc says. Hover alone
                 // is signed as HoverBackground ?? FocusHoverBackground, so entering and leaving still changes the signature.
-                : (n.HoverBackground ?? n.FocusHoverBackground) is { } hover && !n.IsDisabled && Contains(bounds, pointer) ? hover
+                : (n.HoverBackground ?? n.FocusHoverBackground) is { } hover && !disabled && Contains(bounds, pointer) ? hover
                 : n.Background;
 
             var signature = n is Layout.Node.Leaf { Content: { } content }
@@ -180,7 +185,7 @@ namespace DIR.Lib
                 : new PaintSignature(bounds, background, n.CornerRadius, ContentShape.Container,
                     null, null, 0f, default, 0, 0, 0);
             if (n is Layout.Node.Leaf { Content: Layout.Content.Text { UnderlineOnHover: true } }
-                && !n.IsDisabled && Contains(underlineScope, pointer))
+                && !disabled && Contains(underlineScope, pointer))
             {
                 // Caret is unused by a text run: it carries "underline showing".
                 signature = signature with { Caret = 1 };
@@ -199,6 +204,11 @@ namespace DIR.Lib
             if (n is Layout.Node.Wrap { LineBar: { } lineBar })
             {
                 signature = signature with { LineBar = lineBar };
+            }
+
+            if (disabled)
+            {
+                signature = signature with { Disabled = true };
             }
 
             return n.ShadowStyle is { } shadow ? signature with { Shadow = shadow } : signature;
@@ -290,9 +300,26 @@ namespace DIR.Lib
             var scopes = new Stack<(int Depth, Rect<float> Bounds)>();
             var rows = new Stack<(int Depth, Rect<float> Bounds, bool Selected)>();
             var hiddenDepth = -1;
+            var disabledDepth = -1;
             for (var i = 0; i < frame.Count; i++)
             {
                 var node = frame[i];
+                if (disabledDepth >= 0 && node.Depth <= disabledDepth)
+                {
+                    disabledDepth = -1;
+                }
+
+                if (disabledDepth < 0 && node.Node.IsDisabled)
+                {
+                    disabledDepth = node.Depth;
+                }
+
+                // A disabled node dims what stands in it, as the painter resolves it (and marks on what it captured).
+                if (disabledDepth >= 0)
+                {
+                    node = node with { IsDisabled = true };
+                }
+
                 while (scopes.Count > 0 && scopes.Peek().Depth >= node.Depth)
                 {
                     scopes.Pop();

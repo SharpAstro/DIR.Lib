@@ -9,6 +9,23 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.7
+
+A text field inside a disabled node is disabled with it. Additive: two init-only properties.
+
+- A `Content.TextInput` or `Content.TextEditor` under `.Disabled(reason)`, its own or a container's, was drawn as if it
+  could be used and could be: it kept the I-beam, took the press, Tab, its shortcut and `FocusOnOpen`, and then whatever
+  was typed. It is now drawn dimmed and at rest, and is no field to `InputRouter`: nothing gives it the keyboard, one that
+  had the keyboard when it was disabled gives it up after that frame, and hovering it shows the reason with the
+  `NotAllowed` cursor. A value too long for its field is still given whole on hover, with the reason on the line under it,
+  and a long text in an editor still turns with the wheel.
+- A `Shortcut` on a node inside a disabled container no longer fires. Before, only the node's own reason stopped it.
+- `ArrangedNode<T>.IsDisabled` (init-only) says on a captured node whether it is disabled by its own reason or by a node it
+  stands in. `LayoutDamage.PaintSignature.Disabled` (init-only) makes becoming disabled a change of everything the node
+  holds, which the damage diff missed.
+- Consumer note: a cell surface that captures its own nodes (Console.Lib) marks them the same way for its shortcuts, and
+  leaves its disabled fields out of what it registers.
+
 ## 14.6
 
 Additive: a new type, and an init-only property on a class.

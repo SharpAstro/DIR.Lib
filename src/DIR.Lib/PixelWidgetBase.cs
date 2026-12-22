@@ -843,6 +843,28 @@ namespace DIR.Lib
                 color.Alpha);
 
         /// <summary>
+        /// A field's colours inside a disabled node: its box halved toward what is behind it, its text toward that
+        /// box, which is what the text is drawn on. The focused colours are the resting ones, so a field disabled
+        /// while it had the keyboard does not show as having it for the one frame before it is blurred.
+        /// </summary>
+        private static TextInputColors DimTowards(TextInputColors colors, RGBAColor32 background)
+        {
+            var box = DimTowards(colors.Background, background);
+            var edge = DimTowards(colors.Border, background);
+            return colors with
+            {
+                Background = box,
+                BackgroundActive = box,
+                Border = edge,
+                BorderActive = edge,
+                Text = DimTowards(colors.Text, box),
+                Placeholder = DimTowards(colors.Placeholder, box),
+                Cursor = box,
+                Selection = box,
+            };
+        }
+
+        /// <summary>
         /// Registers a text input field — renders it and registers the clickable region.
         /// </summary>
         /// <param name="focusOnOpen">The field asked for the keyboard as it appeared; reported on the region
@@ -875,6 +897,32 @@ namespace DIR.Lib
         }
 
         /// <summary>
+        /// A field inside a disabled node (<see cref="Layout.Node.DisabledReason"/>): drawn at rest, and registered as
+        /// no field at all. A press, Tab, a shortcut and <see cref="Layout.Content.TextInput.FocusOnOpen"/> all find a
+        /// field through its <see cref="HitResult.TextInputHit"/>, so without one none of them can give it the
+        /// keyboard, and a field that had the keyboard when it was disabled is blurred after the frame
+        /// (<see cref="TextInputFocus.BlurIfUnpainted"/>). Its rect still swallows a press, as every disabled hit does.
+        /// </summary>
+        /// <param name="colors">The field's colours, already dimmed.</param>
+        /// <param name="says">What the disabled node says on hover. This rect lies over the node's, so a value too long
+        /// for the box, which is given whole on hover, is given with this on the line under it.</param>
+        private void RenderDisabledTextInput(TextInputState state, RectF32 rect, string fontPath, float fontSize,
+            TextInputColors colors, float leadingRoom, string? says)
+        {
+            var x = (int)MathF.Round(rect.X);
+            var y = (int)MathF.Round(rect.Y);
+            var width = (int)MathF.Round(rect.Width);
+            var height = (int)MathF.Round(rect.Height);
+            TextInputRenderer.Render(Renderer, state, x, y, width, height, fontPath, fontSize,
+                caretVisible: false, colors, FontFallback, leadingRoom);
+            RegisterClickable(new ClickableRegion(x, y, width, height, new HitResult.ChromeHit(), null, null)
+            {
+                Tooltip = state.IdleCutText is not { } whole ? null : says is null ? whole : $"{whole}\n{says}",
+                IsDisabled = true,
+            });
+        }
+
+        /// <summary>
         /// Registers a multi-line editor -- renders it through <see cref="TextEditorRenderer"/> and registers its
         /// <see cref="HitResult.TextEditorHit"/>, with the wheel controller while the text overflows the box.
         /// </summary>
@@ -892,23 +940,42 @@ namespace DIR.Lib
                 Ui.CaretRect = caret;
             }
 
-            // The wheel belongs to the editor only while there is something to scroll: a box that fits leaves it to
-            // the pane behind it. Bound over the whole box, which is what the controller tests the pointer against,
-            // so the content it is told about carries the two paddings: its furthest offset is then the text's.
-            var vp = (int)TextEditorRenderer.VerticalPadding(fontSize);
-            ListScrollController? wheel = null;
-            if (state.VisualLayout is { } layout && layout.ContentHeight > height - vp * 2 + 1f)
-            {
-                wheel = state.BindWheel(new RectF32(x, y, width, height), layout.ContentHeight + vp * 2, lineHeight, scale);
-            }
-
             RegisterClickable(new ClickableRegion(x, y, width, height,
                 new HitResult.TextEditorHit(state, new TextEditorGeometry(x, y, fontPath, fontSize)),
                 null, CursorKind.Text)
             {
                 FocusOnOpen = focusOnOpen,
-                Scroll = wheel,
+                Scroll = EditorWheel(state, x, y, width, height, fontSize, lineHeight, scale),
             });
+        }
+
+        /// <summary>
+        /// An editor inside a disabled node: as <see cref="RenderDisabledTextInput"/>, no field to the router. The
+        /// wheel still turns a text longer than its box, since that is how the rest of it is read.
+        /// </summary>
+        private void RenderDisabledTextEditor(TextEditorState state, int x, int y, int width, int height, string fontPath,
+            float fontSize, float lineHeight, DesignScale scale, TextInputColors colors)
+        {
+            TextEditorRenderer.Render(Renderer, state, x, y, width, height, fontPath, fontSize, lineHeight,
+                caretVisible: false, colors, FontFallback);
+            RegisterClickable(new ClickableRegion(x, y, width, height, new HitResult.ChromeHit(), null, null)
+            {
+                IsDisabled = true,
+                Scroll = EditorWheel(state, x, y, width, height, fontSize, lineHeight, scale),
+            });
+        }
+
+        /// <summary>The wheel controller of an editor just drawn, or null while its text fits.</summary>
+        private static ListScrollController? EditorWheel(TextEditorState state, int x, int y, int width, int height,
+            float fontSize, float lineHeight, DesignScale scale)
+        {
+            // The wheel belongs to the editor only while there is something to scroll: a box that fits leaves it to
+            // the pane behind it. Bound over the whole box, which is what the controller tests the pointer against,
+            // so the content it is told about carries the two paddings: its furthest offset is then the text's.
+            var vp = (int)TextEditorRenderer.VerticalPadding(fontSize);
+            return state.VisualLayout is { } layout && layout.ContentHeight > height - vp * 2 + 1f
+                ? state.BindWheel(new RectF32(x, y, width, height), layout.ContentHeight + vp * 2, lineHeight, scale)
+                : null;
         }
 
         /// <summary>
@@ -1416,6 +1483,10 @@ namespace DIR.Lib
             // is what a caller means by it: a row declared unavailable whose label stayed bright would be
             // a row that looks pressable and is not. -1 is "nothing disabled here".
             var disabledDepth = -1;
+
+            // What that node says on hover, for the one thing inside it that puts a hover text of its own over the
+            // node's: a field too narrow for its value.
+            string? disabledSays = null;
             var backgrounds = scratch.Backgrounds;
 
             // A CLOSED popover's whole subtree is skipped, resolved by depth exactly as disabling is: the
@@ -1508,6 +1579,7 @@ namespace DIR.Lib
                     if (node.IsDisabled && disabledDepth < 0)
                     {
                         disabledDepth = arrangedNode.Depth;
+                        disabledSays = node.Tooltip ?? node.DisabledReason;
                     }
 
                     if (node.Hit is HitResult.ListItemHit clipped
@@ -1637,7 +1709,11 @@ namespace DIR.Lib
                 // panel nobody can see, which is the one thing matching against the painted tree exists to
                 // prevent. It also gives damage-based repaint the transition it was missing, an opening
                 // popover being nodes that appear rather than nodes whose signature never changed.
-                captured.Add(arrangedNode);
+                //
+                // With whether it is disabled, its own reason or one it stands in, which nobody reading the flat list
+                // afterwards can tell from the node alone. The marker of an enclosing one is already retired above
+                // where this node is past it; the node's own is set below.
+                captured.Add(disabledDepth >= 0 || node.IsDisabled ? arrangedNode with { IsDisabled = true } : arrangedNode);
 
                 // The node's place in the cycle's paint order, which a surface painted after it is compared against
                 // (WindowUiSettings.IsCoveredBySurface), and the surface's own note when it is one.
@@ -1679,6 +1755,7 @@ namespace DIR.Lib
                 if (node.IsDisabled && disabledDepth < 0)
                 {
                     disabledDepth = arrangedNode.Depth;
+                    disabledSays = node.Tooltip ?? node.DisabledReason;
                 }
 
                 var disabled = disabledDepth >= 0;
@@ -2132,13 +2209,24 @@ namespace DIR.Lib
                             // handler must not swallow a click meant to focus the field inside it.
                             var fieldPx = field.FontSize * ctx.FontScale;
                             var lead = TextInputRenderer.LeadingRoom(fieldPx, field.LeadingIcon is not null);
-                            // FocusOnOpen only travels: the painter reports the request on the region and
-                            // takes no focus of its own. Acting on it here would fire once per frame and
-                            // from inside a paint, where "is the field that has the keyboard still on
-                            // screen" cannot be answered yet -- the rest of the frame has not been drawn.
-                            RenderTextInput(field.State,
-                                new RectF32(bounds.X, bounds.Y, bounds.Width, bounds.Height),
-                                fp, fieldPx, field.Colors, lead, field.FocusOnOpen);
+                            var fieldRect = new RectF32(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                            var fieldColors = field.Colors ?? TextInputRenderer.Colors;
+                            if (disabled)
+                            {
+                                // Dimmed as the label beside it is, and not a field: one that kept its hit took
+                                // the press, the Tab and the typing of a form that says it is not to be used.
+                                fieldColors = DimTowards(fieldColors, behind);
+                                RenderDisabledTextInput(field.State, fieldRect, fp, fieldPx, fieldColors, lead, disabledSays);
+                            }
+                            else
+                            {
+                                // FocusOnOpen only travels: the painter reports the request on the region and
+                                // takes no focus of its own. Acting on it here would fire once per frame and
+                                // from inside a paint, where "is the field that has the keyboard still on
+                                // screen" cannot be answered yet -- the rest of the frame has not been drawn.
+                                RenderTextInput(field.State, fieldRect, fp, fieldPx, fieldColors, lead, field.FocusOnOpen);
+                            }
+
                             // Drawn HERE rather than inside TextInputRenderer, which is static and has no
                             // icon drawing of its own: the renderer only has to leave the room, and the
                             // widget that owns DrawLayoutIcon fills it. Seated at the field's side padding,
@@ -2152,7 +2240,7 @@ namespace DIR.Lib
                                         bounds.X + TextInputRenderer.HorizontalPadding(fieldPx),
                                         bounds.Y + (bounds.Height - markSide) / 2f,
                                         markSide, markSide),
-                                    (field.Colors ?? TextInputRenderer.Colors).Placeholder);
+                                    fieldColors.Placeholder);
                             }
 
                             break;
@@ -2162,6 +2250,16 @@ namespace DIR.Lib
                             // the same context, so the rows painted are the rows the height was sized for.
                             var editorPx = editor.FontSize * ctx.FontScale;
                             var editorLine = ctx.MeasureText("Ag".AsSpan(), editor.FontSize).Height;
+                            if (disabled)
+                            {
+                                RenderDisabledTextEditor(editor.State,
+                                    (int)MathF.Round(bounds.X), (int)MathF.Round(bounds.Y),
+                                    (int)MathF.Round(bounds.Width), (int)MathF.Round(bounds.Height),
+                                    fp, editorPx, editorLine, ctx.Scale,
+                                    DimTowards(editor.Colors ?? TextInputRenderer.Colors, behind));
+                                break;
+                            }
+
                             RenderTextEditor(editor.State,
                                 (int)MathF.Round(bounds.X), (int)MathF.Round(bounds.Y),
                                 (int)MathF.Round(bounds.Width), (int)MathF.Round(bounds.Height),

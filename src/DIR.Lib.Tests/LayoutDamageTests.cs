@@ -37,6 +37,43 @@ namespace DIR.Lib.Tests
         }
 
         [Fact]
+        public void ANodeThatBecomesDisabledDamagesWhatItHolds()
+        {
+            // The label is dimmed and declares nothing itself: the row it stands in, one node up, was disabled.
+            static Layout.ArrangedNode<float> At(Layout.Node node, float y, int depth)
+                => new(node, new Rect<float>(0, y, 100, 20)) { Depth = depth };
+            Layout.Node Label() => Layout.Builder.Text("Gain", 14f, Lit);
+            Layout.ArrangedNode<float>[] Frame(bool disabled)
+            {
+                var row = Layout.Builder.HStack(Label());
+                return
+                [
+                    At(disabled ? row.Disabled("Not while a run is on") : row, 0, 0), At(Label(), 0, 1),
+                    At(row, 40, 0), At(Label(), 40, 1),
+                ];
+            }
+
+            var damage = new List<Rect<float>>();
+            LayoutDamage.Compute(Frame(disabled: false), Frame(disabled: true), null, null, null, damage);
+            damage.ShouldBe([new Rect<float>(0, 0, 100, 20)], "the row and its label share one rect here, and the row under them is as it was");
+
+            damage.Clear();
+            LayoutDamage.Compute(Frame(disabled: true), Frame(disabled: true), null, null, null, damage);
+            damage.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void ANodeAPainterMarkedAsDisabledSignsAsOne()
+        {
+            var label = new Layout.ArrangedNode<float>(Hoverable(0, 0, 100, 20).Node, new Rect<float>(0, 0, 100, 20));
+            LayoutDamage.Signature(label, (10f, 10f)).Background.ShouldBe(Lit, "premise: it lights under the pointer");
+
+            var marked = LayoutDamage.Signature(label with { IsDisabled = true }, (10f, 10f));
+            marked.Background.ShouldBe(Plain, "and no node of a disabled row does");
+            marked.Disabled.ShouldBeTrue();
+        }
+
+        [Fact]
         public void AnIdenticalFrameHasNoDamage()
         {
             // The case that has to be exactly zero, because it is the steady state: a frame drawn for
