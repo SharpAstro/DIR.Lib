@@ -9,8 +9,8 @@ namespace DIR.Lib.Tests;
 
 /// <summary>
 /// The tinted and lit <see cref="Builder.Button(string, ButtonKind, Action, UiTheme, IconKind?, bool, string?, string?, HitResult?)"/> kinds
-/// drawn in pixels (<see cref="RgbaImageRenderer"/>, DejaVu Sans, a general-purpose UI face) beside a Standard button: one row per kind
-/// (Standard, Pass, Pending, Fail, Lit, a host-tinted style), one button per state (rest, hover, pressed, disabled), then a long merge
+/// drawn in pixels (<see cref="RgbaImageRenderer"/>, DejaVu Sans, a general-purpose UI face) beside a Standard and an Accent button: one row per
+/// kind (Standard, Accent, Pass, Pending, Fail, Lit, a host-tinted style), one button per state (rest, hover, pressed, disabled), then a long merge
 /// choice. Hover and pressed are the style's own declared fills laid as the background (the router's pointer is not needed to see them).
 /// Baselines live in <c>Baselines/</c>; <c>DIR_LIB_UPDATE_BASELINES=1</c> with a filter on this class writes them; read each before keeping it.
 /// </summary>
@@ -61,6 +61,7 @@ public class TintedButtonRenderTests
         var tinted = ButtonStyle.Tinted(new RGBAColor32(120, 90, 200, 255), new RGBAColor32(140, 110, 220, 255), theme.Palette, theme.Metrics);
         var tree = Builder.VStack(
                 KindRow("Standard", c.Standard, theme),
+                KindRow("Accent", c.Accent, theme),
                 KindRow("Pass", c.PassOrDerived, theme),
                 KindRow("Pending", c.PendingOrDerived, theme),
                 KindRow("Fail", c.FailOrDerived, theme),
@@ -69,7 +70,7 @@ public class TintedButtonRenderTests
                 KindRow(LongLabel, c.PassOrDerived, theme))
             .WithGap(Gap).Pad(Pad).Bg(theme.Palette.PanelBg);
 
-        var h = width >= WideW ? 330f : 640f;
+        var h = width >= WideW ? 388f : 712f;
         var renderer = new RgbaImageRenderer((uint)width, (uint)h);
         renderer.Surface.Clear(theme.Palette.PanelBg);
         var widget = new Widget(renderer, width, h) { FontPath = FontPath };

@@ -1467,6 +1467,10 @@ namespace DIR.Lib
             // a row that looks pressable and is not. -1 is "nothing disabled here".
             var disabledDepth = -1;
 
+            // The nearest enclosing control that is disabled in an ink of its own (Node.DisabledInkStated), by depth too: what
+            // it holds is painted in the colours it carries, whatever else around it is disabled. -1 is "none here".
+            var statedInkDepth = -1;
+
             var backgrounds = scratch.Backgrounds;
 
             // A CLOSED popover's whole subtree is skipped, resolved by depth exactly as disabling is: the
@@ -1566,6 +1570,16 @@ namespace DIR.Lib
                         disabledDepth = arrangedNode.Depth;
                     }
 
+                    if (statedInkDepth >= 0 && arrangedNode.Depth <= statedInkDepth)
+                    {
+                        statedInkDepth = -1;
+                    }
+
+                    if (node.DisabledInkStated && statedInkDepth < 0)
+                    {
+                        statedInkDepth = arrangedNode.Depth;
+                    }
+
                     if (node.Hit is HitResult.ListItemHit clipped
                         && !(closedPopoverDepth >= 0 && closedPopoverDepth < arrangedNode.Depth))
                     {
@@ -1584,6 +1598,11 @@ namespace DIR.Lib
                 if (disabledDepth >= 0 && arrangedNode.Depth <= disabledDepth)
                 {
                     disabledDepth = -1;
+                }
+
+                if (statedInkDepth >= 0 && arrangedNode.Depth <= statedInkDepth)
+                {
+                    statedInkDepth = -1;
                 }
 
                 if (closedPopoverDepth >= 0 && arrangedNode.Depth <= closedPopoverDepth)
@@ -1746,7 +1765,13 @@ namespace DIR.Lib
                     disabledDepth = arrangedNode.Depth;
                 }
 
+                if (node.DisabledInkStated && statedInkDepth < 0)
+                {
+                    statedInkDepth = arrangedNode.Depth;
+                }
+
                 var disabled = disabledDepth >= 0;
+                var dims = disabled && statedInkDepth < 0;
 
                 // A switch's knob that has just changed side is drawn part way between the two: the arrangement put it at
                 // its final side, the opposite side is the mirror of that about the track's centre, and the window's
@@ -2085,7 +2110,7 @@ namespace DIR.Lib
                             // starts landing in the host's selection layer. A selectable run that is not
                             // also a link goes out with a null Href, which is a plain span rather than an
                             // anchor -- the two declarations compose, and neither implies the other.
-                            var runColor = disabled ? DimTowards(text.Color, behind) : text.Color;
+                            var runColor = dims ? DimTowards(text.Color, behind) : text.Color;
                             if (fitted is null)
                             {
                                 // Nothing drawn, and no span for a DOM host either.
@@ -2188,7 +2213,7 @@ namespace DIR.Lib
                                     bounds.X + (bounds.Width - iconSide) / 2f,
                                     bounds.Y + (bounds.Height - iconSide) / 2f,
                                     iconSide, iconSide),
-                                disabled ? DimTowards(icon.Color, behind) : icon.Color);
+                                dims ? DimTowards(icon.Color, behind) : icon.Color);
                             break;
                         case Layout.Content.TextInput field:
                             // RenderTextInput both draws AND registers the TextInputHit + I-beam, which is
