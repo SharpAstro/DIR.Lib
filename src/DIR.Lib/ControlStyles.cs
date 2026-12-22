@@ -101,6 +101,12 @@ public sealed record ButtonStyle
         return dim;
     }
 
+    // DimText is made for a panel: where it misses 3:1 on the fill a disabled control stands on (the red night palettes), the
+    // control ink dimmed toward that fill takes its place. Everywhere else it is DimText exactly.
+    internal static RGBAColor32 DisabledInkOn(UiPalette p, RGBAColor32 fill)
+        => RGBAColor32.ContrastRatio(p.DimText, fill) >= TintedDisabledMinContrast
+            ? p.DimText : TintedDisabledInk(p.ControlText, fill);
+
     private static float Least(RGBAColor32 ink, RGBAColor32 a, RGBAColor32 b, RGBAColor32 c)
         => MathF.Min(RGBAColor32.ContrastRatio(ink, a), MathF.Min(RGBAColor32.ContrastRatio(ink, b), RGBAColor32.ContrastRatio(ink, c)));
 
@@ -457,7 +463,8 @@ public sealed record SwitchStyle
             AskingRing = p.Warn,
             EdgeWidth = edgeWidth,
             LabelInk = p.ControlText,
-            DisabledInk = p.DimText,
+            // The knob stands on the off track, the label on the panel, which is the easier of the two.
+            DisabledInk = ButtonStyle.DisabledInkOn(p, offTrack),
         };
     }
 
@@ -777,7 +784,7 @@ public sealed record ControlStyles
                 Radius = metrics.ControlRadius,
                 PaddingX = metrics.Padding,
                 Ink = palette.ControlText,
-                DisabledInk = palette.DimText,
+                DisabledInk = ButtonStyle.DisabledInkOn(palette, palette.ControlFill),
         };
         return new ControlStyles
         {
@@ -791,7 +798,8 @@ public sealed record ControlStyles
                 Radius = metrics.ControlRadius,
                 PaddingX = metrics.Padding,
                 Ink = palette.ControlText,
-                DisabledInk = palette.DimText,
+                // No fill of its own: it stands on the panel.
+                DisabledInk = ButtonStyle.DisabledInkOn(palette, palette.PanelBg),
             },
             Hyperlink = new HyperlinkStyle { Color = LinkColor(palette), ArrowGap = metrics.LinkArrowGap },
             Destructive = standardStyle with { Ink = ErrorInk(palette, standardStyle) },
@@ -813,7 +821,7 @@ public sealed record ControlStyles
                 EdgeWidth = metrics.ControlEdgeWidth,
                 Radius = metrics.ButtonHeight / 2f,
                 PaddingX = metrics.Padding,
-                DisabledInk = palette.DimText,
+                DisabledInk = standardStyle.DisabledInk,
             },
             SegmentedAccent = SegmentedAccentStyle.For(palette),
             Tile = DeriveTile(accentStyle, standardStyle, TileSideScale, standardStyle.PaddingX / 2f, palette.ControlText),

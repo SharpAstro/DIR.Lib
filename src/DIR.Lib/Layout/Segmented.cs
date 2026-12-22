@@ -182,7 +182,13 @@ public static partial class Builder
         var unchosenInk = palette.ControlDimText;
         // Where the ink was lifted (a dark one-hue palette, same helper), chosen and unchosen share one ink and differ only by a ~1.1:1 pill,
         // so the chosen segment or run gets a 3:1 edge on the track, laid OVER it (a border on the segment itself would change its size). Pixel forms only.
-        var chosenEdge = !accentOn && !locked ? palette.ControlChosenEdge : null;
+        // A locked bar is the neutral track too, so it is ringed the same way.
+        var chosenEdge = !accentOn ? palette.ControlChosenEdge : null;
+        // A locked word is dim but read, at 3:1 on what it stands on: unchosen on the flat PanelBg track, chosen on the Separator
+        // pill, where DimText falls short on some palettes (pilot's Night) and the control ink takes over.
+        var lockedInk = ButtonStyle.TintedDisabledInk(unchosenInk, palette.PanelBg);
+        var lockedChosenInk = RGBAColor32.ContrastRatio(palette.DimText, palette.Separator) >= ButtonStyle.TintedDisabledMinContrast
+            ? palette.DimText : palette.ControlText;
         var dimInk = accentOn ? accent.TintDimInkOrDerived
             : SegmentedAccentStyle.DimInk(unchosenInk, palette.HeaderBg, 40, palette.HeaderBg);
 
@@ -410,7 +416,7 @@ public static partial class Builder
         {
             var isSelected = isChosen[index];
             var enabled = option.DisabledReason is null;
-            var ink = locked ? (isSelected ? palette.DimText : palette.SeparatorStrong)
+            var ink = locked ? (isSelected ? lockedChosenInk : lockedInk)
                 : accentOn ? (isSelected ? accent.ChosenInk : accent.TintInk)
                 : isSelected ? palette.BodyText : unchosenInk;
             if (option.Ink is { } ownInk) ink = ownInk;
@@ -484,10 +490,10 @@ public static partial class Builder
                 cell = cell.WithFocusRing(palette.Focus, theme.Metrics.FocusRingWidth, theme.Metrics.FocusRingGap);
             }
 
-            if (locked)
+            if (lockedReason is { } held)
             {
                 // The locked inks above are what is drawn; an ink the caller gave the segment is dimmed as any disabled text is.
-                cell = option.Ink is null ? cell.DisabledInItsInk(lockedReason!) : cell.Disabled(lockedReason!);
+                cell = option.Ink is null ? cell.DisabledInItsInk(held) : cell.Disabled(held);
             }
             else if (!enabled)
             {

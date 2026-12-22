@@ -27,6 +27,13 @@ public class DisabledControlInkTests
         ("one hue", ThemeOf(NotificationsRenderTests.OneHue)),
     ];
 
+    private static readonly (string Name, UiTheme Theme)[] ThemesAndTheNightOnes =
+    [
+        .. Themes,
+        ("night", ThemeOf(NotificationsRenderTests.Night)),
+        ("pilot night", ThemeOf(SegmentedOneHueTests.Night)),
+    ];
+
     /// <summary>Every themed control that draws words or marks in a disabled ink of its own, with the ink.</summary>
     private static IEnumerable<(string Name, Node Node, RGBAColor32? Ink)> Controls(UiTheme theme)
     {
@@ -76,16 +83,28 @@ public class DisabledControlInkTests
         }
     }
 
-    /// <summary>The design's locked bar (tianwen's design 2550): the chosen word in DimText, the others in SeparatorStrong.</summary>
     [Fact]
-    public void A_locked_segmented_controls_words_are_drawn_in_the_designs_two_greys()
+    public void A_locked_segmented_controls_words_read_at_3_to_1_on_what_they_stand_on()
     {
-        foreach (var (theme, t) in Themes)
+        foreach (var (theme, t) in ThemesAndTheNightOnes)
         {
             var drawn = Draw(Locked(t, ownInk: null), t);
-            drawn.InkOf("Auto").ShouldBe(t.Palette.DimText, theme);
-            drawn.InkOf("Off").ShouldBe(t.Palette.SeparatorStrong, theme);
+            var chosen = drawn.InkOf("Auto");
+            var unchosen = drawn.InkOf("Off");
+            RGBAColor32.ContrastRatio(chosen, t.Palette.Separator).ShouldBeGreaterThanOrEqualTo(3f, $"{theme}: chosen {chosen}");
+            RGBAColor32.ContrastRatio(unchosen, t.Palette.PanelBg).ShouldBeGreaterThanOrEqualTo(3f, $"{theme}: unchosen {unchosen}");
+            chosen.ShouldNotBe(unchosen, theme);
         }
+    }
+
+    [Fact]
+    public void A_one_hue_palette_rings_the_locked_chosen_segment()
+    {
+        var t = ThemeOf(SegmentedOneHueTests.Night);
+        var edge = t.Palette.ControlChosenEdge.ShouldNotBeNull();
+
+        Engine.Arrange(Locked(t, ownInk: null), new Rect<float>(0, 0, 300f, 80f), new FloatCtx())
+            .ShouldContain(a => a.Node.BorderStyle != null && a.Node.BorderStyle.Color == edge);
     }
 
     [Fact]

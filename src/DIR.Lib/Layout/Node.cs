@@ -412,8 +412,8 @@ public abstract partial record Node
 
     /// <summary>
     /// The node is disabled and what it holds is already in its disabled ink: a control whose style states one
-    /// (<see cref="ButtonStyle.DisabledInk"/> and its like). A painter draws that ink as it is. The style chose it to read at 3:1 or
-    /// 4.5:1 on the fill it stands on, and dimmed again as an ordinary disabled row's text is, it read at about 2:1.
+    /// (<see cref="ButtonStyle.DisabledInk"/> and its like). A painter draws that ink as it is. The derived styles choose it to read at 3:1
+    /// or more on the fill it stands on, and dimmed again as an ordinary disabled row's text is, it read at about 2:1.
     /// </summary>
     internal bool DisabledInkStated { get; init; }
 

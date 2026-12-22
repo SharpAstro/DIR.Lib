@@ -48,7 +48,7 @@ public static partial class Builder
         Node Face(Node cell, HitResult id, Action<InputModifier>? click, string? tip, BorderSides ringSides)
         {
             cell = cell.Clickable(id, enabled ? click : null);
-            if (!enabled) return cell.DisabledInItsInk(disabledReason!);
+            if (disabledReason is { } why) return cell.DisabledInItsInk(why);
             cell = cell.BgHover(style.HoverFill).WithFocusRing(new FocusRingStyle { Color = theme.Palette.Focus, Width = theme.Metrics.FocusRingWidth,
                     Offset = theme.Metrics.FocusRingGap, Sides = ringSides }).BgPressed(style.PressedFill)
                 .WithCursor(CursorKind.Pointer);
