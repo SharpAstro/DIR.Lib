@@ -147,8 +147,10 @@ public sealed class OneHueControlInkTests
         RGBAColor32.ContrastRatio(sw.LabelInk, p.PanelBg).ShouldBeGreaterThanOrEqualTo(4.5f);
         sw.OffKnobEdge.ShouldBeNull();
         sw.LabelInk.ShouldBe(p.ControlText);
-        sw.DisabledInkOrDerived.ShouldBe(p.DimText);
-        foreach (var c in new[] { sw.OffKnob, sw.OffHoverKnobOrDerived, sw.OffEdge.Value, sw.LabelInk, sw.OffFill, sw.OffHoverFill })
+        // DimText (900000) misses 3:1 on the off track, so the disabled ink is the control ink dimmed toward it.
+        RGBAColor32.ContrastRatio(sw.DisabledInkOrDerived, sw.OffFill).ShouldBeGreaterThanOrEqualTo(3f);
+        RGBAColor32.ContrastRatio(sw.DisabledInkOrDerived, p.PanelBg).ShouldBeGreaterThanOrEqualTo(3f);
+        foreach (var c in new[] { sw.OffKnob, sw.OffHoverKnobOrDerived, sw.OffEdge.Value, sw.LabelInk, sw.DisabledInkOrDerived, sw.OffFill, sw.OffHoverFill })
         {
             InOneHue(c).ShouldBeTrue(Hex(c));
         }

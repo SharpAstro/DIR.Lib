@@ -52,7 +52,7 @@ public static partial class Builder
 
         tile = tile.Clickable(id, enabled ? onToggle : null);
         caption = caption.Clickable(id, enabled ? onToggle : null);
-        if (enabled)
+        if (disabledReason is not { } why)
         {
             var hover = on ? style.OnHoverFill : style.OffHoverFill;
             var pressed = on ? style.OnPressedFill : style.OffPressedFill;
@@ -61,8 +61,8 @@ public static partial class Builder
         }
         else
         {
-            tile = tile.DisabledInItsInk(disabledReason!);
-            caption = caption.DisabledInItsInk(disabledReason!);
+            tile = tile.DisabledInItsInk(why);
+            caption = caption.DisabledInItsInk(why);
         }
         return VStack(tile, caption).WithGap(style.LabelGap).WFixed(side);
     }

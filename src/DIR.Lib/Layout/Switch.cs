@@ -93,10 +93,10 @@ public static partial class Builder
             if (enabled) caption = caption.Activatable(press!);
         }
 
-        if (!enabled)
+        if (disabledReason is { } why)
         {
-            track = track.DisabledInItsInk(disabledReason!);
-            caption = caption?.DisabledInItsInk(disabledReason!);
+            track = track.DisabledInItsInk(why);
+            caption = caption?.DisabledInItsInk(why);
         }
         else
         {

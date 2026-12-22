@@ -41,7 +41,7 @@ public static partial class Builder
         if (!lit && style.OffEdge is { } edge) cell = cell.Border(edge, style.EdgeWidth, radius);
 
         cell = cell.Clickable(hit ?? new HitResult.ButtonHit(label), enabled ? onClick : null);
-        if (!enabled) return cell.DisabledInItsInk(disabledReason!);
+        if (disabledReason is { } why) return cell.DisabledInItsInk(why);
 
         var hover = on ? style.OnHoverFill : style.OffHoverFill;
         var pressed = on ? style.OnPressedFill : style.OffPressedFill;
@@ -82,14 +82,14 @@ public static partial class Builder
         var side = height * style.RemoveMarkScaleOrDerived;
         var mark = Icon(IconKind.Close, side * 0.6f, ink).WFixed(side).HFixed(side).Radius(side / 2f)
             .Clickable(removeHit ?? new HitResult.ButtonHit(label + ":remove"), enabled ? _ => onRemove() : null);
-        if (enabled)
+        if (disabledReason is not { } markReason)
         {
             mark = mark.BgHover(style.RemoveHoverFillOrDerived).BgPressed(style.RemovePressedFillOrDerived)
                 .WithCursor(CursorKind.Pointer).WithTooltip("Remove " + label);
         }
         else
         {
-            mark = mark.DisabledInItsInk(disabledReason!);
+            mark = mark.DisabledInItsInk(markReason);
         }
 
         // The chip is two parts side by side: the body (lead-in and label), which alone carries the body's hit, hover and
@@ -119,7 +119,7 @@ public static partial class Builder
         if (maxWidth is { } cap) cell = cell.WClamp(0f, cap);
         if (style.OffEdge is { } edge) cell = cell.Border(edge, style.EdgeWidth, radius);
 
-        if (!enabled) return cell.DisabledInItsInk(disabledReason!);
+        if (disabledReason is { } why) return cell.DisabledInItsInk(why);
         var shown = tooltip ?? (maxWidth is null ? null : label);
         return shown is null ? cell : cell.WithTooltip(shown);
     }

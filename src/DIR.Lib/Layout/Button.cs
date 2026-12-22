@@ -142,7 +142,7 @@ public static partial class Builder
         if (style.Edge is { } edge) cell = cell.Border(edge, style.EdgeWidth, style.Radius);
 
         cell = cell.Clickable(hit ?? new HitResult.ButtonHit(label), enabled ? _ => onClick() : null);
-        if (!enabled) return cell.DisabledInItsInk(disabledReason!);
+        if (disabledReason is { } why) return cell.DisabledInItsInk(why);
 
         // A long label may end in an ellipsis, so it is the tooltip unless the caller gave one.
         tooltip ??= label.Length > LongLabelTooltipLength ? label : null;

@@ -27,7 +27,7 @@ public class SegmentedOneHueTests
     private static RGBAColor32 Hex(uint rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 0xff);
 
     /// <summary>Pilot's Night as its UiThemes.Build gives it.</summary>
-    private static readonly UiPalette Night = new()
+    internal static readonly UiPalette Night = new()
     {
         ContentBg = Hex(0x000000), PanelBg = Hex(0x100000), HeaderBg = Hex(0x140000), RaisedBg = Hex(0x180000),
         Edge = Hex(0xd00000), Separator = Hex(0x320000), BodyText = Hex(0xff0000), DimText = Hex(0x700000),

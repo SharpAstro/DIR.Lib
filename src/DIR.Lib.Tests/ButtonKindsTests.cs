@@ -379,6 +379,27 @@ public class ButtonKindsTests
         RGBAColor32.ContrastRatio(s.DisabledInk!.Value, ground).ShouldBeLessThan(RGBAColor32.ContrastRatio(s.Ink, ground), $"{name} {kind}");
     }
 
+    /// <summary>A Standard or Subtle button stated the palette's dim ink, 1.6:1 to 2.3:1 on a red night palette's fill.</summary>
+    [Theory]
+    [MemberData(nameof(ThemesAndEveryRedOne))]
+    public void A_disabled_standard_or_subtle_buttons_words_read_at_3_to_1_on_its_fill(UiTheme theme, string name)
+    {
+        foreach (var kind in new[] { ButtonKind.Standard, ButtonKind.Subtle })
+        {
+            var style = StyleOf(theme, kind);
+            var ink = style.DisabledInk.ShouldNotBeNull($"{name} {kind}");
+            RGBAColor32.ContrastRatio(ink, style.RestFill ?? theme.Palette.PanelBg)
+                .ShouldBeGreaterThanOrEqualTo(3f, $"{name} {kind} {ink}");
+        }
+    }
+
+    /// <summary><see cref="ThemesAndTheRedOnes"/> and pilot's Night itself, whose DimText is 700000.</summary>
+    public static IEnumerable<object[]> ThemesAndEveryRedOne()
+    {
+        foreach (var t in ThemesAndTheRedOnes()) yield return t;
+        yield return [ThemeOf(SegmentedOneHueTests.Night), "pilot night"];
+    }
+
     /// <summary>The reason is on hover, but a person has to read which button it is about: the palette's dim ink, made for a
     /// panel, was 1.1:1 on a dark theme's accent, so a disabled primary button was a bar with nothing on it.</summary>
     [Theory]

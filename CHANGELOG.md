@@ -44,12 +44,20 @@ padding it stood for. Only the pictures with a switch in them changed, and in th
 
 **Fix, in a 14.7 patch: a disabled control is drawn in the ink its style states.** The pixel painter dims what a caller
 disables half way to its background, and it did so to the library's own controls too, on top of the ink their style had
-already dimmed. An ink chosen to read at 3:1 or 4.5:1 reached the screen at 1.7:1 to 2.3:1, and the unchosen words of a
-locked `Segmented` were barely there. These are now drawn in the ink they state: a `Button` of every kind (the `BusyButton`
+already dimmed. An ink chosen to read at 3:1 or 4.5:1 reached the screen at 1.7:1 to 2.3:1. These are now drawn in the ink they state: a `Button` of every kind (the `BusyButton`
 at rest with it), a `Chip`, a `RemovableChip`, a `SplitButton`, a `ToggleTile`, a labelled `Switch` and a locked `Segmented`.
 Everything else in a disabled node is dimmed as before: a caller's own text and marks, an `IconToggle`, a `Checkbox`, a
 dropdown row, a `SettingRow`, a segment's own `Ink`, and the `NavigationStrip`, whose colours are the host's. A cell surface
 dims no text, so nothing changes there.
+
+**Fix, in a 14.7 patch: the words of a locked `Segmented` can be read.** Its two greys were as low as 1.1:1. Every locked
+word now reads 3:1 or more on what it stands on: an unchosen one in its own ink dimmed toward the track, the chosen one in
+the dim ink, or in the control ink where the dim one falls short on the pill. A dark one-hue palette rings the locked chosen
+segment as it rings the live one.
+
+**Fix, in a 14.7 patch: disabled controls can be read in the red night themes.** The ink a disabled Standard or Subtle
+button, chip, split button, tile and labelled switch stated was the palette's dim one, 1.6:1 to 2.3:1 there. Where it misses
+3:1 on the fill, it is now the control ink dimmed toward that fill. Other palettes are unchanged.
 
 **Fix, in a 14.7 patch: a disabled accent button can be read.** The ink it stated was the palette's dim one, made for a panel:
 on the accent it was between 1.0:1 and 2.3:1 in five of the six test palettes, so a disabled primary button was a coloured
