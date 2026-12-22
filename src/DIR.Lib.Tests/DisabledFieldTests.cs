@@ -234,6 +234,39 @@ public class DisabledFieldTests
 
     [Theory]
     [MemberData(nameof(EveryWay))]
+    public void OneThatAlreadyHadTheKeyboardAsItOpenedIsNotGivenItAgainOnceEnabled(bool isEditor, bool byItsRow)
+    {
+        var form = new Form();
+        var state = State(isEditor);
+        form.Paint(Row(state, focusOnOpen: true));
+        form.Focused.ShouldBeSameAs(state, "premise: its request was answered");
+        form.PressRow(2);
+        form.Focused.ShouldBeNull("premise: the reader left it");
+        form.Paint(Row(state, focusOnOpen: true));
+
+        form.Paint(Row(state, disabled: true, byItsRow, focusOnOpen: true));
+        form.Paint(Row(state, focusOnOpen: true));
+
+        form.Focused.ShouldBeNull("it never left the screen, so it has not opened again");
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryWay))]
+    public void OneThatLeftTheScreenWhileDisabledAsksAgain(bool isEditor, bool byItsRow)
+    {
+        var form = new Form();
+        var state = State(isEditor);
+        form.Paint(Row(state, focusOnOpen: true));
+        form.Paint(Row(state, disabled: true, byItsRow, focusOnOpen: true));
+        form.Paint(Layout.Builder.Spacer().RowH(RowHeight));
+
+        form.Paint(Row(state, focusOnOpen: true));
+
+        form.Focused.ShouldBeSameAs(state);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryWay))]
     public void HoveringItSaysWhyAndTheCursorSaysNo(bool isEditor, bool byItsRow)
     {
         var form = new Form();
@@ -254,6 +287,24 @@ public class DisabledFieldTests
         form.Paint(Row(new TextInputState { Text = value }, disabled: true, byItsRow));
 
         form.HoverTextOfRow(0).ShouldBe($"{value}\n{Why}");
+    }
+
+    /// <summary>The field's own region lies over its nodes', so the two must give one reason.</summary>
+    [Theory]
+    [InlineData("42", "Its own", false)]
+    [InlineData("42", "The group's", true)]
+    [InlineData("D:/Astro-Organized/2026-11-02/10P_Tempel_2/IDAS LPS-D3/60s gain 100", "Its own", false)]
+    [InlineData("D:/Astro-Organized/2026-11-02/10P_Tempel_2/IDAS LPS-D3/60s gain 100", "The group's", true)]
+    public void AShortAndACutValueGiveTheSameReasonTheNearestOne(string value, string nearest, bool fromAGroup)
+    {
+        var form = new Form();
+        var field = Layout.Builder.TextInput(new TextInputState { Text = value }, 14f, Colors).Stretch();
+        var inner = fromAGroup
+            ? Layout.Builder.HStack(field).Stretch().Disabled(nearest)
+            : field.Disabled(nearest);
+        form.Paint(Layout.Builder.HStack(inner).RowH(RowHeight).Disabled("The row's"));
+
+        form.HoverTextOfRow(0).ShouldBe(value.Length > 2 ? $"{value}\n{nearest}" : nearest);
     }
 
     [Theory]

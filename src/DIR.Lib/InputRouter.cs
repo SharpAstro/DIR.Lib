@@ -1873,8 +1873,19 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
     private void ApplyFocusOnOpen(IReadOnlyList<IPixelWidget> widgets)
     {
         // Forget a field that has left the screen, so the same field asking again when it comes back is a
-        // fresh request. That is what "once, since it was last not painted" means.
-        _honouredFocusOnOpen.RemoveWhere(field => !_fields.Contains(field));
+        // fresh request. That is what "once, since it was last not painted" means. One drawn in a disabled node
+        // is no field this frame but is still painted, so it keeps its mark. Read from every widget's own regions,
+        // past any modal, as _fields is.
+        if (_honouredFocusOnOpen.Count > 0)
+        {
+            _regions.Clear();
+            for (var w = 0; w < widgets.Count; w++)
+            {
+                widgets[w].CollectPaintedRegions(_regions);
+            }
+
+            _honouredFocusOnOpen.RemoveWhere(field => !_fields.Contains(field) && !IsPaintedDisabled(field));
+        }
 
         if (ui.Focus.Current is not null)
         {
@@ -1905,6 +1916,17 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
                 return;
             }
         }
+    }
+
+    // Whether a region in _regions draws this field inside a disabled node.
+    private bool IsPaintedDisabled(TextInputState field)
+    {
+        foreach (var region in _regions)
+        {
+            if (ReferenceEquals(region.DisabledField, field)) return true;
+        }
+
+        return false;
     }
 
     private void ExpireTooltip()
