@@ -307,6 +307,29 @@ public class DisabledFieldTests
         form.HoverTextOfRow(0).ShouldBe(value.Length > 2 ? $"{value}\n{nearest}" : nearest);
     }
 
+    /// <summary>A layout painted from inside a Fill leaf is no part of the tree the field stands in.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("The nested one's")]
+    public void ALayoutPaintedByAFillBesideItDoesNotChangeItsReason(string? nestedTooltip)
+    {
+        const string value = "D:/Astro-Organized/2026-11-02/10P_Tempel_2/IDAS LPS-D3/60s gain 100";
+        var form = new Form();
+        var fill = Layout.Builder.Fill().WFixed(40f).HStar();
+        var field = Layout.Builder.TextInput(new TextInputState { Text = value }, 14f, Colors).Stretch();
+        var nested = Layout.Builder.Spacer().Stretch();
+        if (nestedTooltip is not null)
+        {
+            nested = nested.WithTooltip(nestedTooltip);
+        }
+
+        form.Widget.Render(Layout.Builder.VStack(Layout.Builder.HStack(fill, field).RowH(RowHeight).Disabled(Why)).Stretch(),
+            new RectF32(0, 0, 300, 90), nested);
+        form.Router.AfterPaint();
+
+        form.HoverTextOfRow(0).ShouldBe($"{value}\n{Why}");
+    }
+
     [Theory]
     [MemberData(nameof(EveryWay))]
     public void ItIsDrawnDimmedAndAtRest(bool isEditor, bool byItsRow)
