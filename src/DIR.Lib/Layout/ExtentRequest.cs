@@ -50,12 +50,11 @@ public readonly record struct ExtentRequest
     public bool HasFill { get; init; }
 }
 
-/// <summary>Per-node answers behind <see cref="ExtentRequest"/>, computed once per node reference, except for a
-/// subtree that holds a text editor, which is computed on every call (see <see cref="ExtentFacts.Of"/>).</summary>
+/// <summary>Per-node answers behind <see cref="ExtentRequest"/>, computed once per node reference and kept on the node
+/// (<see cref="NodeFacts.Extents"/>), except for a subtree that holds a text editor, which is computed on every call
+/// (see <see cref="ExtentFacts.Of"/>).</summary>
 internal sealed class ExtentFacts
 {
-    private static readonly NodeFacts<ExtentFacts> Cache = new();
-
     public bool HasContent { get; private init; }
     public int Lines { get; private init; }
     public bool HasFill { get; private init; }
@@ -65,16 +64,21 @@ internal sealed class ExtentFacts
     private bool ReadsMutable { get; init; }
 
     /// <summary>Facts of <paramref name="node"/>. A subtree holding a text editor is computed per call, so a keystroke
-    /// is seen; any other is cached per node reference.</summary>
+    /// is seen; any other is kept on the node.</summary>
     public static ExtentFacts Of(Node node)
     {
-        if (Cache.TryGetValue(node, out var known))
+        if (NodeFacts.KnownOf(node)?.Extents is { } known)
         {
             return known;
         }
 
         var facts = Compute(node);
-        return facts.ReadsMutable ? facts : Cache.GetValue(node, facts);
+        if (!facts.ReadsMutable)
+        {
+            NodeFacts.Of(node).Extents = facts;
+        }
+
+        return facts;
     }
 
     private static ExtentFacts Compute(Node node)
