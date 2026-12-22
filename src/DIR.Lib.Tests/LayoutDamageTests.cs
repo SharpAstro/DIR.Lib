@@ -63,6 +63,28 @@ namespace DIR.Lib.Tests
         }
 
         [Fact]
+        public void ADisabledNodeOfANestedPaintDoesNotDisableTheOuterNodesAfterIt()
+        {
+            // As a painter captures it: a Fill leaf at depth 1 paints its own layout, whose disabled root (marked, depth 0)
+            // is appended before the outer tree goes on at depth 1.
+            static Layout.ArrangedNode<float> At(Layout.Node node, float y, int depth, bool marked = false)
+                => new(node, new Rect<float>(0, y, 100, 20)) { Depth = depth, IsDisabled = marked };
+            Layout.Node Label() => Layout.Builder.Text("Gain", 14f, Lit);
+            Layout.ArrangedNode<float>[] Frame(bool outerDisabled) =>
+            [
+                At(Layout.Builder.VStack(), 0, 0),
+                At(Layout.Builder.Fill(key: "pane"), 0, 1),
+                At(Layout.Builder.HStack().Disabled("Not while a run is on"), 0, 0, marked: true),
+                At(outerDisabled ? Label().Disabled("Not connected") : Label(), 40, 1, marked: outerDisabled),
+            ];
+
+            var damage = new List<Rect<float>>();
+            LayoutDamage.Compute(Frame(outerDisabled: false), Frame(outerDisabled: true), null, null, null, damage);
+
+            damage.ShouldBe([new Rect<float>(0, 40, 100, 20)], "the outer label was enabled until it got its own reason");
+        }
+
+        [Fact]
         public void ANodeAPainterMarkedAsDisabledSignsAsOne()
         {
             var label = new Layout.ArrangedNode<float>(Hoverable(0, 0, 100, 20).Node, new Rect<float>(0, 0, 100, 20));

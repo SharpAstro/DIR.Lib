@@ -309,12 +309,15 @@ namespace DIR.Lib
                     disabledDepth = -1;
                 }
 
-                if (disabledDepth < 0 && node.Node.IsDisabled)
+                // Depth is read only from a disabled node NOBODY marked, i.e. a list straight from an arrangement. A painter
+                // marks what it captured itself, and its list is not one pre-order tree: a Fill leaf that paints a layout
+                // appends that tree in the middle, so a disabled node in it would claim the outer nodes that follow.
+                if (disabledDepth < 0 && node.Node.IsDisabled && !node.IsDisabled)
                 {
                     disabledDepth = node.Depth;
                 }
 
-                // A disabled node dims what stands in it, as the painter resolves it (and marks on what it captured).
+                // A disabled node dims what stands in it, as the painter resolves it.
                 if (disabledDepth >= 0)
                 {
                     node = node with { IsDisabled = true };
