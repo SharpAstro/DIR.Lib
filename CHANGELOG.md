@@ -30,6 +30,17 @@ A text field inside a disabled node is disabled with it. Additive: three init-on
 - Consumer note: a cell surface that captures its own nodes (Console.Lib) marks them the same way for its shortcuts,
   leaves its disabled fields out of what it registers, and draws them in those colours.
 
+**Fix, in a 14.7 patch: the border of a coloured box is drawn.** The pixel painter laid a `Content.Box`'s own colour over
+the border its node declares, so `Box(w, h, colour).Border(...)` had none and nothing said so. An off `Builder.Switch` of
+a `SwitchSize` in a light palette therefore had no outline round its knob, which is 1.07:1 on its track without one, and a
+prototype's missing picture had no frame. The colour now goes on under the border, as a background does and as a cell
+surface always drew it. It still covers the background and so a hover fill: a box that changes under the pointer states
+its colour with `Bg`. The switch's knob does, so an off one now lightens with its track, as its style always said.
+
+**Fix, in a 14.7 patch: a switch's knob is one size.** An outlined knob is as big as a plain one (it was 2 units bigger),
+and the off knob of the labelled switch is round (the track's edge took 2 units off its height, so it was drawn squashed).
+Only the pictures with a switch in them changed, and in those only the knob.
+
 ## 14.6
 
 Additive: a new type, and an init-only property on a class.

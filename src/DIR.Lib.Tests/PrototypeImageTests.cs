@@ -518,6 +518,8 @@ public sealed class PrototypeImageTests : IDisposable
         var theme = Prototype.DefaultTheme;
         var img = Draw(json, theme, Fixtures);
         At(img, 60, 40).ShouldBe(theme.Palette.HeaderBg);
+        At(img, 15, 40).ShouldBe(theme.Palette.ContentBg);
+        At(img, 16, 40).ShouldBe(theme.Palette.Separator, "its frame is drawn round it");
         Draw(json, theme, null).ShouldNotBeNull();
     }
 

@@ -1810,6 +1810,14 @@ namespace DIR.Lib
                     backgrounds.Push((arrangedNode.Depth, bg));
                 }
 
+                // A Box's own colour fills the node as the background does, so it goes on here, over the background and
+                // under the border. Painted among the contents below it covered the border its own node declares, and
+                // nothing said so: an off switch in a light palette had no outline, a prototype's missing picture no frame.
+                if (node is Layout.Node.Leaf { Content: Layout.Content.Box { Color.Alpha: > 0 } box })
+                {
+                    FillRect(bounds.X, bounds.Y, bounds.Width, bounds.Height, box.Color, fillRadius);
+                }
+
                 // The border strokes over the background, in the width the engine reserved (through the same
                 // MapExtent mapping, so stroke and reservation agree to the pixel). Hover, focus and disabled
                 // never change it. A transparent colour reserves room and paints nothing. A border the arrangement gave
@@ -2125,9 +2133,6 @@ namespace DIR.Lib
                                 FillRect(runX, MathF.Min(runTop + run.Height - rule, bounds.Y + bounds.Height - rule),
                                     runW, rule, text.Color);
                             }
-                            break;
-                        case Layout.Content.Box box when box.Color.Alpha > 0:
-                            FillRect(bounds.X, bounds.Y, bounds.Width, bounds.Height, box.Color, radius);
                             break;
                         case Layout.Content.Image picture when bounds.Width > 0f && bounds.Height > 0f:
                         {
