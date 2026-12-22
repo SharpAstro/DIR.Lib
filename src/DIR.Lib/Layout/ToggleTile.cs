@@ -61,8 +61,8 @@ public static partial class Builder
         }
         else
         {
-            tile = tile.Disabled(disabledReason!);
-            caption = caption.Disabled(disabledReason!);
+            tile = tile.DisabledInItsInk(disabledReason!);
+            caption = caption.DisabledInItsInk(disabledReason!);
         }
         return VStack(tile, caption).WithGap(style.LabelGap).WFixed(side);
     }

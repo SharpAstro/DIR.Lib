@@ -37,6 +37,14 @@ public class ButtonKindsTests
         }
     }
 
+    /// <summary>The themes above, and the two red ones (pilot's night look) the pictures are drawn in.</summary>
+    public static IEnumerable<object[]> ThemesAndTheRedOnes()
+    {
+        foreach (var t in Themes()) yield return t;
+        yield return [ThemeOf(NotificationsRenderTests.OneHue), "one hue"];
+        yield return [ThemeOf(NotificationsRenderTests.Night), "night"];
+    }
+
     private static UiTheme ThemeOf(UiPalette p) => new() { Palette = p, Metrics = new UiMetrics(14f, 6f, 28f, 24f, 28f) };
 
     private static ButtonStyle StyleOf(UiTheme t, ButtonKind k)
@@ -369,5 +377,23 @@ public class ButtonKindsTests
         var ground = s.RestFill ?? theme.Palette.PanelBg;
         s.DisabledInk.ShouldNotBeNull();
         RGBAColor32.ContrastRatio(s.DisabledInk!.Value, ground).ShouldBeLessThan(RGBAColor32.ContrastRatio(s.Ink, ground), $"{name} {kind}");
+    }
+
+    /// <summary>The reason is on hover, but a person has to read which button it is about: the palette's dim ink, made for a
+    /// panel, was 1.1:1 on a dark theme's accent, so a disabled primary button was a bar with nothing on it.</summary>
+    [Theory]
+    [MemberData(nameof(ThemesAndTheRedOnes))]
+    public void A_disabled_accent_buttons_words_and_marks_read_at_3_to_1_on_its_fill(UiTheme theme, string name)
+    {
+        var button = Builder.Button("Save", ButtonKind.Accent, () => { }, theme, IconKind.Pin, opens: true, disabledReason: "Sign in first");
+        button.Background.ShouldBe(theme.Palette.Accent, name);
+
+        var drawn = Arrange(button).Select(a => a.Node).OfType<Node.Leaf>().Select(l => l.Content).ToList();
+        var inks = drawn.OfType<Content.Text>().Select(t => t.Color).Concat(drawn.OfType<Content.Icon>().Select(i => i.Color)).ToList();
+        inks.Count.ShouldBe(3, name + ": the icon, the label and the chevron");
+        foreach (var ink in inks)
+        {
+            RGBAColor32.ContrastRatio(ink, theme.Palette.Accent).ShouldBeGreaterThanOrEqualTo(3f, $"{name} {ink}");
+        }
     }
 }

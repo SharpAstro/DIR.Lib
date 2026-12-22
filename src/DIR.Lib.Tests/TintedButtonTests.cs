@@ -108,6 +108,7 @@ public class TintedButtonTests
         var styles = new List<(string, ButtonStyle)>
         {
             ("pass", c.PassOrDerived), ("pending", c.PendingOrDerived), ("fail", c.FailOrDerived), ("lit", c.LitOrDerived),
+            ("accent", c.Accent),
             // The host-tinted purple of TintedButtonRenderTests.
             ("purple", ButtonStyle.Tinted(new RGBAColor32(120, 90, 200, 255), new RGBAColor32(140, 110, 220, 255), theme.Palette, theme.Metrics)),
         };

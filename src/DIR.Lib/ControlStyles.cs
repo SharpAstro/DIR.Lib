@@ -81,11 +81,11 @@ public sealed record ButtonStyle
 
     internal const float TintedDisabledMix = 0.45f;
 
-    // A disabled pill is flat and dim, never unreadable: its ink keeps this on the rest fill.
+    // A disabled button is flat and dim, never unreadable: its ink keeps this on the rest fill.
     internal const float TintedDisabledMinContrast = 3f;
 
     /// <summary>
-    /// The disabled ink of a tinted or lit pill: <paramref name="ink"/> moved <see cref="TintedDisabledMix"/> toward
+    /// The disabled ink of a tinted, lit or accent button: <paramref name="ink"/> moved <see cref="TintedDisabledMix"/> toward
     /// <paramref name="fill"/>, then back toward <paramref name="ink"/> in tenths while it reads below 3:1 on the fill, so it stays
     /// dimmer than the rest ink and never vanishes into the fill it is drawn on.
     /// </summary>
@@ -764,7 +764,8 @@ public sealed record ControlStyles
                 Radius = metrics.ControlRadius,
                 PaddingX = metrics.Padding,
                 Ink = accentInk,
-                DisabledInk = palette.DimText,
+                // From the ink and the fill it is drawn on: DimText is made for a panel, and on an accent of its own lightness it is not there.
+                DisabledInk = ButtonStyle.TintedDisabledInk(accentInk, palette.Accent),
         };
         var standardStyle = new ButtonStyle
         {
@@ -797,7 +798,7 @@ public sealed record ControlStyles
             Pass = StatusPill(palette, metrics, palette.Success),
             Pending = StatusPill(palette, metrics, palette.Warn),
             Fail = StatusPill(palette, metrics, palette.Error),
-            Lit = accentStyle with { Radius = metrics.ButtonHeight / 2f, DisabledInk = ButtonStyle.TintedDisabledInk(accentStyle.Ink, accentStyle.RestFill ?? palette.Accent) },
+            Lit = accentStyle with { Radius = metrics.ButtonHeight / 2f },
             Chip = new ChipStyle
             {
                 OnFill = palette.Accent,

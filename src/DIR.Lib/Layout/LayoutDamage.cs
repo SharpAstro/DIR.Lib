@@ -88,6 +88,10 @@ namespace DIR.Lib
             /// <summary>The node is disabled, by its own reason or by a node it stands in, so its text, marks and fields
             /// are drawn dimmed. Init-only for the same reason as <see cref="Border"/>; an enabled node leaves it false.</summary>
             public bool Disabled { get; init; }
+
+            /// <summary>The node is a control disabled in its style's own ink (<see cref="Layout.Node.DisabledInkStated"/>), which is
+            /// drawn as it is, so what it holds is not dimmed although <see cref="Disabled"/> is set.</summary>
+            internal bool DisabledInkStated { get; init; }
         }
 
         /// <summary>
@@ -208,7 +212,7 @@ namespace DIR.Lib
 
             if (disabled)
             {
-                signature = signature with { Disabled = true };
+                signature = signature with { Disabled = true, DisabledInkStated = n.DisabledInkStated };
             }
 
             return n.ShadowStyle is { } shadow ? signature with { Shadow = shadow } : signature;

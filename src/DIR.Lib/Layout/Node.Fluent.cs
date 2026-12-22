@@ -294,6 +294,10 @@ public abstract partial record Node
     /// </summary>
     public Node Disabled(bool when, string reason) => when ? this with { DisabledReason = reason } : this;
 
+    /// <summary><see cref="Disabled(string)"/> for a control that drew itself in its style's disabled ink, which the painter then
+    /// leaves alone. See <see cref="DisabledInkStated"/>.</summary>
+    internal Node DisabledInItsInk(string reason) => this with { DisabledReason = reason, DisabledInkStated = true };
+
     /// <summary>
     /// Declare this node's arranged rect to be <paramref name="controller"/>'s viewport, so a wheel can
     /// reach the innermost list under the pointer and a list stops re-deriving where it was drawn.

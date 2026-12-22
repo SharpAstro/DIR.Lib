@@ -42,6 +42,20 @@ and the off knob is round (the track's edge took room from it, so it was drawn s
 pixel surface the switch's two outlines now take no layout room, where a whole-pixel border had cost more at 150% than the
 padding it stood for. Only the pictures with a switch in them changed, and in those only the knob.
 
+**Fix, in a 14.7 patch: a disabled control is drawn in the ink its style states.** The pixel painter dims what a caller
+disables half way to its background, and it did so to the library's own controls too, on top of the ink their style had
+already dimmed. An ink chosen to read at 3:1 or 4.5:1 reached the screen at 1.7:1 to 2.3:1, and the unchosen words of a
+locked `Segmented` were barely there. These are now drawn in the ink they state: a `Button` of every kind (the `BusyButton`
+at rest with it), a `Chip`, a `RemovableChip`, a `SplitButton`, a `ToggleTile`, a labelled `Switch` and a locked `Segmented`.
+Everything else in a disabled node is dimmed as before: a caller's own text and marks, an `IconToggle`, a `Checkbox`, a
+dropdown row, a `SettingRow`, a segment's own `Ink`, and the `NavigationStrip`, whose colours are the host's. A cell surface
+dims no text, so nothing changes there.
+
+**Fix, in a 14.7 patch: a disabled accent button can be read.** The ink it stated was the palette's dim one, made for a panel:
+on the accent it was between 1.0:1 and 2.3:1 in five of the six test palettes, so a disabled primary button was a coloured
+bar with nothing on it. It now takes the ink a disabled `Lit` pill has, dimmer than the button's own and at least 3:1 on the
+fill. A chip, a tile and a split button that are on need nothing: disabled, they drop the accent.
+
 ## 14.6
 
 Additive: a new type, and an init-only property on a class.

@@ -95,8 +95,8 @@ public static partial class Builder
 
         if (!enabled)
         {
-            track = track.Disabled(disabledReason!);
-            caption = caption?.Disabled(disabledReason!);
+            track = track.DisabledInItsInk(disabledReason!);
+            caption = caption?.DisabledInItsInk(disabledReason!);
         }
         else
         {

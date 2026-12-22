@@ -486,7 +486,8 @@ public static partial class Builder
 
             if (locked)
             {
-                cell = cell.Disabled(lockedReason!);
+                // The locked inks above are what is drawn; an ink the caller gave the segment is dimmed as any disabled text is.
+                cell = option.Ink is null ? cell.DisabledInItsInk(lockedReason!) : cell.Disabled(lockedReason!);
             }
             else if (!enabled)
             {
