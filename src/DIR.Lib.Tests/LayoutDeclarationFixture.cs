@@ -36,6 +36,14 @@ internal sealed class DeclarationWidget(Renderer<RgbaImage> renderer) : PixelWid
         RenderLayout(root, bounds, fontPath: "stub.ttf", scale: DesignScale.One);
     }
 
+    /// <summary>A frame whose Fill leaves each paint <paramref name="nested"/> into their own rect.</summary>
+    public void Render(Layout.Node root, RectF32 bounds, Layout.Node nested)
+    {
+        BeginFrame();
+        RenderLayout(root, bounds, fontPath: "stub.ttf", scale: DesignScale.One,
+            drawFill: (_, rect) => RenderLayout(nested, rect, fontPath: "stub.ttf", scale: DesignScale.One));
+    }
+
     /// <summary>The measure seam, which is protected on the base because only a widget has a font.</summary>
     public Layout.Size<float> Measure(Layout.Node root, Layout.Size<float> available)
         => MeasureLayout(root, available, fontPath: "stub.ttf", scale: DesignScale.One);

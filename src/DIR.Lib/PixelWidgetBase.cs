@@ -878,7 +878,8 @@ namespace DIR.Lib
         /// (<see cref="TextInputFocus.BlurIfUnpainted"/>). Its rect still swallows a press, as every disabled hit does.
         /// </summary>
         /// <param name="colors">The field's colours, already dimmed.</param>
-        /// <param name="says">What hovering the field's node says (<see cref="HoverTextAt"/>). This rect lies over the
+        /// <param name="says">What hovering the field's node says: its own tooltip or disabled reason, else that of
+        /// the nearest node it stands in that states one. This rect lies over the
         /// node's, so a value too long for the box, which is given whole on hover, is given with this on the line under
         /// it.</param>
         private void RenderDisabledTextInput(TextInputState state, RectF32 rect, string fontPath, float fontSize,
@@ -896,31 +897,6 @@ namespace DIR.Lib
                 IsDisabled = true,
                 DisabledField = state,
             });
-        }
-
-        /// <summary>
-        /// The hover text of the node captured last, or of the nearest node it stands in that states one: its own
-        /// tooltip or disabled reason ahead of any around it, which is the region a hover over it answers from.
-        /// </summary>
-        private static string? HoverTextAt(IReadOnlyList<Layout.ArrangedNode<float>> captured)
-        {
-            var depth = int.MaxValue;
-            for (var i = captured.Count - 1; i >= 0; i--)
-            {
-                if (captured[i].Depth >= depth)
-                {
-                    continue;
-                }
-
-                depth = captured[i].Depth;
-                var node = captured[i].Node;
-                if ((node.Tooltip ?? node.DisabledReason) is { } says)
-                {
-                    return says;
-                }
-            }
-
-            return null;
         }
 
         /// <summary>
@@ -1458,7 +1434,7 @@ namespace DIR.Lib
             // node pops every entry at or below its own depth (those belong to a sibling subtree), so the top
             // is always the nearest enclosing link. Console.Lib's CellLayout resolves it identically -- the
             // two painters have to agree, or the same tree means different things per surface.
-            // The four depth stacks below come from scratch this widget keeps between paints: they were four
+            // The depth stacks below come from scratch this widget keeps between paints: they were four
             // stacks allocated per PaintLayout, and a widget paints its layout every frame (traced 2026-11-26: 0.8 MB
             // in 26 s of the PDF viewer's tab bar alone). Taken off the widget while in use, so a paint nested in
             // this one (a fill callback painting a layout) gets stacks of its own rather than these.
@@ -1475,6 +1451,11 @@ namespace DIR.Lib
             // The enclosing ROWS, by depth: the nodes a hover-revealed node (Node.RevealsOnRowHover) answers to, those
             // with a hit, a hover background or a selection. LayoutDamage resolves it identically.
             var rowScopes = scratch.RowScopes;
+
+            // What a hover over the enclosing nodes says (tooltip, else disabled reason), by depth, for a disabled
+            // field's own region. Not read off the captured list: every PaintLayout of a frame appends to it, a nested
+            // one's nodes starting again at depth 0.
+            var hoverTexts = scratch.HoverTexts;
 
             // A hover-revealed node that is hidden this frame: its whole subtree is stepped over, as a closed
             // popover's is (the room stays reserved, nothing is painted, captured or registered). -1 is "none".
@@ -1548,6 +1529,11 @@ namespace DIR.Lib
                 while (rowScopes.Count > 0 && rowScopes.Peek().Depth >= arrangedNode.Depth)
                 {
                     rowScopes.Pop();
+                }
+
+                while (hoverTexts.Count > 0 && hoverTexts.Peek().Depth >= arrangedNode.Depth)
+                {
+                    hoverTexts.Pop();
                 }
 
                 while (scrolls.Count > 0 && scrolls.Peek().Depth >= arrangedNode.Depth)
@@ -1748,6 +1734,11 @@ namespace DIR.Lib
                 if (node.Hit is not null)
                 {
                     hitScopes.Push((arrangedNode.Depth, bounds));
+                }
+
+                if ((node.Tooltip ?? node.DisabledReason) is { } says)
+                {
+                    hoverTexts.Push((arrangedNode.Depth, says));
                 }
 
                 if (node.IsDisabled && disabledDepth < 0)
@@ -2213,7 +2204,8 @@ namespace DIR.Lib
                                 // Dimmed as the label beside it is, and not a field: one that kept its hit took
                                 // the press, the Tab and the typing of a form that says it is not to be used.
                                 fieldColors = fieldColors.DisabledOver(behind);
-                                RenderDisabledTextInput(field.State, fieldRect, fp, fieldPx, fieldColors, lead, HoverTextAt(captured));
+                                RenderDisabledTextInput(field.State, fieldRect, fp, fieldPx, fieldColors, lead,
+                                    hoverTexts.Count > 0 ? hoverTexts.Peek().Text : null);
                             }
                             else
                             {
@@ -2332,6 +2324,7 @@ namespace DIR.Lib
             public readonly Stack<(int Depth, Rect<float> Bounds)> HitScopes = new();
             public readonly Stack<(int Depth, Rect<float> Bounds, bool Selected, int Order)> RowScopes = new();
             public readonly Stack<(int Depth, RGBAColor32 Color)> Backgrounds = new();
+            public readonly Stack<(int Depth, string Text)> HoverTexts = new();
             public readonly Stack<(int Depth, ListScrollController Scroll, RectF32 Clip)> Scrolls = new();
 
             public void Clear()
@@ -2340,6 +2333,7 @@ namespace DIR.Lib
                 HitScopes.Clear();
                 RowScopes.Clear();
                 Backgrounds.Clear();
+                HoverTexts.Clear();
                 Scrolls.Clear();
             }
         }
