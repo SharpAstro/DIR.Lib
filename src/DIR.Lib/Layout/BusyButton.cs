@@ -87,7 +87,7 @@ public static partial class Builder
     /// A button for a long-running task, from the theme's roles alone. At rest it is a Standard button that calls
     /// <paramref name="onStart"/>. Busy, the busy part keeps the rest button's place and exact size (<paramref name="width"/> design
     /// units, the same at every state), shows a spinner (the accent arc over a <see cref="UiPalette.SeparatorStrong"/> ring) before
-    /// <paramref name="busyLabel"/> in <see cref="UiPalette.DimText"/> (moved toward <see cref="UiPalette.ControlText"/> where that is under 4.5:1
+    /// <paramref name="busyLabel"/> in <see cref="UiPalette.DimText"/> (moved toward the Standard button's ink where that is under 4.5:1
     /// on the button's fill, as in the red night palettes), and takes no press. When the task can be stopped
     /// (<paramref name="onStop"/> is not null) a Stop segment grows out of its LEFT edge, joined to it by a hairline inside one
     /// rounded edge, neutral at rest and Error on hover, its press calling <paramref name="onStop"/>. Growing left means the pointer
@@ -157,7 +157,7 @@ public static partial class Builder
 
             case BusyPhase.Done:
             {
-                var doneInk = ControlStyles.WordsOn(palette, palette.Success, ground);
+                var doneInk = ControlStyles.WordsOn(standard.Ink, palette.Success, ground);
                 var part = HStack(Icon(IconKind.Check, fontSize, doneInk), Text(doneLabel, fontSize, doneInk, TextAlign.Near, TextAlign.Center))
                     .WithGap(BusyGap).CrossCenter().Pad(standard.PaddingX, 0f).HFixed(height).Radius(radius);
                 if (width is { } doneWidth) part = part.WFixed(doneWidth);
@@ -168,7 +168,7 @@ public static partial class Builder
         }
 
         var stopping = state.Phase == BusyPhase.Stopping;
-        var busyInk = ControlStyles.WordsOn(palette, palette.DimText, ground);
+        var busyInk = ControlStyles.WordsOn(standard.Ink, palette.DimText, ground);
         var busyPart = HStack(Spinner(theme, BusySpinnerSize, stopping), Text(stopping ? stoppingLabel : busyLabel, fontSize, busyInk, TextAlign.Near, TextAlign.Center))
             .WithGap(BusyGap).CrossCenter().Pad(standard.PaddingX, 0f).HFixed(height)
             // A press on the busy part is swallowed and starts nothing.

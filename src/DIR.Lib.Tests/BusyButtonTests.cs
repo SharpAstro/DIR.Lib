@@ -290,6 +290,23 @@ public class BusyButtonTests
         }
     }
 
+    /// <summary>
+    /// A host may restyle the Standard button with a fill of the other lightness: the words then step toward that button's own ink, not the
+    /// palette's, which would take them into the fill.
+    /// </summary>
+    [Fact]
+    public void Every_states_words_read_on_a_restyled_Standard_button()
+    {
+        var white = new RGBAColor32(0xff, 0xff, 0xff, 0xff);
+        var black = new RGBAColor32(0, 0, 0, 0xff);
+        var theme = Theme with { Controls = Theme.Controls with { Standard = Theme.Controls.Standard with { RestFill = white, Ink = black } } };
+        foreach (var (state, words) in new[] { (BusyState.Busy, "Solving…"), (BusyState.Stopping, "Cancelling…"), (BusyState.Done("done"), "Solved") })
+        {
+            var ink = InkOf(Arrange(Measured(state, theme, "Solving…", "Solved")), words).ShouldNotBeNull(words);
+            RGBAColor32.ContrastRatio(ink, white).ShouldBeGreaterThanOrEqualTo(4.5f, $"{words} in {ink}");
+        }
+    }
+
     private static ArrangedNode<float> Arc(List<ArrangedNode<float>> a) => a.Single(n => n.Node is Node.Leaf { Content: Content.Icon { Kind: IconKind.Spinner } });
 
     private static RGBAColor32 InkOfIcon(ArrangedNode<float> icon) => ((Content.Icon)((Node.Leaf)icon.Node).Content).Color;
