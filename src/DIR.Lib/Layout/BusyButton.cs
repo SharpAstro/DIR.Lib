@@ -73,6 +73,7 @@ public static partial class Builder
     private const float BusyEstimateGap = 10f;
     private const float BusyEstimateScale = 12f / 14f;
     private const float BusyStopHover = 0.28f;
+    private const float BusyMarkMinContrast = 3f;
 
     /// <summary>The 11.113 signature, kept for binary compatibility: a fixed <paramref name="width"/>. Use the overload with a nullable width.</summary>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
@@ -180,12 +181,18 @@ public static partial class Builder
         if (onStop is not null && !stopping)
         {
             // The square itself turns Error while the pointer is over the segment (DSN-1 busy's "Hover on Stop").
-            var square = Spacer().WFixed(BusyStopSquare).HFixed(BusyStopSquare).Bg(palette.BodyText).BgHoverWithHit(palette.Error).Radius(2f);
+            // Each colour is kept where it reads 3:1 on what the square stands on, else moved toward the button's own ink: a host may
+            // restyle the button with a fill of the other lightness.
+            var hoverFill = RGBAColor32.Mix(standard.RestFill ?? palette.HeaderBg, palette.Error, BusyStopHover);
+            RGBAColor32 Mark(RGBAColor32 colour, RGBAColor32 fill)
+                => RGBAColor32.ContrastRatio(colour, fill) >= BusyMarkMinContrast ? colour : ControlStyles.WordsOn(standard.Ink, colour, fill);
+            var square = Spacer().WFixed(BusyStopSquare).HFixed(BusyStopSquare)
+                .Bg(Mark(palette.BodyText, ground)).BgHoverWithHit(Mark(palette.Error, hoverFill)).Radius(2f);
             var stopId = stopHit ?? new HitResult.ButtonHit((hit is HitResult.ButtonHit own ? own.Action : label) + "/stop");
             var stop = HStack(Spacer().WStar(), square, Spacer().WStar()).CrossCenter()
                 .WFixed(BusyStopWidth).HFixed(height).Radius(radius)
                 .Clickable(stopId, _ => onStop())
-                .BgHover(RGBAColor32.Mix(standard.RestFill ?? palette.HeaderBg, palette.Error, BusyStopHover))
+                .BgHover(hoverFill)
                 .WithFocusRing(palette.Focus, metrics.FocusRingWidth, metrics.FocusRingGap)
                 .WithTooltip(stopTooltip ?? "Stop")
                 .WithCursor(CursorKind.Pointer);

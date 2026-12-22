@@ -307,6 +307,21 @@ public class BusyButtonTests
         }
     }
 
+    /// <summary>The Stop square is seen on a restyled white button in a dark palette, at rest and under the pointer (it was about 1.25:1).</summary>
+    [Fact]
+    public void The_Stop_square_is_seen_on_a_restyled_Standard_button()
+    {
+        var white = new RGBAColor32(0xff, 0xff, 0xff, 0xff);
+        var black = new RGBAColor32(0, 0, 0, 0xff);
+        var theme = Theme with { Controls = Theme.Controls with { Standard = Theme.Controls.Standard with { RestFill = white, Ink = black } } };
+        var arranged = Arrange(Builder.BusyButton("Plate solve", "Solving…", BusyState.Busy, null, () => { }, () => { }, theme));
+        var square = arranged.Select(n => n.Node).Single(n => n.HitHoverBackground is not null);
+        var hoverFill = Stop(arranged).ShouldNotBeNull().Node.HoverBackground.ShouldNotBeNull();
+
+        RGBAColor32.ContrastRatio(square.Background.ShouldNotBeNull(), white).ShouldBeGreaterThanOrEqualTo(3f);
+        RGBAColor32.ContrastRatio(square.HitHoverBackground.ShouldNotBeNull(), hoverFill).ShouldBeGreaterThanOrEqualTo(3f);
+    }
+
     private static ArrangedNode<float> Arc(List<ArrangedNode<float>> a) => a.Single(n => n.Node is Node.Leaf { Content: Content.Icon { Kind: IconKind.Spinner } });
 
     private static RGBAColor32 InkOfIcon(ArrangedNode<float> icon) => ((Content.Icon)((Node.Leaf)icon.Node).Content).Color;
