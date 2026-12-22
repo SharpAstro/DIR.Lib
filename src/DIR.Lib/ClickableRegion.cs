@@ -100,6 +100,13 @@ public readonly record struct ClickableRegion(
     public bool FocusOnOpen { get; init; }
 
     /// <summary>
+    /// The field or editor drawn here inside a disabled node, which is no field to the router: the region is plain
+    /// chrome. It says the field is still on screen, so one whose <see cref="FocusOnOpen"/> was already answered
+    /// does not take the keyboard again when it is enabled. A surface that draws a disabled field sets it too.
+    /// </summary>
+    public TextInputState? DisabledField { get; init; }
+
+    /// <summary>
     /// The popover this region is the trigger of (<see cref="Layout.Node.OpensPopover"/>): a press toggles
     /// it, and while it is open a press on its backdrop that lands on this region reaches this region.
     /// Null on a region that opens nothing, which is nearly all of them.

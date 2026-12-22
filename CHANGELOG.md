@@ -11,7 +11,7 @@ changed and why.
 
 ## 14.7
 
-A text field inside a disabled node is disabled with it. Additive: two init-only properties and a method.
+A text field inside a disabled node is disabled with it. Additive: three init-only properties and a method.
 
 - A `Content.TextInput` or `Content.TextEditor` under `.Disabled(reason)`, its own or a container's, was drawn as if it
   could be used and could be: it kept the I-beam, took the press, Tab, its shortcut and `FocusOnOpen`, and then whatever
@@ -19,6 +19,9 @@ A text field inside a disabled node is disabled with it. Additive: two init-only
   had the keyboard when it was disabled gives it up after that frame, and hovering it shows the reason with the
   `NotAllowed` cursor. A value too long for its field is still given whole on hover, with the reason on the line under it,
   and a long text in an editor still turns with the wheel.
+- A field whose `FocusOnOpen` was already answered does not take the keyboard again when it is enabled: it never left
+  the screen. `ClickableRegion.DisabledField` (init-only) names the field a disabled region draws; a surface that draws a
+  disabled field sets it.
 - A `Shortcut` on a node inside a disabled container no longer fires. Before, only the node's own reason stopped it.
 - `ArrangedNode<T>.IsDisabled` (init-only) says on a captured node whether it is disabled by its own reason or by a node it
   stands in. `LayoutDamage.PaintSignature.Disabled` (init-only) makes becoming disabled a change of everything the node

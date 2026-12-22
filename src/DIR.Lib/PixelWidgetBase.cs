@@ -878,8 +878,9 @@ namespace DIR.Lib
         /// (<see cref="TextInputFocus.BlurIfUnpainted"/>). Its rect still swallows a press, as every disabled hit does.
         /// </summary>
         /// <param name="colors">The field's colours, already dimmed.</param>
-        /// <param name="says">What the disabled node says on hover. This rect lies over the node's, so a value too long
-        /// for the box, which is given whole on hover, is given with this on the line under it.</param>
+        /// <param name="says">What hovering the field's node says (<see cref="HoverTextAt"/>). This rect lies over the
+        /// node's, so a value too long for the box, which is given whole on hover, is given with this on the line under
+        /// it.</param>
         private void RenderDisabledTextInput(TextInputState state, RectF32 rect, string fontPath, float fontSize,
             TextInputColors colors, float leadingRoom, string? says)
         {
@@ -893,7 +894,33 @@ namespace DIR.Lib
             {
                 Tooltip = state.IdleCutText is not { } whole ? null : says is null ? whole : $"{whole}\n{says}",
                 IsDisabled = true,
+                DisabledField = state,
             });
+        }
+
+        /// <summary>
+        /// The hover text of the node captured last, or of the nearest node it stands in that states one: its own
+        /// tooltip or disabled reason ahead of any around it, which is the region a hover over it answers from.
+        /// </summary>
+        private static string? HoverTextAt(IReadOnlyList<Layout.ArrangedNode<float>> captured)
+        {
+            var depth = int.MaxValue;
+            for (var i = captured.Count - 1; i >= 0; i--)
+            {
+                if (captured[i].Depth >= depth)
+                {
+                    continue;
+                }
+
+                depth = captured[i].Depth;
+                var node = captured[i].Node;
+                if ((node.Tooltip ?? node.DisabledReason) is { } says)
+                {
+                    return says;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -935,6 +962,7 @@ namespace DIR.Lib
             RegisterClickable(new ClickableRegion(x, y, width, height, new HitResult.ChromeHit(), null, null)
             {
                 IsDisabled = true,
+                DisabledField = state,
                 Scroll = EditorWheel(state, x, y, width, height, fontSize, lineHeight, scale),
             });
         }
@@ -1458,9 +1486,6 @@ namespace DIR.Lib
             // a row that looks pressable and is not. -1 is "nothing disabled here".
             var disabledDepth = -1;
 
-            // What that node says on hover, for the one thing inside it that puts a hover text of its own over the
-            // node's: a field too narrow for its value.
-            string? disabledSays = null;
             var backgrounds = scratch.Backgrounds;
 
             // A CLOSED popover's whole subtree is skipped, resolved by depth exactly as disabling is: the
@@ -1553,7 +1578,6 @@ namespace DIR.Lib
                     if (node.IsDisabled && disabledDepth < 0)
                     {
                         disabledDepth = arrangedNode.Depth;
-                        disabledSays = node.Tooltip ?? node.DisabledReason;
                     }
 
                     if (node.Hit is HitResult.ListItemHit clipped
@@ -1729,7 +1753,6 @@ namespace DIR.Lib
                 if (node.IsDisabled && disabledDepth < 0)
                 {
                     disabledDepth = arrangedNode.Depth;
-                    disabledSays = node.Tooltip ?? node.DisabledReason;
                 }
 
                 var disabled = disabledDepth >= 0;
@@ -2190,7 +2213,7 @@ namespace DIR.Lib
                                 // Dimmed as the label beside it is, and not a field: one that kept its hit took
                                 // the press, the Tab and the typing of a form that says it is not to be used.
                                 fieldColors = fieldColors.DisabledOver(behind);
-                                RenderDisabledTextInput(field.State, fieldRect, fp, fieldPx, fieldColors, lead, disabledSays);
+                                RenderDisabledTextInput(field.State, fieldRect, fp, fieldPx, fieldColors, lead, HoverTextAt(captured));
                             }
                             else
                             {
