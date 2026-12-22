@@ -71,20 +71,16 @@ public static partial class Builder
             labelInk = knobInk;
         }
 
-        var knob = SwitchKnob(knobSize, knobInk, !on && enabled ? style.OffKnobEdge : null, style.EdgeWidth);
-        if (!on && enabled && style.OffHoverKnob is { } hoverKnob) knob = knob.BgHoverWithHit(hoverKnob);
         var id = hit ?? new HitResult.ButtonHit(label ?? "switch");
-        if (onChange is not null) knob = knob.WithKnob(new KnobSlide(id, on, !enabled));
+        var knob = SwitchKnob(knobSize, knobInk, !on && enabled ? style.OffKnobEdge : null, style.EdgeWidth,
+            !on && enabled ? style.OffHoverKnob : null, onChange is null ? null : new KnobSlide(id, on, !enabled));
         var edge = lit ? null : style.OffEdge;
-        // The track's own edge is reserved inside it, so it is part of the inset: on top of it, the room left was 2 units
-        // lower than the knob, and a knob that was off came out squashed.
-        var inset = MathF.Max(0f, style.KnobInset - (edge is null ? 0f : style.EdgeWidth));
         // The knob sits at the end when on: a stretching spacer before it pushes it there.
         var track = (on ? HStack(Spacer().Stretch(), knob) : HStack(knob, Spacer().Stretch()))
-            .CrossCenter().Pad(inset, inset)
+            .CrossCenter().Pad(style.KnobInset, style.KnobInset)
             .WFixed(width).HFixed(height).Radius(height / 2f)
             .Bg(lit ? style.OnFill : style.OffFill);
-        if (edge is { } ring) track = track.Border(ring, style.EdgeWidth, height / 2f);
+        if (edge is { } ring) track = Outlined(track, ring, style.EdgeWidth, height / 2f);
 
         Action<InputModifier>? press = enabled ? _ => onChange?.Invoke(!on) : null;
         track = track.Clickable(id, press);
@@ -124,16 +120,30 @@ public static partial class Builder
     }
 
     /// <summary>
-    /// The round knob of a switch, <paramref name="size"/> design units across with an outline or without one: a border is
-    /// reserved outside a node's content, so an outlined knob's content is smaller by it on every side. The ink is the
-    /// node's background and not the box's own colour, because a hover fill replaces a background and is hidden by the other.
+    /// The round knob of a switch, <paramref name="size"/> design units across with an outline or without one. The outline is
+    /// <see cref="BorderStyle.Overlaid"/>, so it comes out of the knob at every display scale. A cell grid reserves a border
+    /// outside a node's content, so there an outlined knob's content is smaller by it on every side. The ink is the node's
+    /// background and not the box's own colour, because a hover fill replaces a background and is hidden by the other.
     /// </summary>
-    private static Node SwitchKnob(float size, RGBAColor32 ink, RGBAColor32? outline, float outlineWidth)
+    private static Node SwitchKnob(float size, RGBAColor32 ink, RGBAColor32? outline, float outlineWidth,
+        RGBAColor32? hoverInk, KnobSlide? slide)
     {
-        var content = outline is null ? size : MathF.Max(0f, size - 2f * outlineWidth);
-        var knob = Box(content, content).Bg(ink).Radius(size / 2f);
-        return outline is { } colour ? knob.Border(colour, outlineWidth, size / 2f) : knob;
+        Node Disc(float content)
+        {
+            var disc = Box(content, content).Bg(ink).Radius(size / 2f);
+            if (hoverInk is { } hover) disc = disc.BgHoverWithHit(hover);
+            return slide is { } knob ? disc.WithKnob(knob) : disc;
+        }
+
+        if (outline is not { } colour) return Disc(size);
+        return Outlined(Disc(size), colour, outlineWidth, size / 2f)
+            .OrInCells(Disc(MathF.Max(0f, size - 2f * outlineWidth)).Border(colour, outlineWidth, size / 2f));
     }
+
+    /// <summary><paramref name="node"/> with a border that takes no room from it on a pixel surface
+    /// (<see cref="BorderStyle.Overlaid"/>), so a switch's off side arranges as its on side does.</summary>
+    private static Node Outlined(Node node, RGBAColor32 colour, float width, float radius)
+        => node with { BorderStyle = new BorderStyle { Color = colour, Width = width, Radius = radius, Overlaid = true } };
 
     /// <summary>
     /// The DSN-1 v4 switch at one of its two sizes (Regular 40x22 knob 18, Small 30x16 knob 12), drawn from
@@ -195,17 +205,17 @@ public static partial class Builder
         }
         if (refusedReason is not null) edge = style.RefusedEdgeOrDerived;
 
-        var thumb = SwitchKnob(knob, knobInk, knobEdge, style.EdgeWidth);
-        // The off knob lightens with its track under the pointer (DSN-1 home's "Off, hover").
-        if (interactive && !lit) thumb = thumb.BgHoverWithHit(style.OffHoverKnobOrDerived);
         var id = hit ?? new HitResult.ButtonHit("switch");
-        // The painter slides the knob when its side changed since the switch was last painted; the layout stays at the end.
-        if (onToggle is not null && !changing) thumb = thumb.WithKnob(new KnobSlide(id, on, locked));
+        // The off knob lightens with its track under the pointer (DSN-1 home's "Off, hover"). The painter slides the knob
+        // when its side changed since the switch was last painted; the layout stays at the end.
+        var thumb = SwitchKnob(knob, knobInk, knobEdge, style.EdgeWidth,
+            interactive && !lit ? style.OffHoverKnobOrDerived : null,
+            onToggle is not null && !changing ? new KnobSlide(id, on, locked) : null);
         var track = (changing
                 ? HStack(Spacer().Stretch(), thumb, Spacer().Stretch())
                 : lit ? HStack(Spacer().Stretch(), thumb) : HStack(thumb, Spacer().Stretch()))
-            .CrossCenter().WFixed(width).HFixed(height).Pad(SwitchInset - (edge is null ? 0f : style.EdgeWidth)).Radius(height / 2f).Bg(fill);
-        if (edge is { } trackEdge) track = track.Border(trackEdge, style.EdgeWidth, height / 2f);
+            .CrossCenter().WFixed(width).HFixed(height).Pad(SwitchInset).Radius(height / 2f).Bg(fill);
+        if (edge is { } trackEdge) track = Outlined(track, trackEdge, style.EdgeWidth, height / 2f);
 
         if (onToggle is not null)
         {

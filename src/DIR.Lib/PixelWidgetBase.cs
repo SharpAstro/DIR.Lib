@@ -1824,7 +1824,7 @@ namespace DIR.Lib
                 // back to the children (a cell grid's one-row ring, never a pixel context) is not drawn.
                 if (node.BorderStyle is { Color.Alpha: > 0 } border && !arrangedNode.BorderDropped)
                 {
-                    var inset = Layout.Engine.BorderInsets(ctx, node);
+                    var inset = Layout.Engine.StrokeInsets(ctx, node);
                     var strokeWidth = (int)MathF.Round(MathF.Max(MathF.Max(inset.Left, inset.Right), MathF.Max(inset.Top, inset.Bottom)));
                     if (strokeWidth > 0 && bounds.Width > 0 && bounds.Height > 0)
                     {

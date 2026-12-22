@@ -2419,6 +2419,11 @@ public static class Engine
     }
 
     internal static BorderInset<T> BorderInsets<T>(IMeasureContext<T> ctx, Node node) where T : INumber<T>
+        => node.BorderStyle is { Overlaid: true } && !ctx.IsCellGrid ? default : StrokeInsets(ctx, node);
+
+    /// <summary>The extent a node's border is stroked in on each side: what <see cref="BorderInsets{T}"/> reserves, and what
+    /// an <see cref="BorderStyle.Overlaid"/> border is drawn in without reserving it.</summary>
+    internal static BorderInset<T> StrokeInsets<T>(IMeasureContext<T> ctx, Node node) where T : INumber<T>
     {
         if (node.BorderStyle is not { Width: > 0f } style || style.Sides == BorderSides.None)
         {
