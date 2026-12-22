@@ -1786,8 +1786,11 @@ public sealed class InputRouter(WindowUiSettings ui, BackgroundTaskTracker track
 
             for (var i = _nodes.Count - 1; i >= 0; i--)
             {
+                // The painter says whether the node stands in a disabled one: its press is swallowed there, and a key
+                // that did what the press may not would be the way around it. The node's own reason is asked as well,
+                // since a painter that does not mark what it captured still captured the node.
                 var node = _nodes[i].Node;
-                if (node.Shortcut != chord || node.IsDisabled)
+                if (node.Shortcut != chord || node.IsDisabled || _nodes[i].IsDisabled)
                 {
                     continue;
                 }
