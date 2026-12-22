@@ -96,7 +96,7 @@
     <!-- YamlDotNet is build-only — consumed by the LALR.CC source generator
          to parse grammars/*.lalr.yaml. PrivateAssets="all" in the csproj
          keeps it out of the runtime closure. -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CrashDump" Version="2.4.1" />
