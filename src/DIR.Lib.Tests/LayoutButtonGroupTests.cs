@@ -441,31 +441,31 @@ public class LayoutButtonGroupTests
         _ => Style,
     };
 
-    private static Layout.Node GroupOf(Shape shape, Side chosen, RGBAColor32? edge)
-        => Layout.Builder.ButtonGroup<Side>(Options(), chosen, _ => { }, Shaped(shape) with { SelectedEdge = edge });
+    private static Layout.Node GroupOf(Shape shape, Side chosen, RGBAColor32? edge, float width = 1f)
+        => Layout.Builder.ButtonGroup<Side>(Options(), chosen, _ => { }, Shaped(shape) with { SelectedEdge = edge, SelectedEdgeWidth = width });
 
     // Where every word lies, and every press area. Two lists, since a plain segment is its word and its press area in one node, and an
     // outlined one is two nodes in one place. A group with a width of its own stands beside a spacer, so that one that grew would show.
-    private static (Rect<T>[] Words, Rect<T>[] Presses) Places<T>(Shape shape, Side chosen, RGBAColor32? edge, Rect<T> room, Layout.IMeasureContext<T> ctx)
+    private static (Rect<T>[] Words, Rect<T>[] Presses) Places<T>(Shape shape, Side chosen, RGBAColor32? edge, Rect<T> room, Layout.IMeasureContext<T> ctx, float width = 1f)
         where T : System.Numerics.INumber<T>
     {
-        var group = GroupOf(shape, chosen, edge);
+        var group = GroupOf(shape, chosen, edge, width);
         var arranged = Layout.Engine.Arrange(
             shape is Shape.FixedWidth or Shape.Widest ? Layout.Builder.HStack(group, Layout.Builder.Spacer().WStar()) : group, room, ctx);
         return ([.. arranged.Where(n => n.Node is Layout.Node.Leaf { Content: Layout.Content.Text }).Select(n => n.Bounds)],
             [.. arranged.Where(n => n.Node.Hit is not null).Select(n => n.Bounds)]);
     }
 
-    private static void TheEdgeShouldMoveNothing<T>(Shape shape, Side chosen, Rect<T> room, Layout.IMeasureContext<T> ctx)
+    private static void TheEdgeShouldMoveNothing<T>(Shape shape, Side chosen, Rect<T> room, Layout.IMeasureContext<T> ctx, float width = 1f)
         where T : System.Numerics.INumber<T>
     {
         var plain = Places(shape, chosen, null, room, ctx);
-        var edged = Places(shape, chosen, Edge, room, ctx);
+        var edged = Places(shape, chosen, Edge, room, ctx, width);
 
         plain.Words.Count(static word => word.Width > T.Zero).ShouldBe(3, $"premise: every word has some width, {shape}");
         plain.Presses.Length.ShouldBe(3, $"premise: every segment takes a press, {shape}");
-        edged.Words.ShouldBe(plain.Words, $"the words, {shape}, {chosen}");
-        edged.Presses.ShouldBe(plain.Presses, $"the press areas, {shape}, {chosen}");
+        edged.Words.ShouldBe(plain.Words, $"the words, {shape}, {chosen}, an edge of {width}");
+        edged.Presses.ShouldBe(plain.Presses, $"the press areas, {shape}, {chosen}, an edge of {width}");
     }
 
     [Theory]
@@ -499,7 +499,21 @@ public class LayoutButtonGroupTests
         foreach (var chosen in new[] { Side.Mount, Side.Profile, Side.Neither })
         {
             TheEdgeShouldMoveNothing(shape, chosen, new Rect<float>(0, 0, 400f, 30f), new EqFloatCtx());
+            TheEdgeShouldMoveNothing(shape, chosen, new Rect<float>(0, 0, 400f, 30f), new EqFloatCtx(), width: 2f);
         }
+    }
+
+    // A themed button has an edge of one unit too. A group that stands among such buttons takes a wider one, so its choice differs from them in form.
+    [Fact]
+    public void TheEdgeIsOneUnitWideUnlessTheStyleSaysOtherwise()
+    {
+        static float EdgeWidth(Layout.ButtonGroupStyle style) => Layout.Engine.Arrange(
+                Layout.Builder.ButtonGroup<Side>(Options(), Side.Profile, _ => { }, style with { SelectedEdge = Edge }),
+                new Rect<float>(0, 0, 300f, 30f), new EqFloatCtx())
+            .Where(n => n.Node.BorderStyle is not null).ShouldHaveSingleItem().Node.BorderStyle.ShouldNotBeNull().Width;
+
+        EdgeWidth(Style).ShouldBe(1f);
+        EdgeWidth(Style with { SelectedEdgeWidth = 2f }).ShouldBe(2f);
     }
 
     // A border takes a column a side on a cell grid, so a word would lose two and be cut. The fill and the ink say it there.
