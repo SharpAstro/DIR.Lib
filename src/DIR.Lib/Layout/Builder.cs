@@ -399,7 +399,7 @@ public static partial class Builder
             // taken from the label, so the word would move and a group sized to its content would grow with the choice.
             if (isSelected && style.SelectedEdge is { } edge)
             {
-                var ring = Spacer().WStar().HStar().Border(edge, 1f, style.CornerRadius).OrInCells(Spacer());
+                var ring = Spacer().WStar().HStar().Border(edge, style.SelectedEdgeWidth, style.CornerRadius).OrInCells(Spacer());
                 face = Overlay(face, ring).WStar().HStar();
             }
 

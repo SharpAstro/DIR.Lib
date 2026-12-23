@@ -9,6 +9,15 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.9
+
+The edge of a chosen segment can be wider than one unit. Additive: one init-only property.
+
+- **`ButtonGroupStyle.SelectedEdgeWidth`** (1 by default, so 14.8's edge is unchanged) is the width of `SelectedEdge` in design
+  units. A standard button has an edge of one unit too (`UiMetrics.ControlEdgeWidth`), and on a red night palette the two
+  colours are only 2:1 apart, so in a row of both the chosen segment differed from a button by a shade of orange. An edge of
+  two units says it by its form. It is laid over the fill as before, so nothing moves with the choice at any width.
+
 ## 14.8
 
 A chosen segment can be shown by an edge, and a text field with the keyboard is drawn in the palette's focus colour.
