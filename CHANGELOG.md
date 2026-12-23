@@ -9,6 +9,23 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.8
+
+A chosen segment can be shown by an edge, and a text field with the keyboard is drawn in the palette's focus colour. Additive:
+one init-only property.
+
+- **`ButtonGroupStyle.SelectedEdge`** (`RGBAColor32?`, null by default) draws a one-unit edge round the chosen segment of a
+  `Builder.ButtonGroup`, at the style's `CornerRadius`. It is for a palette that cannot say "chosen" with a bright fill: on
+  tianwen's red night palette a wash of the accent leaves its words at 2.9:1 at best and the full accent is a bright patch in
+  the dark, where a dark fill with the accent as its edge and its words reads at 6.8:1. The edge is laid over the fill and takes no room, so no word and no press area moves with the choice and a
+  group sized to its widest option does not grow. A cell grid draws none, since a border there costs the label a column either
+  side. A group that states no edge builds the tree it always did.
+- **`TextInputColors.FromPalette`** takes the focused border and the caret from `UiPalette.Focus` and no longer from `Accent`: they
+  say where the keyboard is, as the ring of every other control does. `Focus` is the accent unless a palette states its own,
+  so nothing changes for a palette that does not. One that shows a choice by an edge in its accent should state one, or a chosen
+  control and a focused one look alike.
+- Baseline: `button_group_chosen_edge.png`.
+
 ## 14.7
 
 A text field inside a disabled node is disabled with it. Additive: three init-only properties and a method.

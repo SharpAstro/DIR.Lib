@@ -331,9 +331,11 @@ public sealed record UiPalette
     }
 
     /// <summary>
-    /// Keyboard focus ring. Distinct from <see cref="Selection"/> because focus and selection can
+    /// What says where the keyboard is: a control's focus ring, and the border and caret of a text field that has it
+    /// (<see cref="TextInputColors.FromPalette"/>). Distinct from <see cref="Selection"/> because focus and selection can
     /// sit on the same row, and a focus ring that matches the selection fill vanishes exactly
-    /// there. Defaults to <see cref="Accent"/>.
+    /// there. Defaults to <see cref="Accent"/>: a palette that shows a choice by an edge in its accent
+    /// (<see cref="Layout.ButtonGroupStyle.SelectedEdge"/>) states its own, or the two look alike.
     /// </summary>
     public RGBAColor32 Focus
     {

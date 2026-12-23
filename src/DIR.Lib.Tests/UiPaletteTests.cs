@@ -42,6 +42,20 @@ public sealed class UiPaletteTests
         p.Success.ShouldBe(p.Accent);
     }
 
+    // Where the keyboard is has one colour, the ring of a button and the border and caret of a text field alike. A palette that
+    // states no Focus draws its fields as before.
+    [Fact]
+    public void ATextFieldWithTheKeyboardIsDrawnInTheFocusColour()
+    {
+        var p = Minimal();
+        var unstated = TextInputColors.FromPalette(p);
+        (unstated.BorderActive, unstated.Cursor).ShouldBe((p.Accent, p.Accent));
+
+        var focus = new RGBAColor32(0xff, 0xb0, 0x00, 0xff);
+        var stated = TextInputColors.FromPalette(p with { Focus = focus });
+        stated.ShouldBe(unstated with { BorderActive = focus, Cursor = focus }, "only what says where the keyboard is");
+    }
+
     [Fact]
     public void RaisedBgAndEdgeDefaultToPanelBgAndSeparatorAndCanBeStated()
     {
