@@ -12,7 +12,8 @@ namespace DIR.Lib.Tests;
 /// Pixel baseline for a <see cref="Builder.ButtonGroup{T}"/> in the equal-to-widest mode
 /// (<see cref="ButtonGroupStyle.EqualToWidest"/>): every segment as wide as the widest word plus padding, at Auto
 /// width beside a Star spacer, as a consumer's header row places it. Baseline button_group_equal_to_widest.png.
-/// The chosen segment's edge (<see cref="ButtonGroupStyle.SelectedEdge"/>) has button_group_chosen_edge.png.
+/// The chosen segment's edge (<see cref="ButtonGroupStyle.SelectedEdge"/>) has button_group_chosen_edge.png, and
+/// button_group_chosen_edge_wide.png at two units (<see cref="ButtonGroupStyle.SelectedEdgeWidth"/>).
 /// </summary>
 public class ButtonGroupRenderTests
 {
@@ -78,7 +79,7 @@ public class ButtonGroupRenderTests
     // A red night palette: a wash of its accent leaves no ink that reads on it, so the chosen segment is a dark fill with the
     // accent as its edge and its words (ButtonGroupStyle.SelectedEdge). Top to bottom: square, rounded, an inset pill at the
     // widest word's width, and a group nobody can press, whose edge says what is chosen all the same.
-    private static RgbaImage DrawChosenEdge()
+    private static RgbaImage DrawChosenEdge(float edgeWidth = 1f)
     {
         const int width = 480, height = 172;
         var ground = new RGBAColor32(0x0c, 0x04, 0x00, 0xff);
@@ -87,6 +88,7 @@ public class ButtonGroupRenderTests
             new RGBAColor32(0xe0, 0x4a, 0x00, 0xff), new RGBAColor32(0x34, 0x12, 0x00, 0xff))
         {
             SelectedEdge = accent,
+            SelectedEdgeWidth = edgeWidth,
         };
         var renderer = new RgbaImageRenderer(width, height);
         renderer.Surface.Clear(ground);
@@ -115,6 +117,10 @@ public class ButtonGroupRenderTests
 
     [Fact]
     public void Chosen_edge() => CompareBaseline(DrawChosenEdge(), "button_group_chosen_edge.png");
+
+    // The same four rows with the edge two units wide.
+    [Fact]
+    public void Chosen_edge_two_units() => CompareBaseline(DrawChosenEdge(2f), "button_group_chosen_edge_wide.png");
 
     private static void CompareBaseline(RgbaImage img, string name)
     {
