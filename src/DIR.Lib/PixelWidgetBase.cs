@@ -2224,7 +2224,10 @@ namespace DIR.Lib
                             // handler must not swallow a click meant to focus the field inside it.
                             var fieldPx = field.FontSize * ctx.FontScale;
                             var lead = TextInputRenderer.LeadingRoom(fieldPx, field.LeadingIcon is not null);
-                            var fieldRect = new RectF32(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                            // The pixels the box is drawn on, for the box and for the mark inside it: a mark seated on the
+                            // arranged floats moved by a pixel in its own field between two pixels.
+                            var fieldBox = PixelBoxOf(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+                            var fieldRect = new RectF32(fieldBox.X, fieldBox.Y, fieldBox.Width, fieldBox.Height);
                             var fieldColors = field.Colors ?? TextInputRenderer.Colors;
                             if (disabled)
                             {
@@ -2253,8 +2256,8 @@ namespace DIR.Lib
                                 var markSide = TextInputRenderer.LeadingIconSize(fieldPx);
                                 DrawLayoutIcon(leadingKind,
                                     new RectF32(
-                                        bounds.X + TextInputRenderer.HorizontalPadding(fieldPx),
-                                        bounds.Y + (bounds.Height - markSide) / 2f,
+                                        fieldBox.X + TextInputRenderer.HorizontalPadding(fieldPx),
+                                        fieldBox.Y + (fieldBox.Height - markSide) / 2f,
                                         markSide, markSide),
                                     fieldColors.Placeholder);
                             }

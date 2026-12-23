@@ -134,6 +134,49 @@ public class LayoutTextInputTests
     }
 
     /// <summary>
+    /// The leading icon stands where it does on whole pixels, wherever the row starts: the box and its words went to the row's
+    /// pixels while the mark stayed on the arranged floats, so between two pixels it sat a pixel low and right in its own field.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AFieldsLeadingIcon_StaysPutInItsField_BetweenPixels(bool enabled)
+    {
+        byte[] FieldPixels(float at, Layout.IconKind? icon)
+        {
+            var state = new TextInputState { Text = "ab" };
+            var field = Layout.Builder.TextInput(state, 14f, leadingIcon: icon);
+            var renderer = new RgbaImageRenderer(100, 100);
+
+            new TestWidget(renderer).Render(
+                Layout.Builder.VStack(
+                    Layout.Builder.Spacer().WFixed(100f).HFixed(30f + at),
+                    Layout.Builder.HStack(
+                        Layout.Builder.Spacer().HStar().WFixed(20f + at),
+                        (enabled ? field : field.Disabled("not now")).WFixed(60f).HStar()).WFixed(100f).HFixed(26f)),
+                new RectF32(0f, 0f, 100f, 100f),
+                fontPath: Fixture("DejaVuSans.ttf"));
+
+            // The field is 60 by 26 from (20, 30), whatever the fraction.
+            var pixels = new byte[60 * 26 * 4];
+            for (var row = 0; row < 26; row++)
+            {
+                Array.Copy(renderer.Surface.Pixels, (((30 + row) * 100) + 20) * 4, pixels, row * 60 * 4, 60 * 4);
+            }
+
+            return pixels;
+        }
+
+        var whole = FieldPixels(0f, Layout.IconKind.Search);
+        whole.ShouldNotBe(FieldPixels(0f, null), "premise: the mark is drawn");
+
+        foreach (var at in (float[])[0.25f, 0.5f, 0.6f, 0.9f])
+        {
+            FieldPixels(at, Layout.IconKind.Search).ShouldBe(whole, $"a row and a column starting {at} past a pixel");
+        }
+    }
+
+    /// <summary>
     /// The I-beam is part of being a field, not something the enclosing panel arranges for. Before the leaf,
     /// this came from <c>RenderTextInput</c> -- so it was present exactly where a call site remembered to
     /// call it and absent everywhere a field was drawn some other way.
