@@ -444,11 +444,29 @@ public class LayoutButtonGroupTests
     private static Layout.Node GroupOf(Shape shape, Side chosen, RGBAColor32? edge)
         => Layout.Builder.ButtonGroup<Side>(Options(), chosen, _ => { }, Shaped(shape) with { SelectedEdge = edge });
 
-    // Where every word and every press area lies: what must not move because one segment is outlined.
-    private static List<Rect<T>> Places<T>(Layout.Node group, Rect<T> room, Layout.IMeasureContext<T> ctx) where T : System.Numerics.INumber<T>
-        => [.. Layout.Engine.Arrange(Layout.Builder.HStack(group, Layout.Builder.Spacer().WStar()), room, ctx)
-            .Where(n => n.Node.Hit is not null || n.Node is Layout.Node.Leaf { Content: Layout.Content.Text })
-            .Select(n => n.Bounds)];
+    // Where every word lies, and every press area. Two lists, since a plain segment is its word and its press area in one node, and an
+    // outlined one is two nodes in one place. A group with a width of its own stands beside a spacer, so that one that grew would show.
+    private static (Rect<T>[] Words, Rect<T>[] Presses) Places<T>(Shape shape, Side chosen, RGBAColor32? edge, Rect<T> room, Layout.IMeasureContext<T> ctx)
+        where T : System.Numerics.INumber<T>
+    {
+        var group = GroupOf(shape, chosen, edge);
+        var arranged = Layout.Engine.Arrange(
+            shape is Shape.FixedWidth or Shape.Widest ? Layout.Builder.HStack(group, Layout.Builder.Spacer().WStar()) : group, room, ctx);
+        return ([.. arranged.Where(n => n.Node is Layout.Node.Leaf { Content: Layout.Content.Text }).Select(n => n.Bounds)],
+            [.. arranged.Where(n => n.Node.Hit is not null).Select(n => n.Bounds)]);
+    }
+
+    private static void TheEdgeShouldMoveNothing<T>(Shape shape, Side chosen, Rect<T> room, Layout.IMeasureContext<T> ctx)
+        where T : System.Numerics.INumber<T>
+    {
+        var plain = Places(shape, chosen, null, room, ctx);
+        var edged = Places(shape, chosen, Edge, room, ctx);
+
+        plain.Words.Count(static word => word.Width > T.Zero).ShouldBe(3, $"premise: every word has some width, {shape}");
+        plain.Presses.Length.ShouldBe(3, $"premise: every segment takes a press, {shape}");
+        edged.Words.ShouldBe(plain.Words, $"the words, {shape}, {chosen}");
+        edged.Presses.ShouldBe(plain.Presses, $"the press areas, {shape}, {chosen}");
+    }
 
     [Theory]
     [InlineData(Shape.Plain)]
@@ -480,9 +498,7 @@ public class LayoutButtonGroupTests
     {
         foreach (var chosen in new[] { Side.Mount, Side.Profile, Side.Neither })
         {
-            var room = new Rect<float>(0, 0, 400f, 30f);
-            Places(GroupOf(shape, chosen, Edge), room, new EqFloatCtx())
-                .ShouldBe(Places(GroupOf(shape, chosen, null), room, new EqFloatCtx()), $"{shape}, {chosen}");
+            TheEdgeShouldMoveNothing(shape, chosen, new Rect<float>(0, 0, 400f, 30f), new EqFloatCtx());
         }
     }
 
@@ -497,8 +513,7 @@ public class LayoutButtonGroupTests
             var room = new Rect<int>(0, 0, 60, rows);
             Layout.Engine.Arrange(GroupOf(shape, Side.Profile, Edge), room, new CellGridCtx())
                 .ShouldNotContain(n => n.Node.BorderStyle != null, $"{shape}");
-            Places(GroupOf(shape, Side.Profile, Edge), room, new CellGridCtx())
-                .ShouldBe(Places(GroupOf(shape, Side.Profile, null), room, new CellGridCtx()), $"{shape}");
+            TheEdgeShouldMoveNothing(shape, Side.Profile, room, new CellGridCtx());
         }
     }
 
