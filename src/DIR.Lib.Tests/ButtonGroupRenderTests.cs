@@ -12,6 +12,7 @@ namespace DIR.Lib.Tests;
 /// Pixel baseline for a <see cref="Builder.ButtonGroup{T}"/> in the equal-to-widest mode
 /// (<see cref="ButtonGroupStyle.EqualToWidest"/>): every segment as wide as the widest word plus padding, at Auto
 /// width beside a Star spacer, as a consumer's header row places it. Baseline button_group_equal_to_widest.png.
+/// The chosen segment's edge (<see cref="ButtonGroupStyle.SelectedEdge"/>) has button_group_chosen_edge.png.
 /// </summary>
 public class ButtonGroupRenderTests
 {
@@ -73,6 +74,47 @@ public class ButtonGroupRenderTests
 
     [Fact]
     public void Equal_to_widest() => CompareBaseline(Draw(), "button_group_equal_to_widest.png");
+
+    // A red night palette: a wash of its accent leaves no ink that reads on it, so the chosen segment is a dark fill with the
+    // accent as its edge and its words (ButtonGroupStyle.SelectedEdge). Top to bottom: square, rounded, an inset pill at the
+    // widest word's width, and a group nobody can press, whose edge says what is chosen all the same.
+    private static RgbaImage DrawChosenEdge()
+    {
+        const int width = 480, height = 172;
+        var ground = new RGBAColor32(0x0c, 0x04, 0x00, 0xff);
+        var accent = new RGBAColor32(0xff, 0x6a, 0x00, 0xff);
+        var style = new ButtonGroupStyle(new RGBAColor32(0x18, 0x08, 0x00, 0xff), new RGBAColor32(0x24, 0x0c, 0x00, 0xff), accent,
+            new RGBAColor32(0xe0, 0x4a, 0x00, 0xff), new RGBAColor32(0x34, 0x12, 0x00, 0xff))
+        {
+            SelectedEdge = accent,
+        };
+        var renderer = new RgbaImageRenderer(width, height);
+        renderer.Surface.Clear(ground);
+        var widget = new Widget(renderer) { FontPath = FontPath };
+        widget.Tree = Builder.VStack(
+            Builder.Spacer().HFixed(8f),
+            Wide(Alert.Off, style, _ => { }),
+            Builder.Spacer().HFixed(8f),
+            Wide(Alert.Errors, style with { CornerRadius = 4f }, _ => { }),
+            Builder.Spacer().HFixed(8f),
+            Row(Alert.All, style with { EqualToWidest = true, SegmentPadding = 8f, InsetFraction = 0.75f, CornerRadius = 6f }),
+            Builder.Spacer().HFixed(8f),
+            Wide(Alert.Errors, style with { CornerRadius = 4f }, null)
+        ).Stretch();
+        widget.Render(width, height);
+        return renderer.Surface;
+
+        // Segments that share the width of their row equally.
+        static Node Wide(Alert chosen, ButtonGroupStyle look, Action<Alert>? onSelect)
+            => Builder.HStack(
+                    Builder.Spacer().WFixed(12f),
+                    Builder.ButtonGroup<Alert>(Options(), chosen, onSelect, look).WStar(),
+                    Builder.Spacer().WFixed(12f))
+                .HFixed(32f);
+    }
+
+    [Fact]
+    public void Chosen_edge() => CompareBaseline(DrawChosenEdge(), "button_group_chosen_edge.png");
 
     private static void CompareBaseline(RgbaImage img, string name)
     {

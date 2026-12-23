@@ -45,11 +45,13 @@ public record TextInputColors
     /// <para>
     /// A field sits ON a panel and must read as recessed into it, so the ground comes from
     /// <see cref="UiPalette.ContentBg"/> rather than <see cref="UiPalette.PanelBg"/>; focus lifts it
-    /// halfway back toward the panel. Both borders and the caret come from the accent, which is what
-    /// keeps focus legible on a palette whose accent is the only saturated colour it has.
+    /// halfway back toward the panel. The focused border and the caret say where the keyboard is, so they
+    /// come from <see cref="UiPalette.Focus"/>, as the ring of every other control does. That is the accent
+    /// unless a palette states its own, which is what keeps focus legible on a palette whose accent is the
+    /// only saturated colour it has.
     /// </para>
     /// <para>
-    /// The caret takes the accent rather than the text colour deliberately. On a palette with a single
+    /// The caret takes that colour rather than the text colour deliberately. On a palette with a single
     /// hue to spend, a caret drawn in the text colour is invisible against the text it sits beside.
     /// </para>
     /// </remarks>
@@ -58,10 +60,10 @@ public record TextInputColors
         Background = palette.ContentBg,
         BackgroundActive = Blend(palette.ContentBg, palette.PanelBg, 0.5f),
         Border = palette.Separator,
-        BorderActive = palette.Accent,
+        BorderActive = palette.Focus,
         Text = palette.BodyText,
         Placeholder = palette.DimText,
-        Cursor = palette.Accent,
+        Cursor = palette.Focus,
         Selection = palette.Selection,
     };
 

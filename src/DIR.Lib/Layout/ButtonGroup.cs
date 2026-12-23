@@ -80,6 +80,13 @@ public readonly record struct ButtonGroupStyle(
     /// <summary>Corner radius of each segment's background, design units.</summary>
     public float CornerRadius { get; init; }
 
+    /// <summary>The edge of the chosen segment, one design unit round its background at <see cref="CornerRadius"/>, or null
+    /// (the default) for none. For a palette that shows a choice by an outline and not by a bright fill: a red night one,
+    /// where a wash of the accent leaves no ink that reads on it. It is drawn over the background and takes no room, so
+    /// a segment is as big chosen as it is not, and an option's own <see cref="ButtonGroupOption{T}.Fill"/> gets it too. Pixel
+    /// surfaces only: on a cell grid a border costs a column either side of the label, so there the fill and the ink say it.</summary>
+    public RGBAColor32? SelectedEdge { get; init; }
+
     /// <summary>How much of the row's height a segment's background fills, centred: 1 fills it, 0.7 draws
     /// an inset pill. The press still covers the whole height, so an inset look costs no hit area. The pill is
     /// never shorter than its label's font size, so a row too short for the fraction (one terminal row) gives

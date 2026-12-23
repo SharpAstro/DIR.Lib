@@ -395,6 +395,14 @@ public static partial class Builder
                 face = face.BgHover(option.HoverFill ?? style.HoverFill);
             }
 
+            // The chosen segment's edge is laid OVER its face, as Segmented lays its own: a border on the face itself is room
+            // taken from the label, so the word would move and a group sized to its content would grow with the choice.
+            if (isSelected && style.SelectedEdge is { } edge)
+            {
+                var ring = Spacer().WStar().HStar().Border(edge, 1f, style.CornerRadius).OrInCells(Spacer());
+                face = Overlay(face, ring).WStar().HStar();
+            }
+
             // The press covers the whole cell even when the look is an inset pill, so the hit sits on the
             // OUTER node: the engine binds a node's background and its hit to the same rect, so an inset
             // background and a full-height hit cannot share one leaf. The face is never shorter than its label
