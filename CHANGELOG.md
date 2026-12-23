@@ -18,6 +18,12 @@ The edge of a chosen segment can be wider than one unit. Additive: one init-only
   colours are only 2:1 apart, so in a row of both the chosen segment differed from a button by a shade of orange. An edge of
   two units says it by its form. It is laid over the fill as before, so nothing moves with the choice at any width.
 
+**Fix, in a 14.9 patch: a field keeps its lower edge between two pixels.** Fills, borders and clips cut each edge of a rect
+down to its pixel, but a text field and an editor took their corner and their size to the nearest one. In a row that starts
+at 484.6, which a page that shares its height out makes at most window sizes, the field stood a pixel under its row and the
+ground of the next row covered its lower edge. Both stand on their row's pixels now, and so do their press areas. Only a
+field between two pixels moves, and by one pixel.
+
 ## 14.8
 
 A chosen segment can be shown by an edge, and a text field with the keyboard is drawn in the palette's focus colour.
