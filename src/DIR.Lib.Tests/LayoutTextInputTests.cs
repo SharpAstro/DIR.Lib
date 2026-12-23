@@ -68,6 +68,72 @@ public class LayoutTextInputTests
     }
 
     /// <summary>
+    /// A field stands on the pixels of its row's own ground, wherever the row starts: a page that shares its height out puts rows
+    /// between two pixels. The field took its corner and size to the nearest pixel while a ground is cut down, so in a row at 30.6
+    /// it stood a pixel lower and the row under it covered its lower edge. Reported on tianwen's Session tab, 800 by 900.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(FieldsBetweenPixels))]
+    public void AFieldStandsOnItsRowsPixels_WithItsWholeEdge(float at, bool editor, bool enabled)
+    {
+        var ground = new RGBAColor32(200, 0, 0, 255);
+        var under = new RGBAColor32(0, 200, 0, 255);
+        var edge = new RGBAColor32(0, 0, 200, 255);
+        var colors = new TextInputColors { Border = edge, BorderActive = edge, Background = new(0, 0, 0, 255), BackgroundActive = new(0, 0, 0, 255) };
+        var field = editor
+            ? Layout.Builder.TextEditor(new TextEditorState(), 14f, colors: colors)
+            : Layout.Builder.TextInput(new TextInputState(), 14f, colors: colors);
+        var renderer = new RgbaImageRenderer(100, 100);
+
+        // The rows below are painted after the field, as a page's are.
+        new TestWidget(renderer).Render(
+            Layout.Builder.VStack(
+                Layout.Builder.Spacer().WFixed(100f).HFixed(30f + at),
+                Layout.Builder.HStack(
+                    Layout.Builder.Spacer().HStar().WFixed(20f + at),
+                    (enabled ? field : field.Disabled("not now")).WFixed(40f).HStar(),
+                    Layout.Builder.Spacer().Stretch().Bg(ground)).Bg(ground).WFixed(100f).HFixed(26f),
+                Layout.Builder.Spacer().WFixed(100f).HFixed(30f).Bg(under)),
+            new RectF32(0f, 0f, 100f, 100f),
+            fontPath: Fixture("DejaVuSans.ttf"));
+
+        RGBAColor32 At(int x, int y)
+        {
+            var i = ((y * renderer.Surface.Width) + x) * 4;
+            var p = renderer.Surface.Pixels;
+            return new RGBAColor32(p[i], p[i + 1], p[i + 2], p[i + 3]);
+        }
+
+        // The row's ground is on lines 30 to 55 and the field's columns are 20 to 59, whatever the fraction.
+        At(5, 29).ShouldNotBe(ground, "premise: where the row's ground begins");
+        At(5, 30).ShouldBe(ground, "premise: where the row's ground begins");
+        At(5, 55).ShouldBe(ground, "premise: where the row's ground ends");
+        At(5, 56).ShouldBe(under, "premise: the row under it");
+        var side = At(20, 40);
+        side.ShouldNotBe(ground, "the field's left edge");
+        At(19, 40).ShouldBe(ground, "no field left of its cell");
+        At(59, 40).ShouldBe(side, "the field's right edge");
+        At(60, 40).ShouldBe(ground, "no field right of its cell");
+        At(40, 30).ShouldBe(side, "the field's upper edge");
+        At(40, 55).ShouldBe(side, "the field's lower edge");
+        At(40, 56).ShouldBe(under, "no field below its row");
+    }
+
+    public static TheoryData<float, bool, bool> FieldsBetweenPixels()
+    {
+        var data = new TheoryData<float, bool, bool>();
+        foreach (var at in (float[])[0f, 0.25f, 0.5f, 0.6f, 0.9f])
+        {
+            data.Add(at, false, true);
+            data.Add(at, false, false);
+            data.Add(at, true, true);
+            data.Add(at, true, false);
+        }
+
+        return data;
+    }
+
+    /// <summary>
     /// The I-beam is part of being a field, not something the enclosing panel arranges for. Before the leaf,
     /// this came from <c>RenderTextInput</c> -- so it was present exactly where a call site remembered to
     /// call it and absent everywhere a field was drawn some other way.

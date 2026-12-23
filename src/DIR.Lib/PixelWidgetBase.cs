@@ -885,10 +885,7 @@ namespace DIR.Lib
         private void RenderDisabledTextInput(TextInputState state, RectF32 rect, string fontPath, float fontSize,
             TextInputColors colors, float leadingRoom, string? says)
         {
-            var x = (int)MathF.Round(rect.X);
-            var y = (int)MathF.Round(rect.Y);
-            var width = (int)MathF.Round(rect.Width);
-            var height = (int)MathF.Round(rect.Height);
+            var (x, y, width, height) = PixelBoxOf(rect.X, rect.Y, rect.Width, rect.Height);
             TextInputRenderer.Render(Renderer, state, x, y, width, height, fontPath, fontSize,
                 caretVisible: false, colors, FontFallback, leadingRoom);
             RegisterClickable(new ClickableRegion(x, y, width, height, new HitResult.ChromeHit(), null, null)
@@ -984,15 +981,15 @@ namespace DIR.Lib
         /// Arranged-rect overload of
         /// <see cref="RenderTextInput(TextInputState,int,int,int,int,string,float,TextInputColors?,float,bool)"/> for layout-driven
         /// callers that hold a float <see cref="RectF32"/> (a Fill leaf's arranged bounds) rather than
-        /// integer pixel positions. Rounds to whole pixels once here -- the text-input renderer is
+        /// integer pixel positions. Goes to whole pixels once here -- the text-input renderer is
         /// integer-grid (RectInt) internally -- so call sites stop repeating the four-way (int) cast.
         /// </summary>
         protected void RenderTextInput(TextInputState state, RectF32 rect, string fontPath, float fontSize,
-            TextInputColors? colors = null, float leadingRoom = 0f, bool focusOnOpen = false) =>
-            RenderTextInput(state,
-                (int)MathF.Round(rect.X), (int)MathF.Round(rect.Y),
-                (int)MathF.Round(rect.Width), (int)MathF.Round(rect.Height),
-                fontPath, fontSize, colors, leadingRoom, focusOnOpen);
+            TextInputColors? colors = null, float leadingRoom = 0f, bool focusOnOpen = false)
+        {
+            var (x, y, width, height) = PixelBoxOf(rect.X, rect.Y, rect.Width, rect.Height);
+            RenderTextInput(state, x, y, width, height, fontPath, fontSize, colors, leadingRoom, focusOnOpen);
+        }
 
         // -------------------------------------------------------------------------------------------------
         // TrackSlider -- the one horizontal press/drag/release track (WB / wavelet / scrub / ...).
@@ -2269,19 +2266,16 @@ namespace DIR.Lib
                             // the same context, so the rows painted are the rows the height was sized for.
                             var editorPx = editor.FontSize * ctx.FontScale;
                             var editorLine = ctx.MeasureText("Ag".AsSpan(), editor.FontSize).Height;
+                            var editorBox = PixelBoxOf(bounds.X, bounds.Y, bounds.Width, bounds.Height);
                             if (disabled)
                             {
-                                RenderDisabledTextEditor(editor.State,
-                                    (int)MathF.Round(bounds.X), (int)MathF.Round(bounds.Y),
-                                    (int)MathF.Round(bounds.Width), (int)MathF.Round(bounds.Height),
+                                RenderDisabledTextEditor(editor.State, editorBox.X, editorBox.Y, editorBox.Width, editorBox.Height,
                                     fp, editorPx, editorLine, ctx.Scale,
                                     (editor.Colors ?? TextInputRenderer.Colors).DisabledOver(behind));
                                 break;
                             }
 
-                            RenderTextEditor(editor.State,
-                                (int)MathF.Round(bounds.X), (int)MathF.Round(bounds.Y),
-                                (int)MathF.Round(bounds.Width), (int)MathF.Round(bounds.Height),
+                            RenderTextEditor(editor.State, editorBox.X, editorBox.Y, editorBox.Width, editorBox.Height,
                                 fp, editorPx, editorLine, ctx.Scale, editor.Colors, editor.FocusOnOpen);
                             break;
                         case Layout.Content.Slider slider:
@@ -2450,6 +2444,19 @@ namespace DIR.Lib
         /// </summary>
         protected void PushClip(float x, float y, float w, float h)
             => Renderer.PushClip(new RectInt(new PointInt((int)(x + w), (int)(y + h)), new PointInt((int)x, (int)y)));
+
+        /// <summary>
+        /// The whole pixels a field or an editor arranged at this rect is drawn on: each edge cut down to its pixel, as
+        /// <see cref="FillRect(float, float, float, float, RGBAColor32, float)"/>, a border and a clip take theirs, so it stands
+        /// exactly on its row's ground.
+        /// </summary>
+        /// <remarks>
+        /// Its corner and its size were rounded instead, each on its own. In a row from 484.6 to 510.6 the ground goes from 484 up to
+        /// 510 and the field went from 485 up to 511: a pixel under its row, with its lower edge on the next row's first line, whose
+        /// ground then covered it.
+        /// </remarks>
+        private static (int X, int Y, int Width, int Height) PixelBoxOf(float x, float y, float w, float h)
+            => ((int)x, (int)y, (int)(x + w) - (int)x, (int)(y + h) - (int)y);
 
         /// <summary>Restores the enclosing clip, or the whole surface at the outermost level. Throws
         /// when nothing is pushed — see <see cref="Renderer{TSurface}.PopClip"/>.</summary>
