@@ -168,7 +168,8 @@ public class LayoutTextInputTests
         }
 
         var whole = FieldPixels(0f, Layout.IconKind.Search);
-        whole.ShouldNotBe(FieldPixels(0f, null), "premise: the mark is drawn");
+        // Another icon reserves the same room, so the words stay put and only the mark can differ.
+        whole.ShouldNotBe(FieldPixels(0f, Layout.IconKind.Copy), "premise: the mark is drawn");
 
         foreach (var at in (float[])[0.25f, 0.5f, 0.6f, 0.9f])
         {
