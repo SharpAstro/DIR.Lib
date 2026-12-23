@@ -104,13 +104,13 @@ public class ButtonGroupRenderTests
         widget.Render(width, height);
         return renderer.Surface;
 
-        // Segments that share the width of their row equally.
+        // Segments that share the width of their row equally. The row states its width: in a stack it would have its content's, which is none.
         static Node Wide(Alert chosen, ButtonGroupStyle look, Action<Alert>? onSelect)
             => Builder.HStack(
                     Builder.Spacer().WFixed(12f),
                     Builder.ButtonGroup<Alert>(Options(), chosen, onSelect, look).WStar(),
                     Builder.Spacer().WFixed(12f))
-                .HFixed(32f);
+                .WStar().HFixed(32f);
     }
 
     [Fact]
