@@ -24,10 +24,10 @@ public class ColorGlyphTintTests
     // U+1F504, the arrows going round on a blue tile: the glyph a silhouette made a plain square in the samples.
     private const string Arrows = "\U0001F504";
 
-    private static RgbaImageRenderer Draw(string text, string font, RGBAColor32 ink, GlyphTint? tint)
+    private static RgbaImageRenderer Draw(string text, string font, RGBAColor32 ink, GlyphTint? tint, RGBAColor32? ground = null)
     {
         var renderer = new RgbaImageRenderer(64, 64) { ColorGlyphTint = tint };
-        renderer.Surface.Clear(Black);
+        renderer.Surface.Clear(ground ?? Black);
         renderer.DrawText(text, font, 32f, ink, new RectInt(new PointInt(64, 64), new PointInt(0, 0)), TextAlign.Near, TextAlign.Near);
         return renderer;
     }
@@ -83,24 +83,42 @@ public class ColorGlyphTintTests
 
         // In their own colours both are light on black all over, so what is read there is the glyph. Of the sun 0.87 was read at night with Fonts 3.2, 0.03 with 3.3 and
         // 0.87 with 3.4, of the snowflake 0.52, 0.09 and 0.44, each over that version's own count of the glyph.
-        var glyph = ReadOnBlack(own);
+        var glyph = PixelsThatStandOff(own, Black, 3);
         glyph.ShouldBeGreaterThan(200, "drawn at all");
-        ((double)ReadOnBlack(night) / glyph).ShouldBeGreaterThan(0.4, "it is still read at night");
+        ((double)PixelsThatStandOff(night, Black, 3) / glyph).ShouldBeGreaterThan(0.4, "it is still read at night");
     }
 
-    // How many pixels have the 3:1 that a part of an icon needs.
-    private static int ReadOnBlack(RgbaImageRenderer renderer)
+    /// <summary>
+    /// The house and the target of tianwen's side bar keep their outline on its selected row at night. With SharpAstro.Fonts 3.4 the red roof of the one and the outer
+    /// ring of the other were as dark as the row: the tint drew a glyph's darkest pixels in its dark end, whatever they were (SharpAstro/Fonts.Lib#59).
+    /// </summary>
+    [Theory]
+    [InlineData("\U0001F3E0")]
+    [InlineData("\U0001F3AF")]
+    public void AGlyphKeepsItsOutlineOnALitRowInANightTint(string text)
+    {
+        var row = new RGBAColor32(0x3a, 0x10, 0);
+        using var own = Draw(text, EmojiFont, new RGBAColor32(255, 255, 255), tint: null, row);
+        using var night = Draw(text, EmojiFont, new RGBAColor32(255, 255, 255), new GlyphTint(Black, new RGBAColor32(0xff, 0x6a, 0)), row);
+
+        var glyph = PixelsThatStandOff(own, row, 1.5);
+        glyph.ShouldBeGreaterThan(400, "drawn at all");
+        ((double)PixelsThatStandOff(night, row, 1.5) / glyph).ShouldBeGreaterThan(0.8, "all of it is told apart from the row at night too");
+    }
+
+    // How many pixels have this contrast to the ground: 3:1 is what a part of an icon needs to be read, 1.5:1 to be told apart.
+    private static int PixelsThatStandOff(RgbaImageRenderer renderer, RGBAColor32 ground, double contrast)
     {
         var pixels = renderer.Surface.Pixels;
-        var read = 0;
+        var count = 0;
         for (var i = 0; i < pixels.Length; i += 4)
         {
-            if (RGBAColor32.ContrastRatio(new RGBAColor32(pixels[i], pixels[i + 1], pixels[i + 2]), Black) >= 3)
+            if (RGBAColor32.ContrastRatio(new RGBAColor32(pixels[i], pixels[i + 1], pixels[i + 2]), ground) >= contrast)
             {
-                read++;
+                count++;
             }
         }
-        return read;
+        return count;
     }
 
     [Fact]
@@ -148,13 +166,13 @@ public class ColorGlyphTintTests
     [Fact]
     public void DrawGlyphBitmapTintsAColourGlyphToo()
     {
-        var glyph = new RgbaGlyphBitmap([0x30, 0x60, 0xf0, 255, 255, 255, 255, 255], 2, 1, 0, 1, 2f, IsColored: true);
+        var glyph = new RgbaGlyphBitmap([0, 0, 0, 255, 255, 255, 255, 255], 2, 1, 0, 1, 2f, IsColored: true);
         using var renderer = new RgbaImageRenderer(2, 1) { ColorGlyphTint = Night };
         renderer.Surface.Clear(Black);
 
         renderer.DrawGlyphBitmap(0, 0, glyph, new RGBAColor32(255, 255, 255));
 
-        // The blue pixel is the glyph's darkest, the white its brightest.
+        // Black is drawn in the tint's dark end, white in its bright one.
         renderer.Surface.Pixels.ShouldBe(new byte[] { 0x40, 0, 0, 255, 0xf0, 0, 0, 255 });
     }
 }
