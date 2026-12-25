@@ -9,6 +9,18 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.10
+
+A colour glyph has no rim. No API change: it is `SharpAstro.Fonts` 3.3 (SharpAstro/Fonts.Lib#56).
+
+- The soft edge of nearly every emoji was too dark, or tinted, because its colour was multiplied by its coverage twice (COLR) or mixed
+  with the colour that its picture's empty pixels happen to hold (CBDT). It has the glyph's own colour now. The smaller the glyph the more
+  of it is edge: the tower on a 14-pixel button was a dull red on a light page and is a bright one.
+- It is a minor version and not a patch because pictures change, by up to 64 levels at the edges: a consumer that compares drawings
+  with emoji in them has to renew those.
+- Baselines: `color_noto_emoji.png`, `color_noto_emoji_dice.png`, `color_tianwen_sidebar.png`, `color_weather_emoji.png`,
+  `color_xiangqi.png`, `emoji_label_dark.png`, `emoji_label_light.png` and the five `milky_way_icon_*.png`.
+
 ## 14.9
 
 The edge of a chosen segment can be wider than one unit. Additive: one init-only property.

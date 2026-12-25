@@ -37,7 +37,7 @@
          2.1 carries the managed glyph rasterizer DIR.Lib used to hold (SharpAstro/Fonts.Lib#49, #432).
          3.0 takes Codecs 4.0: its colour type is RGBAColor32, the scene's Rgba32 being gone.
          3.1 adds GlyphTint, which Renderer.ColorGlyphTint applies (SharpAstro/.github#33). -->
-    <PackageVersion Include="SharpAstro.Fonts" Version="3.2.*" />
+    <PackageVersion Include="SharpAstro.Fonts" Version="3.3.*" />
     <!-- The SVG reader behind VectorIcon and the bake tool's svg option. 3.36 is the first release with
          gradients, use and style sheets, and with the scene types in the SharpAstro.VectorGraphics namespace
          that SharpAstro.Fonts 1.18 draws. 3.37 adds clips, masks, markers, paint-order, images and patterns,
@@ -72,7 +72,7 @@
     <!-- The pure-managed shaping engine, consumed by the DIR.Lib.Shaping satellite (the
          ITextShaper adapter). Same Fonts.Lib CI cadence as SharpAstro.Fonts — one
          -p:Version covers the whole repo, so the two always ship the same number. -->
-    <PackageVersion Include="SharpAstro.Fonts.Shaping" Version="3.2.*" />
+    <PackageVersion Include="SharpAstro.Fonts.Shaping" Version="3.3.*" />
     <!-- LALR.CC drives the markdown + LaTeX grammars baked into the
          DIR.Lib.Markdown subsystem. Source generator runs build-time;
          the runtime LALR.CC assembly is referenced for the Parser /
