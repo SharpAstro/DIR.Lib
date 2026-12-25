@@ -14,8 +14,9 @@ changed and why.
 A colour glyph in a night tint keeps its outline. No API change: it is `SharpAstro.Fonts` 3.5 (SharpAstro/Fonts.Lib#59).
 
 - **Under `Renderer.ColorGlyphTint`** a glyph's darkest pixels were drawn in the tint's dark end, whatever they were. With 14.10 a white house
-  lost its red roof by that and a target its outer ring: on a lit row both were as dark as the row. Only what is black in the glyph is drawn
-  there now. Nothing is darker than with 14.10. All emoji together give 4 % more light, and the parts inside a glyph lie a little closer
+  lost its red roof by that and a target its outer ring: on a lit row both were as dark as the row. Black is still drawn there in a glyph a
+  quarter of which is bright, and otherwise only the darkest few (at most 15 % of the solid pixels) of a much brighter
+  glyph can be. Nothing is darker than with 14.10. All emoji together give 4 % more light, and the parts inside a glyph lie a little closer
   together: the arrows of 🔄 have 3.1:1 to their tile in tianwen's night, where it was 3.4:1.
 - A glyph drawn without a tint is as it was. A consumer that compares drawings of tinted emoji has to renew those; no baseline here is one.
 
