@@ -27,7 +27,8 @@ field between two pixels moves, and by one pixel.
 **Fix, in a 14.9 patch: a label is not cut in a box that was made for it.** A box as wide as its text has a padding added to that width and taken off again,
 and the sum can come back a few millionths of a pixel short. The text then counted as too wide and ended in an ellipsis: 102 of 2,412 button labels over
 display sizes from 100 % to 300 %, "Cancel" as "Can…" at 120 %, and as many plain texts. A run may now measure a hundredth of a pixel past its room, in the
-engine's wrap (a button's label, a paragraph's words) and in `TextFit`. A cell grid is unchanged: cells add up.
+engine's wrap (a button's label, a paragraph's words), in `TextFit`, and in the choice of a narrow form (a `Segmented` or `IconToggle` in a box made for
+its words keeps them). A cell grid is unchanged: cells add up.
 
 ## 14.8
 
