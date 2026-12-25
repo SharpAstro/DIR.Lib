@@ -20,7 +20,8 @@ A colour glyph has no rim, and one in a night tint is readable whatever its colo
 - **Under `Renderer.ColorGlyphTint` the whole face of a glyph can change**, not its edge alone. The tint placed each pixel between its two
   colours by the glyph's own darkest and brightest one, and the rim had been the darkest. A glyph that is dark, or of a few shades, is
   drawn brighter now: a quarter of the face of every emoji has 3:1 on black in the nights of pilot and tianwen, which 21 to 38 % of them
-  did not have. All emoji together give 11 to 26 % more light than before, which a night palette that counts its light should know.
+  did not have. All emoji together give 11 to 26 % more light than before, which a night palette that counts its light should know. The
+  cost: a small symbol on a tile (⏸, ▶, 🆔) stands off the tile less than it did, 1.5:1 now in pilot's night and 1.9:1 in tianwen's.
 - It is a minor version and not a patch because pictures change, by up to 64 levels at the edges, and by more in a tint: a consumer that
   compares drawings with emoji in them has to renew those.
 - Baselines: `color_noto_emoji.png`, `color_noto_emoji_dice.png`, `color_tianwen_sidebar.png`, `color_weather_emoji.png`,
