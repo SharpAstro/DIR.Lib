@@ -74,4 +74,37 @@ public class ButtonLabelIsWholeTests(ITestOutputHelper output)
         output.WriteLine($"{cut.Count} of {asked} cut: {string.Join(", ", cut.Take(24))}");
         cut.ShouldBeEmpty();
     }
+
+    /// <summary>A control with a narrow form keeps its words in a box made for the full one: the same rounding chose the icon-only form, with no ellipsis.</summary>
+    [Theory]
+    [InlineData("segmented")]
+    [InlineData("segmented accent")]
+    [InlineData("icon toggle")]
+    public void AControlInABoxMadeForItKeepsItsWords(string kind)
+    {
+        var renderer = new RgbaImageRenderer(16, 16);
+        var lost = new List<string>();
+        for (var step = 0; step <= 200; step++)
+        {
+            var scale = 1f + step * 0.01f;
+            var ctx = new PixelMeasureContext<RgbaImage>(renderer, FontPath, scale);
+            ButtonGroupOption<int>[] options = [new(0, "In play", IconKind.OpenInPage), new(1, "Everything", IconKind.CompareOverlay), new(2, "Mine", IconKind.CompareSlider)];
+            var (control, words) = kind switch
+            {
+                "icon toggle" => (Builder.IconToggle(IconKind.Pin, false, _ => { }, Theme, "Pin this page", word: "Pin"), 1),
+                _ => (Builder.Segmented<int>(options, 1, _ => { }, Theme, new ListCursor(), "m",
+                    kind == "segmented accent" ? SegmentedLook.Accent : SegmentedLook.Neutral), options.Length),
+            };
+            var box = Builder.HStack(control).PadX(6f).WAuto();
+            var shown = Engine.Arrange(Builder.HStack(Builder.Spacer().WStar(), box).Stretch(), new Rect<float>(0, 0, 4000f, 200f), ctx)
+                .Count(n => n.Node is Node.Leaf { Content: Content.Text });
+            if (shown != words)
+            {
+                lost.Add($"{shown} of {words} words at {scale:0.00}");
+            }
+        }
+
+        output.WriteLine($"{lost.Count} of 201 sizes lost words: {string.Join(", ", lost.Take(24))}");
+        lost.ShouldBeEmpty();
+    }
 }

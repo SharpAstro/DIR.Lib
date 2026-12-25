@@ -209,7 +209,7 @@ public static class Engine
         }
 
         var natural = MeasureBody(node, new Size<T>(T.CreateSaturating(1_000_000), height), ctx).Width;
-        if (natural <= width)
+        if (Fits(natural, width))
         {
             return swapped;
         }
