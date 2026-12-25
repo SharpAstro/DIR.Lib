@@ -68,6 +68,41 @@ public class ColorGlyphTintTests
         ((double)Sums(half).Red / Sums(full).Red).ShouldBe(128.0 / 255.0, 0.02);
     }
 
+    /// <summary>
+    /// The sun and the snowflake of tianwen's planner, each of a few shades close together, are as readable on black in its night tint as an icon has to be. With
+    /// SharpAstro.Fonts 3.3 both came out near black: the tint drew their darker half in its dark end, which the rim of earlier versions had kept it from
+    /// (SharpAstro/Fonts.Lib#58).
+    /// </summary>
+    [Theory]
+    [InlineData("\u2600")]
+    [InlineData("\u2744")]
+    public void AGlyphOfAFewShadesIsReadInANightTint(string text)
+    {
+        using var own = Draw(text, EmojiFont, new RGBAColor32(255, 255, 255), tint: null);
+        using var night = Draw(text, EmojiFont, new RGBAColor32(255, 255, 255), new GlyphTint(Black, new RGBAColor32(0xff, 0x6a, 0)));
+
+        // In their own colours both are light on black all over, so what is read there is the glyph. Of the sun 0.80 was read at night with Fonts 3.2, 0.03 with 3.3 and
+        // 0.87 with 3.4, of the snowflake 0.46, 0.09 and 0.44.
+        var glyph = ReadOnBlack(own);
+        glyph.ShouldBeGreaterThan(200, "drawn at all");
+        ((double)ReadOnBlack(night) / glyph).ShouldBeGreaterThan(0.4, "it is still read at night");
+    }
+
+    // How many pixels have the 3:1 that a part of an icon needs.
+    private static int ReadOnBlack(RgbaImageRenderer renderer)
+    {
+        var pixels = renderer.Surface.Pixels;
+        var read = 0;
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            if (RGBAColor32.ContrastRatio(new RGBAColor32(pixels[i], pixels[i + 1], pixels[i + 2]), Black) >= 3)
+            {
+                read++;
+            }
+        }
+        return read;
+    }
+
     [Fact]
     public void TextThatIsNotAColourGlyphKeepsItsInkUnderATint()
     {
