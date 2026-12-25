@@ -81,8 +81,8 @@ public class ColorGlyphTintTests
         using var own = Draw(text, EmojiFont, new RGBAColor32(255, 255, 255), tint: null);
         using var night = Draw(text, EmojiFont, new RGBAColor32(255, 255, 255), new GlyphTint(Black, new RGBAColor32(0xff, 0x6a, 0)));
 
-        // In their own colours both are light on black all over, so what is read there is the glyph. Of the sun 0.80 was read at night with Fonts 3.2, 0.03 with 3.3 and
-        // 0.87 with 3.4, of the snowflake 0.46, 0.09 and 0.44.
+        // In their own colours both are light on black all over, so what is read there is the glyph. Of the sun 0.87 was read at night with Fonts 3.2, 0.03 with 3.3 and
+        // 0.87 with 3.4, of the snowflake 0.52, 0.09 and 0.44, each over that version's own count of the glyph.
         var glyph = ReadOnBlack(own);
         glyph.ShouldBeGreaterThan(200, "drawn at all");
         ((double)ReadOnBlack(night) / glyph).ShouldBeGreaterThan(0.4, "it is still read at night");
