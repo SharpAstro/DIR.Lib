@@ -33,6 +33,13 @@ public static class TextFit
     public const float DefaultMinFontSize = 6f;
 
     /// <summary>
+    /// How far a run may measure past its room and still fit: a hundredth of a pixel, which nobody sees. A room is often what is left of a width that had a padding
+    /// added to it and taken off again, and that can come back a few millionths short of the very text the width was made for: one button label in 24 was cut for
+    /// it, "Cancel" to "Can…". The engine's wrap asks with the same slack.
+    /// </summary>
+    internal const float RoomSlack = 0.01f;
+
+    /// <summary>
     /// How to draw <paramref name="text"/> so it occupies no more than <paramref name="maxWidth"/>, per the
     /// run's own <paramref name="trim"/> policy: the (possibly shortened) string and the (possibly reduced)
     /// size to draw it at. A run that already fits comes back untouched, which is the common case and costs
@@ -72,7 +79,7 @@ public static class TextFit
 
         // The early-out that keeps this affordable per-leaf per-frame: one measurement answers the
         // overwhelmingly common "it fits" case, and neither branch below is entered.
-        if (Measure(renderer, text, fontPath, fallback, emojiFont, fontSize) <= maxWidth)
+        if (Measure(renderer, text, fontPath, fallback, emojiFont, fontSize) <= maxWidth + RoomSlack)
         {
             return (text, fontSize);
         }
@@ -213,7 +220,7 @@ public static class TextFit
         if (maxWidth <= 0f) return "";
         if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(fontPath)) return text;
         if (TrimMemo.TryGet(text, fontPath, fallback, emojiFont, fontSize, maxWidth, trim, out var remembered)) return remembered;
-        if (Measure(renderer, text, fontPath, fallback, emojiFont, fontSize) <= maxWidth) return text;
+        if (Measure(renderer, text, fontPath, fallback, emojiFont, fontSize) <= maxWidth + RoomSlack) return text;
         if (IsSingleGrapheme(text)) return text;
 
         // A binary search over the kept length: the walk down from the full run was one measurement per character
