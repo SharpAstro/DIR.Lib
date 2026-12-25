@@ -24,6 +24,11 @@ at 484.6, which a page that shares its height out makes at most window sizes, th
 ground of the next row covered its lower edge. Both stand on their row's pixels now, and so do their press areas and a field's leading icon. Only a
 field between two pixels moves, and by one pixel.
 
+**Fix, in a 14.9 patch: a label is not cut in a box that was made for it.** A box as wide as its text has a padding added to that width and taken off again,
+and the sum can come back a few millionths of a pixel short. The text then counted as too wide and ended in an ellipsis: 102 of 2,412 button labels over
+display sizes from 100 % to 300 %, "Cancel" as "Can…" at 120 %, and as many plain texts. A run may now measure a hundredth of a pixel past its room, in the
+engine's wrap (a button's label, a paragraph's words) and in `TextFit`. A cell grid is unchanged: cells add up.
+
 ## 14.8
 
 A chosen segment can be shown by an edge, and a text field with the keyboard is drawn in the palette's focus colour.

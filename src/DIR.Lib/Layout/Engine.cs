@@ -134,6 +134,10 @@ public static class Engine
     /// </summary>
     private const float ScrollFitEpsilon = 1e-3f;
 
+    /// <summary>Whether what takes <paramref name="main"/> fits <paramref name="room"/>, but for what rounding took off the room (<see cref="TextFit.RoomSlack"/>,
+    /// which is nothing on a cell grid).</summary>
+    private static bool Fits<T>(T main, T room) where T : INumber<T> => main <= room + T.CreateTruncating(TextFit.RoomSlack);
+
     /// <summary>
     /// Measures a node's intrinsic (content-driven) size against <paramref name="available"/>. Exposed for
     /// tests and Auto-sizing callers; <see cref="Arrange{T}"/> uses it internally for <c>Auto</c> children.
@@ -1621,7 +1625,7 @@ public static class Engine
         // Narrow rule: when the first item does not fit beside the trailing node, line 1 holds only the
         // trailing node and the items start on line 2. (Without a trailing node the first child always
         // takes line 1, however wide it is.)
-        if (trailing is not null && (n == 0 || childMains[0] > firstLineAvail))
+        if (trailing is not null && (n == 0 || !Fits(childMains[0], firstLineAvail)))
         {
             PlaceTrailing(trailCross, crossCursor);
             crossCursor += trailCross + lineGap;
@@ -1652,7 +1656,7 @@ public static class Engine
                 var lead = lineEnd == lineStart
                     ? T.Zero
                     : gap + ToSurfaceOn(ctx, children[lineEnd].LeadingGap, axis);
-                if (lineEnd == lineStart && wrap.Ellipsis && childMains[lineEnd] > lineAvail
+                if (lineEnd == lineStart && wrap.Ellipsis && !Fits(childMains[lineEnd], lineAvail)
                     && children[lineEnd] is Node.Leaf { Content: Content.Text wide } wideLeaf)
                 {
                     // A text leaf wider than the whole line it opens ends in an ellipsis at the line's room.
@@ -1660,12 +1664,12 @@ public static class Engine
                     clamped[lineEnd] = wideLeaf with { Content = wide with { Value = wideText, WidthSample = null } };
                     childMains[lineEnd] = wideMain;
                     // Always full, though MeasureWrap tests cut != main: when the cut changed nothing the leaf is still
-                    // wider than the line, so used + extra > lineAvail already sends the next child to a new line.
+                    // wider than the line, so used + extra does not fit and already sends the next child to a new line.
                     lineFull = true;
                 }
 
                 var extra = lead + childMains[lineEnd];
-                if (lineEnd > lineStart && used + extra > lineAvail)
+                if (lineEnd > lineStart && !Fits(used + extra, lineAvail))
                 {
                     break;
                 }
@@ -2138,7 +2142,7 @@ public static class Engine
     /// same cut <see cref="ArrangeWrap"/> lays out.</summary>
     private static T ClampWrapMain<T>(Node.Wrap wrap, Node child, T main, T lineAvail, Axis axis,
         IMeasureContext<T> ctx) where T : INumber<T>
-        => wrap.Ellipsis && main > lineAvail && child is Node.Leaf { Content: Content.Text text }
+        => wrap.Ellipsis && !Fits(main, lineAvail) && child is Node.Leaf { Content: Content.Text text }
             ? EllipsizeWrapText(text, main, lineAvail, axis, ctx).Main
             : main;
 
@@ -2183,7 +2187,7 @@ public static class Engine
         lineCross = trailCross;
         // Narrow rule, as in ArrangeWrap: line 1 holds only the trailing node, items start on line 2.
         var skipFirst = trailing is not null
-            && ResolveWrapChild(children[0], axis, available, ctx).Main > firstLineAvail;
+            && !Fits(ResolveWrapChild(children[0], axis, available, ctx).Main, firstLineAvail);
         if (skipFirst)
         {
             maxLineMain = trailMain;
@@ -2207,7 +2211,7 @@ public static class Engine
             var extra = itemsInLine == 0
                 ? main
                 : gap + ToSurfaceOn(ctx, children[i].LeadingGap, axis) + main;
-            if (itemsInLine > 0 && (lineFull || used + extra > (lines == 1 ? firstLineAvail : mainAvail)))
+            if (itemsInLine > 0 && (lineFull || !Fits(used + extra, lines == 1 ? firstLineAvail : mainAvail)))
             {
                 maxLineMain = Max(maxLineMain, lines == 1 ? Line1Main(used, itemsInLine) : used);
                 totalCross += lineCross;
@@ -2251,7 +2255,7 @@ public static class Engine
                 var extra = inLine == 0
                     ? main
                     : gap + ToSurfaceOn(ctx, children[i].LeadingGap, axis) + main;
-                if (inLine > 0 && (full || usedInLine + extra > (counted == 0 ? firstLineAvail : mainAvail)))
+                if (inLine > 0 && (full || !Fits(usedInLine + extra, counted == 0 ? firstLineAvail : mainAvail)))
                 {
                     totalCross += lineTop;
                     counted++;
