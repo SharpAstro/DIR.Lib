@@ -11,13 +11,30 @@ internal static class WrappedWords
     // A long word split where a line may break: after a path separator or punctuation, never inside a number (a '.' or ','
     // with a digit on each side).
     // A short word is one piece; a long run with no break point is cut by the engine's ellipsis rule instead.
+    // A word of Chinese or Japanese is cut into its pieces first (UnspacedText), and each is then broken as it would be alone.
     private static List<string> BreakPieces(string word)
     {
         var pieces = new List<string>();
+        if (UnspacedText.In(word))
+        {
+            foreach (var part in UnspacedText.Pieces(word))
+            {
+                AddPieces(part, unspaced: true, pieces);
+            }
+        }
+        else
+        {
+            AddPieces(word, unspaced: false, pieces);
+        }
+        return pieces;
+    }
+
+    private static void AddPieces(string word, bool unspaced, List<string> pieces)
+    {
         if (word.Length < LongWord)
         {
             pieces.Add(word);
-            return pieces;
+            return;
         }
 
         var start = 0;
@@ -27,7 +44,7 @@ internal static class WrappedWords
             var after = prev is '\\' or '/' or '|' or ',' or ';' or '=' or '&' or '-' or '_' or '.';
             // A '.' or ',' with a digit on each side is inside a number ("11.95", "1,024"): no break there.
             var inNumber = prev is '.' or ',' && i >= 2 && char.IsDigit(word[i - 2]) && char.IsDigit(word[i]);
-            if (after && !inNumber)
+            if (after && !inNumber && (!unspaced || UnspacedText.MayBeginLine(word.AsSpan(i))))
             {
                 pieces.Add(word[start..i]);
                 start = i;
@@ -35,7 +52,6 @@ internal static class WrappedWords
         }
 
         pieces.Add(word[start..]);
-        return pieces;
     }
 
     // Words in a WrapH capped at maxLines: the text wraps, and what does not fit ends in an ellipsis with the whole
