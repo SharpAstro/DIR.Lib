@@ -127,6 +127,10 @@ public static partial class Builder
     /// comma never wraps away from its word.
     /// </para>
     /// <para>
+    /// Chinese and Japanese put no space between words, so a word holding their characters is cut where
+    /// <see cref="UnspacedText"/> says a line may break, each piece a leaf of its own with its part's colour, face and link.
+    /// </para>
+    /// <para>
     /// Code is not re-wrapped: a fenced block's line is a line, cut where it does not fit, as a terminal would show it.
     /// Math is its Unicode rendering, inline and as a block; images are their alt text.
     /// </para>
@@ -273,7 +277,14 @@ public static partial class Builder
                 // The space after a word is its own, measured in its font, rather than the wrap's gap: a gap is in
                 // design units, and on a cell surface a fraction of a cell rounds to none, running the words together.
                 parts[^1] = parts[^1] with { Text = parts[^1].Text + " " };
-                words.Add(MarkdownWord(parts, size, style));
+                if (HoldsUnspaced(parts))
+                {
+                    AddUnspacedWord(parts, size, style, words);
+                }
+                else
+                {
+                    words.Add(MarkdownWord(parts, size, style));
+                }
                 parts.Clear();
             }
         }
@@ -310,6 +321,39 @@ public static partial class Builder
         }
         EndLine();
         return lines.Count == 1 ? lines[0] : VStack([.. lines]).WithGap(size * 0.2f);
+    }
+
+    private static bool HoldsUnspaced(List<MarkdownRun> parts)
+    {
+        foreach (var part in parts)
+        {
+            if (UnspacedText.In(part.Text))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A word of Chinese or Japanese (often a whole sentence): each part that holds such a script is cut into its pieces, each
+    // a run with the part's colour, link and face, and the pieces a line may not part (a comma after a code span, a bracket
+    // before bold text) are one unit, as the parts of any other word are.
+    private static void AddUnspacedWord(List<MarkdownRun> parts, float size, MarkdownStyle style, List<Node> words)
+    {
+        var unit = new List<MarkdownRun>();
+        foreach (var part in parts)
+        {
+            foreach (var piece in UnspacedText.In(part.Text) ? UnspacedText.Pieces(part.Text) : [part.Text])
+            {
+                if (unit.Count > 0 && UnspacedText.MayBreak(unit[^1].Text, piece))
+                {
+                    words.Add(MarkdownWord(unit, size, style));
+                    unit.Clear();
+                }
+                unit.Add(part with { Text = piece });
+            }
+        }
+        words.Add(MarkdownWord(unit, size, style));
     }
 
     private static Node MarkdownWord(List<MarkdownRun> parts, float size, MarkdownStyle style)

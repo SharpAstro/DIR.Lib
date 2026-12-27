@@ -200,7 +200,9 @@ public static partial class Builder
         => Tooltip(request.Anchor, TooltipText(request.Text, style), style, request.Side);
 
     // Words as text leaves, each ending in its space, in a WrapH; a word is cut into pieces after its separators
-    // (no gap between them) so a path can break there. A text with no newline and no wrap needed stays one leaf's
+    // (no gap between them) so a path can break there. A word of Chinese or Japanese is first cut into its pieces
+    // (UnspacedText), since a whole sentence of theirs is one word, and no cut leaves a line beginning with a mark
+    // that may not. A text with no newline and no wrap needed stays one leaf's
     // worth of line. Explicit newlines are separate lines.
     private static Node TooltipText(string text, TooltipStyle style)
     {
@@ -217,11 +219,28 @@ public static partial class Builder
                 }
                 var w = word.ToString();
                 word.Clear();
+                if (UnspacedText.In(w))
+                {
+                    var done = 0;
+                    foreach (var part in UnspacedText.Pieces(w))
+                    {
+                        done += part.Length;
+                        AddCut(part, space && done == w.Length, unspaced: true);
+                    }
+                }
+                else
+                {
+                    AddCut(w, space, unspaced: false);
+                }
+            }
+            void AddCut(string w, bool space, bool unspaced)
+            {
                 var start = 0;
                 for (var i = 0; i < w.Length; i++)
                 {
                     var last = i == w.Length - 1;
-                    if (last || w[i] is '/' or (char)92 or '.' or '-' or '_' or ':' or ',' or ';')
+                    if (last || (w[i] is '/' or (char)92 or '.' or '-' or '_' or ':' or ',' or ';'
+                        && (!unspaced || UnspacedText.MayBeginLine(w.AsSpan(i + 1)))))
                     {
                         var piece = w[start..(i + 1)] + (last && space ? " " : "");
                         pieces.Add(Text(piece, style.FontSize, style.Text).WAuto());
