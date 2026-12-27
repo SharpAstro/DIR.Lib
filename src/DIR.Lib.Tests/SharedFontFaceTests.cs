@@ -24,7 +24,8 @@ public sealed class SharedFontFaceTests : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Windows keeps a mapped file open while the process runs.
+            // The faces stay mapped while the process runs, and not every file system can delete a mapped file.
+            // A temp folder left behind is not worth failing a test for.
         }
     }
 
@@ -70,9 +71,14 @@ public sealed class SharedFontFaceTests : IDisposable
         DrawEmoji(renderer, new FontFallbackResolver(primary, [Copy("Noto-COLRv1.ttf")]));
 
         var resolver = new FontFallbackResolver(primary, [emoji]);
+        // The warm-up drew on this surface too, so it is cleared: what is there afterwards is the measured draw's.
+        Array.Clear(renderer.Surface.Pixels);
         var before = GC.GetAllocatedBytesForCurrentThread();
         DrawEmoji(renderer, resolver);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // A draw that drew nothing would allocate little too.
+        renderer.Surface.Pixels.ShouldContain(b => b != 0);
 
         // Measured: about 180 KB with the shared face, and 11.8 MB with OpenTypeFont.LoadFromFile put back (the file is
         // 10.7 MB, and reading it into memory costs all of it).
