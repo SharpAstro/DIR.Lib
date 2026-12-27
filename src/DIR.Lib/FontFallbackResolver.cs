@@ -203,7 +203,7 @@ public sealed class FontFallbackResolver
         return chosen;
     }
 
-    /// <summary>True if any available face covers <paramref name="rune"/>.</summary>
+    /// <summary>True if any available face covers <paramref name="rune"/>; of a control character only the primary is asked.</summary>
     public bool CanRender(Rune rune) => TryResolveFont(rune) is not null;
 
     /// <summary>
@@ -285,7 +285,8 @@ public sealed class FontFallbackResolver
     /// <summary>
     /// Split <paramref name="text"/> into consecutive runs that each render with one font: the
     /// primary where it covers the codepoint, else the first fallback that does, else the primary
-    /// (so the glyph degrades to <c>.notdef</c> rather than vanishing).
+    /// (so the glyph degrades to <c>.notdef</c> rather than vanishing). A control character is always
+    /// the primary's.
     /// </summary>
     public List<(string Text, string FontPath)> CoverageRuns(string text)
     {
