@@ -189,8 +189,9 @@ public sealed class FontFallbackResolver
         {
             chosen = _primaryFontPath;
         }
-        // No face has a glyph for a tab, a line feed or an escape, so looking for one read every fallback from disk, tens of
-        // megabytes for a script's. Drawing names the primary for it, as for any character that no face covers.
+        // A control character is not text to draw, so no fallback is read for one. Most faces have no glyph for it (a few,
+        // Batang among them, map a tab to a visible one), so looking for one read every fallback from disk, tens of megabytes
+        // for a script's. Drawing names the primary for it, as for any character that no face covers.
         else if (!Rune.IsControl(rune))
         {
             foreach (var fb in _fallbackPaths)
