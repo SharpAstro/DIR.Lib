@@ -23,7 +23,7 @@ public static class UnspacedText
     private const char FirstUnspaced = '\u2E80';
 
     // Closing punctuation, wide and plain: no line begins with it, and a piece ends after it, so the next one begins with a phrase.
-    private const string Closing = "、。，．・：；？！…‥’”）〕］｝〉》」』】〟〗〙％℃｡､｣･" + ",.:;?!)]}%";
+    private const string Closing = "、。，．・：；？！…‥’”）〕］｝〉》」』】〟〗〙％℃￠｡､｣･" + ",.:;?!)]}%";
 
     // Marks that voice, repeat or lengthen what is before them, and the small kana: no line begins with one either.
     private const string Following = "゛゜ヽヾゝゞ々〻ー" + "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ" + "ｧｨｩｪｫｬｭｮｯｰﾞﾟ"
@@ -31,7 +31,7 @@ public static class UnspacedText
         + "/／-－～〜";
 
     // Opening punctuation, wide and plain: no line ends with it.
-    private const string Opening = "‘“（〔［｛〈《「『【〝〖〘｢＄￡￥" + "([{";
+    private const string Opening = "‘“（〔［｛〈《「『【〝〖〘｢＄￡￥￦" + "([{";
 
     // The quotes that open and close with one character: no break on either side of them (UAX #14, class QU).
     private const string Quotes = "\"'＂＇";
@@ -109,12 +109,13 @@ public static class UnspacedText
 
     private static bool Holds(string marks, Rune rune) => rune.IsBmp && marks.Contains((char)rune.Value);
 
-    // Chinese characters, kana (the halfwidth ones too), their punctuation and the wide forms. Not Hangul: Korean puts spaces between its words.
+    // Chinese characters, kana (the halfwidth ones too), their punctuation and the wide forms. Not Hangul: Korean puts spaces between its words,
+    // and its won sign (U+FFE6) is left out with it, so a Korean price stays one word.
     private static bool IsUnspaced(Rune rune) => rune.Value
         is >= FirstUnspaced and <= 0x312F
         or >= 0x3190 and <= 0x9FFF
         or >= 0xF900 and <= 0xFAFF
         or >= 0xFF01 and <= 0xFF9F
-        or >= 0xFFE0 and <= 0xFFE6
+        or >= 0xFFE0 and <= 0xFFE5
         or >= 0x20000 and <= 0x3FFFF;
 }

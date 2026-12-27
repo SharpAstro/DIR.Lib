@@ -52,6 +52,9 @@ public class UnspacedTextTests
 
     [Theory]
     [InlineData("확인했습니다")]
+    [InlineData("￦10,000")]
+    [InlineData("가격은￦10,000입니다")]
+    [InlineData("price:￦500")]
     [InlineData("WindowFonts.cs")]
     [InlineData("done✓")]
     [InlineData("😀👍")]
@@ -117,12 +120,21 @@ public class UnspacedTextTests
     [Theory]
     [InlineData("价格＄100元", "＄")]
     [InlineData("价格￥五百元", "￥")]
+    [InlineData("价格￦100元", "￦")]
+    [InlineData("价格￦五百元", "￦")]
     public void NoLineEndsWithACurrencySignBeforeItsAmount(string word, string sign)
     {
         var pieces = UnspacedText.Pieces(word).ToArray();
 
         string.Concat(pieces).ShouldBe(word);
         pieces.ShouldAllBe(p => !p.EndsWith(sign, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AWonSignAndACentSignStayWithTheirAmount()
+    {
+        UnspacedText.Pieces("价格￦100元").ShouldBe(["价格", "￦100", "元"]);
+        UnspacedText.Pieces("5￠").ShouldBe(["5￠"]);
     }
 
     [Theory]
