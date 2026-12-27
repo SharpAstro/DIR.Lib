@@ -335,25 +335,37 @@ public static partial class Builder
         return false;
     }
 
-    // A word of Chinese or Japanese (often a whole sentence): each part that holds such a script is cut into its pieces, each
-    // a run with the part's colour, link and face, and the pieces a line may not part (a comma after a code span, a bracket
-    // before bold text) are one unit, as the parts of any other word are.
+    // A word of Chinese or Japanese (often a whole sentence) is cut into the pieces a line may break between, taken over the
+    // whole word so that styling moves no break: a piece that runs from one part into the next (a comma after a code span, a
+    // bracket before bold text) is one unit of those parts, each with its own colour, link and face.
     private static void AddUnspacedWord(List<MarkdownRun> parts, float size, MarkdownStyle style, List<Node> words)
     {
-        var unit = new List<MarkdownRun>();
+        var word = new StringBuilder();
         foreach (var part in parts)
         {
-            foreach (var piece in UnspacedText.In(part.Text) ? UnspacedText.Pieces(part.Text) : [part.Text])
-            {
-                if (unit.Count > 0 && UnspacedText.MayBreak(unit[^1].Text, piece))
-                {
-                    words.Add(MarkdownWord(unit, size, style));
-                    unit.Clear();
-                }
-                unit.Add(part with { Text = piece });
-            }
+            word.Append(part.Text);
         }
-        words.Add(MarkdownWord(unit, size, style));
+        var unit = new List<MarkdownRun>();
+        var at = 0;
+        var used = 0;
+        foreach (var piece in UnspacedText.Pieces(word.ToString()))
+        {
+            for (var left = piece.Length; left > 0;)
+            {
+                var part = parts[at];
+                var take = Math.Min(left, part.Text.Length - used);
+                unit.Add(part with { Text = part.Text.Substring(used, take) });
+                left -= take;
+                used += take;
+                if (used == part.Text.Length)
+                {
+                    at++;
+                    used = 0;
+                }
+            }
+            words.Add(MarkdownWord(unit, size, style));
+            unit.Clear();
+        }
     }
 
     private static Node MarkdownWord(List<MarkdownRun> parts, float size, MarkdownStyle style)
