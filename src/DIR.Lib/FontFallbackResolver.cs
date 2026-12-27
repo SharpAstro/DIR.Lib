@@ -163,6 +163,9 @@ public sealed class FontFallbackResolver
     /// vanishing, which is right for drawing but hides the miss from the caller. Ask here when
     /// the answer changes what you draw — substituting an ASCII spelling for a symbol the
     /// machine has no face for, say.</para>
+    ///
+    /// <para>A control character is asked of the primary alone, so a tab beside a character past
+    /// ASCII loads no other face.</para>
     /// </summary>
     public string? TryResolveFont(Rune rune)
     {
@@ -186,7 +189,9 @@ public sealed class FontFallbackResolver
         {
             chosen = _primaryFontPath;
         }
-        else
+        // No face has a glyph for a tab, a line feed or an escape, so looking for one read every fallback from disk, tens of
+        // megabytes for a script's. Drawing names the primary for it, as for any character that no face covers.
+        else if (!Rune.IsControl(rune))
         {
             foreach (var fb in _fallbackPaths)
             {

@@ -55,6 +55,38 @@ public sealed class FontFallbackResolverTests
         r.CanRender("A♔").ShouldBeTrue();
     }
 
+    /// <summary>
+    /// A face that has been read is kept, so a fallback whose file is gone answers only if it was read before: here for
+    /// the letter that no other face has.
+    /// </summary>
+    [Fact]
+    public void TryResolveFont_ReadsNoFallbackForAControlCharacter()
+    {
+        var copy = Path.Combine(Path.GetTempPath(), $"dirlib-control-{Guid.NewGuid():N}.ttf");
+        File.Copy(Font(DejaVu), copy);
+        try
+        {
+            var r = new FontFallbackResolver(Font(Merida), [copy]);
+            foreach (var control in "\t\n\r\u001b\u0085")
+                r.TryResolveFont(new Rune(control)).ShouldBeNull();
+
+            File.Delete(copy);
+            r.TryResolveFont(LatinA).ShouldBeNull();
+        }
+        finally
+        {
+            File.Delete(copy);
+        }
+    }
+
+    /// <summary>NotoColorEmoji maps the carriage return, to an empty glyph; it is not that face's to draw.</summary>
+    [Fact]
+    public void CoverageRuns_AControlCharacterStaysWithThePrimary()
+    {
+        Resolver(DejaVu, Emoji).CoverageRuns("a\t…\r\U0001F680")
+            .ShouldBe([("a\t…\r", Font(DejaVu)), ("\U0001F680", Font(Emoji))]);
+    }
+
     /// <summary>Drawing still degrades to the primary rather than dropping the glyph.</summary>
     [Fact]
     public void CoverageRuns_UncoveredCodepoint_StillNamesThePrimary()
