@@ -13,12 +13,15 @@ changed and why.
 
 A tab costs no font. No API change (the first box of #456).
 
-- **`FontFallbackResolver` asks the primary alone for a control character.** No face has a glyph for a tab, a line feed or an escape, so one
-  of them in a text with any character past ASCII was looked for in every face of the chain, and each was read whole from disk. In pilot,
-  whose chain ends in the machine's Chinese, Japanese and Korean faces, one tab in a tool's output cost 85 MB and 52 ms with no such text
-  on the screen. A line of ASCII alone was spared until a narrow column cut it: the ellipsis is past ASCII.
+- **`FontFallbackResolver` asks the primary alone for a control character.** A control character is not text to draw, and most faces
+  have no glyph for one, so a tab in a text with any character past ASCII was looked for in every face of the chain, and each was read
+  whole from disk. In pilot, whose chain ends in the machine's Chinese, Japanese and Korean faces, one tab in a tool's output cost 85
+  MB and 52 ms with no such text on the screen. A line of ASCII alone was spared until a narrow column cut it: the ellipsis is past
+  ASCII.
 - Drawings are as they were: the primary draws a control character, as it draws any character that no face covers. The one exception is a
-  chain with a face that maps the carriage return, NUL or delete to an empty glyph, as some do; that one is the primary's now too.
+  chain with a fallback that maps a control character to a glyph, drawn or empty: that character is the primary's now too. Some
+  faces map the carriage return, NUL or delete to an empty glyph, and a few (Batang and New Gulim among them) map a tab or an
+  escape to a visible one, which is no longer drawn.
 
 ## 14.11
 
