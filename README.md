@@ -275,6 +275,8 @@ A LALR.CC-driven markdown + math-mode LaTeX pipeline. The math, markdown-inline,
 - **`Mhchem`** — renders an mhchem `\ce{...}` body to Unicode (auto-subscripts, arrows, ion charges, …).
 - **`MarkdownMacros`** — parser-side facade: macro expansion (`\text{}`, `\boxed{}`, `\ce{}`, `\begin/\end` environments), backslash-escape resolution, and the `RenderMathUnicode` entry point.
 
+A line of Chinese or Japanese wraps between its characters, in the layout's Markdown paragraph, the tooltip and the wrapped text of notifications and confirm strips. `DIR.Lib.UnspacedText` is the public rule (`In`, `Pieces`, `MayBreak`) for a view that wraps its own text.
+
 ## Usage
 
 ```csharp
