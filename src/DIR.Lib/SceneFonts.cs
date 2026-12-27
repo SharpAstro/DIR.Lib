@@ -18,6 +18,10 @@ namespace DIR.Lib;
 /// <para><b>Shaping is plain</b>: one glyph a character and pair kerning (<see cref="SceneText.ShaperFor(SceneFontResolver)"/>).
 /// That is right for Latin, Greek and Cyrillic labels. A drawing whose text needs ligatures, joining or reordering
 /// is given a <see cref="SceneTextShaper"/> of the caller's own in <see cref="SceneRenderOptions.ShapeText"/>.</para>
+/// <para>Faces are the process's shared ones (<see cref="OpenTypeFont.LoadSharedById(string)"/>), so a font file is
+/// mapped and opened once, whoever uses it, and stays mapped while the process runs: on Windows it cannot be
+/// overwritten in place (it can be deleted or renamed away and written anew), and on Linux and macOS a file cut short
+/// under a running process ends it. A host replaces a font by a new file.</para>
 /// </remarks>
 public static class SceneFonts
 {
@@ -138,9 +142,7 @@ public static class SceneFonts
         {
             try
             {
-                return FontFaceId.TryParse(faceId, out string path, out int index) && !File.Exists(faceId)
-                    ? OpenTypeFont.LoadFromFile(path, index)
-                    : OpenTypeFont.LoadFromFile(faceId);
+                return OpenTypeFont.LoadSharedById(faceId);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException or ArgumentException)
             {

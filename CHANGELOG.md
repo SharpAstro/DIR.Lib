@@ -9,6 +9,21 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.15
+
+The first Chinese character costs a few MB of memory, not about 45. Additive (closes SharpAstro/DIR.Lib#456).
+
+- `FontFallbackResolver` and `SceneFonts` take their faces from the shared ones of SharpAstro.Fonts
+  (`OpenTypeFont.LoadSharedById`), so a font file is mapped and opened once in a process, whoever looks a character up in
+  it or draws it. Before, each of them and the rasterizer read the whole file into memory.
+- Measured (managed heap, one `U+4E2D` in `msyh.ttc`, 19.7 MB, with DejaVu Sans as primary): 21.1 MB after the lookup and
+  41.4 MB after drawing it before; 0.66 MB and 0.70 MB now. The drawn pixels are the same to the byte.
+- A mapped file stays mapped while the process runs. A host that rewrites a font in place must instead write a new file:
+  on Windows the old one cannot be overwritten (it can be deleted or renamed away and written anew), and on Linux and
+  macOS a file cut short under a running process ends it.
+- Takes SharpAstro.Fonts and SharpAstro.Fonts.Shaping 3.7, so a consumer that pins SharpAstro.Fonts below 3.7 moves its
+  pin.
+
 ## 14.14
 
 Chinese and Japanese lines wrap between their characters. Additive (SharpAstro/DIR.Lib#457).
