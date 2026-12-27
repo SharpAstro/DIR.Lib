@@ -114,13 +114,13 @@ namespace DIR.Lib
         bool ITextSelectionHost.SelectionStartsAt(float x, float y) => _selectionOptedIn && SelectionRouted && RegionsAreCurrent && Selection.StartsAt(x, y);
 
         // Called by PaintLayout for the reserved leaf, in the rect it was arranged to (the node WithSelection laid it over, so a press
-        // outside that starts nothing); paints with the resolver the page was measured with.
-        private void PaintSelection(PixelMeasureContext<TSurface> ctx, RectF32 area)
+        // outside that starts nothing); redraws each run with the faces it was drawn in.
+        private void PaintSelection(RectF32 area)
         {
             Selection.Frame(SelectableTextRegions, SelectionViewport, area);
             Selection.Paint(
                 (text, region, x, y, width, height, color) =>
-                    DrawText(text, region.FontPath, ctx.Fallback, ctx.StatedEmojiFontPath ?? EmojiFontPath, x, y, width, height, region.FontSize, color, TextAlign.Near, region.VerticalAlign),
+                    DrawText(text, region.FontPath, region.FontFallback, region.EmojiFontPath, x, y, width, height, region.FontSize, color, TextAlign.Near, region.VerticalAlign),
                 SelectionBackground, SelectionForeground);
         }
     }

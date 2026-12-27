@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using DIR.Lib;
 using DIR.Lib.Layout;
@@ -20,6 +21,98 @@ public class UnspacedWrapTests
     private const string Closing = "，。）！？」、ーっ：；", Opening = "（「";
 
     private const string Sentence = "请检查一下今天早上合并队列里失败的那几个拉取请求，看看是不是同一个原因造成的（如果是的话，就把修复放在一个分支里）。";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoLineBeginsOrEndsWithAStraightQuote(bool cells)
+    {
+        const string text = "他说\"你好\"。然后就把修复放在\"同一个分支\"里，再看看\"合并队列\"。";
+        var tree = Builder.Markdown(text);
+
+        foreach (var width in Widths(cells))
+        {
+            var lines = Lines(Arrange(tree, cells, width));
+
+            string.Concat(lines).TrimEnd().ShouldBe(text, $"at {width}");
+            LinesAreWellFormed(lines, $"at {width}");
+            // No break is allowed on either side of a quote, so no line begins or ends with one.
+            lines.ShouldAllBe(line => !line.StartsWith('"') && !line.TrimEnd().EndsWith('"'), $"at {width}");
+        }
+    }
+
+    // ---- copying what wrapped, drawn by a fallback face ----
+
+    // No fixture face holds Chinese, so the "sentence" is of the circled ideographs and part marks Noto's emoji face has and
+    // DejaVu lacks: characters of the same ranges, cut into the same pieces. The stub draws a face's missing glyph narrow, so
+    // measuring a run in the primary alone would put the glyphs apart, as tofu widths did with a real Chinese font.
+    private const string Primary = "DejaVuSans.ttf", Fallback = "NotoColorEmoji.ttf";
+
+    private static string FontFile(string name) => Path.Combine(AppContext.BaseDirectory, "Fonts", name);
+
+    private sealed class ByFaceRenderer() : RgbaImageRenderer(400, 400)
+    {
+        public override (float Width, float Height) MeasureText(ReadOnlySpan<char> text, string fontFamily, float fontSize)
+        {
+            var width = 0f;
+            foreach (var rune in text.EnumerateRunes())
+            {
+                var missing = rune.Value >= 0x2E80 && fontFamily == FontFile(Primary);
+                width += (missing ? 0.25f : 1f) * fontSize;
+            }
+            return (width, fontSize);
+        }
+
+        public override void DrawText(ReadOnlySpan<char> text, string fontFamily, float fontSize, RGBAColor32 fontColor,
+            in RectInt layout, TextAlign horizAlign = TextAlign.Near, TextAlign vertAlign = TextAlign.Center)
+        {
+        }
+    }
+
+    private sealed class SelectingHost(Renderer<RgbaImage> renderer) : PixelWidgetBase<RgbaImage>(renderer)
+    {
+        public void Render(Node page, float width)
+        {
+            BeginFrame();
+            RenderLayout(WithSelection(page), new RectF32(0f, 0f, width, 400f), fontPath: FontFile(Primary), scale: DesignScale.One);
+        }
+    }
+
+    [Fact]
+    public void AWrappedSentenceDrawnByAFallbackFaceCopiesAsItsSource()
+    {
+        const string sentence = "㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙㊗㊙";
+        var resolver = new FontFallbackResolver(FontFile(Primary), [FontFile(Fallback)]);
+        resolver.PrimaryCoversAll(sentence).ShouldBeFalse("the fallback draws it");
+        using var renderer = new ByFaceRenderer();
+        var host = new SelectingHost(renderer) { FontFallback = resolver };
+        // A link is the Markdown text the painter registers as selectable.
+        var page = Builder.Markdown($"[{sentence}](https://x.test/q)", new MarkdownStyle { OnLink = _ => { } });
+
+        host.Render(page, 150f);
+        var regions = host.SelectableTextRegions.ToArray();
+        regions.Length.ShouldBeGreaterThan(2, "one region a piece");
+        regions.Select(r => r.Y).Distinct().Count().ShouldBeGreaterThan(1, "and wrapped");
+
+        string Drag(float fromX, float fromY, float toX, float toY)
+        {
+            host.Selection.HandleInput(new InputEvent.MouseDown(fromX, fromY), (_, _) => true).ShouldBeTrue();
+            host.Selection.HandleInput(new InputEvent.MouseMove(toX, toY, MouseButton.Left), (_, _) => true);
+            host.Selection.HandleInput(new InputEvent.MouseUp(toX, toY, MouseButton.Left), (_, _) => true);
+            return host.Selection.Text!.Replace("\n", "");
+        }
+
+        var first = regions[0];
+        var last = regions[^1];
+        var middle = first.Y + first.Height / 2f;
+        Drag(first.X + 0.5f, middle, 390f, 390f).ShouldBe(sentence, "no space where two pieces meet");
+
+        // From two characters in, to two characters into the last piece.
+        var size = first.FontSize;
+        Drag(first.X + 2f * size, middle, last.X + 2f * size, last.Y + last.Height / 2f)
+            // The last region of a paragraph carries the space Markdown ends it with.
+            .ShouldBe(sentence[2..(sentence.Length - last.Text.TrimEnd().Length + 2)], "a drag lands on the glyphs as they are drawn");
+    }
 
     private sealed class PixelCtx : IMeasureContext<float>
     {
