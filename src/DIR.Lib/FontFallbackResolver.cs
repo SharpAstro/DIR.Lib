@@ -18,6 +18,11 @@ namespace DIR.Lib;
 /// the primary covers it, because a text face carrying a pictograph outline is not a reason to prefer
 /// it -- see <see cref="TryResolveFont"/>.</para>
 ///
+/// <para>Faces are the process's shared ones (<see cref="OpenTypeFont.LoadSharedById(string)"/>): a font file is
+/// mapped and opened once, whoever looks a character up in it or draws it. So the file stays mapped while the process
+/// runs: on Windows it cannot be overwritten in place (it can be deleted or renamed away and written anew), and on
+/// Linux and macOS a file cut short under a running process ends it. A host replaces a font by a new file.</para>
+///
 /// <para>Renderer-agnostic: <see cref="CoverageRuns(ReadOnlySpan{char}, List{FontRun})"/> is pure; the <see cref="Measure{TSurface}(Renderer{TSurface}, string, float)"/>/
 /// <see cref="Draw"/>/<see cref="FitEllipsis"/> helpers are generic over the backend's
 /// <see cref="Renderer{TSurface}"/>. Caches are concurrent; intended for render-thread UI text.</para>
@@ -314,11 +319,9 @@ public sealed class FontFallbackResolver
     {
         try
         {
-            // Fallback fonts are named by FontFaceId, so a '#N' suffix picks a face out of a
-            // collection — without this a .ttc fallback would silently always be face 0.
-            return FontFaceId.TryParse(fontId, out var path, out var faceIndex) && !File.Exists(fontId)
-                ? OpenTypeFont.LoadFromFile(path, faceIndex)
-                : OpenTypeFont.LoadFromFile(fontId);
+            // Fallback fonts are named by FontFaceId, and LoadSharedById reads the '#N' suffix that picks a face out
+            // of a collection, so a .ttc fallback is not silently always face 0.
+            return OpenTypeFont.LoadSharedById(fontId);
         }
         catch (Exception ex)
         {
