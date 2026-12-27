@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -28,9 +29,18 @@ public sealed class SdfFontAtlasMeasureTests : IDisposable
     /// <summary>An atlas past its first frame, in which it reports dirty for the page it started with.</summary>
     private SdfFontAtlas CreateAtlas(bool synchronous = false, int pageDim = 256, int maxPages = SdfFontAtlas.MaxPages,
         ManagedFontRasterizer? rasterizer = null)
+        => Started(new SdfFontAtlas(rasterizer ?? _rasterizer, maxTextureDimension: 8192, framesInFlight: 2,
+            initialPageDim: pageDim, synchronousRasterize: synchronous, maxPages: maxPages, refuseWhenSaturated: true));
+
+    /// <summary>The same with a background that does nothing until the test says so.</summary>
+    private SdfFontAtlas CreateAtlas(ByHand background)
+        => Started(new SdfFontAtlas(_rasterizer, maxTextureDimension: 8192, framesInFlight: 2, initialPageDim: 256)
+        {
+            GlyphScheduler = background,
+        });
+
+    private static SdfFontAtlas Started(SdfFontAtlas atlas)
     {
-        var atlas = new SdfFontAtlas(rasterizer ?? _rasterizer, maxTextureDimension: 8192, framesInFlight: 2,
-            initialPageDim: pageDim, synchronousRasterize: synchronous, maxPages: maxPages, refuseWhenSaturated: true);
         Frame(atlas);
         atlas.IsDirty.ShouldBeFalse();
         return atlas;
@@ -48,6 +58,32 @@ public sealed class SdfFontAtlasMeasureTests : IDisposable
             any = true;
         }
         atlas.CompleteFlush(any);
+    }
+
+    /// <summary>Frames until nothing is on its way. The background is a thread pool's, so its end is waited for: some
+    /// milliseconds.</summary>
+    private static async Task UntilClean(SdfFontAtlas atlas)
+    {
+        var deadline = Environment.TickCount64 + 10_000;
+        while (atlas.IsDirty && Environment.TickCount64 < deadline)
+        {
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+            Frame(atlas);
+        }
+    }
+
+    /// <summary>Tasks wait here until the test runs them, on its own thread and in the order they came.</summary>
+    private sealed class ByHand : TaskScheduler
+    {
+        private readonly Queue<Task> _waiting = new();
+
+        public int Waiting => _waiting.Count;
+
+        public void RunNext() => TryExecuteTask(_waiting.Dequeue()).ShouldBeTrue();
+
+        protected override void QueueTask(Task task) => _waiting.Enqueue(task);
+        protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued) => false;
+        protected override IEnumerable<Task> GetScheduledTasks() => _waiting;
     }
 
     private static MtsdfGlyphMetrics SaidBy(in SdfFontAtlas.GlyphInfo glyph) =>
@@ -107,16 +143,51 @@ public sealed class SdfFontAtlasMeasureTests : IDisposable
         using var atlas = CreateAtlas();
         var measured = atlas.MeasureGlyph(FontPath, new Rune('A'));
 
-        // The background is a thread pool's, so its end is waited for: some milliseconds.
-        for (var wait = 0; atlas.IsDirty && wait < 2_000; wait++)
-        {
-            await Task.Delay(5, TestContext.Current.CancellationToken);
-            Frame(atlas);
-        }
+        await UntilClean(atlas);
 
         atlas.IsDirty.ShouldBeFalse("once it is there and uploaded, nothing is owed");
         var there = atlas.GetGlyph(FontPath, SdfFontAtlas.SdfRasterSize, new Rune('A'), skipUnflushed: true, rasterizeOnMiss: false);
         SaidBy(there).ShouldBe(measured);
+    }
+
+    /// <summary>A long text is measured whole and shown in part. The part that shows is where the reader looks, so its
+    /// glyphs do not wait behind the others.</summary>
+    [Fact]
+    public void ADrawnGlyphGoesAheadOfThoseOnlyMeasured()
+    {
+        var background = new ByHand();
+        using var atlas = CreateAtlas(background);
+        foreach (var letter in "ABCDE") atlas.MeasureGlyph(FontPath, new Rune(letter));
+
+        atlas.GetGlyph(FontPath, SdfFontAtlas.SdfRasterSize, new Rune('D'), rasterizeOnMiss: false).IsFinal.ShouldBeFalse();
+        background.RunNext();
+        Frame(atlas);
+
+        atlas.Footprint.Glyphs.ShouldBe(1);
+        atlas.GetGlyph(FontPath, SdfFontAtlas.SdfRasterSize, new Rune('D'), rasterizeOnMiss: false).Width.ShouldBeGreaterThan(0);
+
+        while (background.Waiting > 0) background.RunNext();
+        Frame(atlas);
+        atlas.Footprint.Glyphs.ShouldBe(5, "the others come after it");
+        atlas.IsDirty.ShouldBeFalse();
+    }
+
+    /// <summary>A prewarm makes its glyphs at once, so it does not leave one in line because a measure put it there.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APrewarmTakesAMeasuredGlyphOutOfTheLine(bool byGid)
+    {
+        using var atlas = CreateAtlas(new ByHand()); // makes nothing, as nobody runs it
+        var gid = _rasterizer.ResolveGlyphIdentity(FontPath, new Rune('A'), charCode: -1, GlyphMapHint.Auto).Gid;
+        atlas.MeasureGlyph(FontPath, new Rune('A'));
+
+        if (byGid) atlas.PreRasterizeBatchByGid([(FontPath, gid, null)]);
+        else atlas.PreRasterizeBatch([(FontPath, new Rune('A'), -1, GlyphMapHint.Auto)]);
+        await UntilClean(atlas);
+
+        atlas.IsDirty.ShouldBeFalse();
+        atlas.Footprint.Glyphs.ShouldBe(1);
     }
 
     [Fact]
