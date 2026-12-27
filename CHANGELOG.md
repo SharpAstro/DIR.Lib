@@ -20,8 +20,8 @@ Text is measured without waiting for the pixels of its glyphs. Additive (SharpAs
 - A measured glyph that the atlas lacks is put in line for the background. A synchronous host has none, so there it waits for the draw.
 - **A glyph that a draw misses goes ahead of those that were only measured**, and `PreRasterizeBatch` takes one that waits out of the line. A
   long text is measured whole and shown in part. A conversation of 1,200 different Chinese characters, opened at its end, held pilot's chat page
-  for 18 s on a busy laptop; now what shows is there after 1.2 s and the rest after 5, where first come, first served gave the
-  reader 4 to 8 s of gaps.
+  for 18 s on a busy laptop. Now what shows is there after 1.2 s and the rest after 6.5 (medians of seven runs); first come, first served
+  left the reader gaps for 4.5 s.
 - A glyph given up after three failed attempts keeps the advance it was measured with, so the text after it stays where it is.
 - Glyphs made one at a time, for a measure or a draw that missed one, take at most half the cores. `PreRasterizeBatch` takes all of them, as
   before.
