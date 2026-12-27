@@ -172,15 +172,19 @@ public sealed class SdfFontAtlasMeasureTests : IDisposable
         atlas.IsDirty.ShouldBeFalse();
     }
 
-    /// <summary>A prewarm makes its glyphs at once, so it does not leave one in line because a measure put it there.</summary>
+    /// <summary>A prewarm makes its glyphs at once, so it does not leave one in line because a measure put it there, or a
+    /// draw that missed it.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task APrewarmTakesAMeasuredGlyphOutOfTheLine(bool byGid)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task APrewarmTakesAGlyphOutOfTheLine(bool drawn, bool byGid)
     {
         using var atlas = CreateAtlas(new ByHand()); // makes nothing, as nobody runs it
         var gid = _rasterizer.ResolveGlyphIdentity(FontPath, new Rune('A'), charCode: -1, GlyphMapHint.Auto).Gid;
-        atlas.MeasureGlyph(FontPath, new Rune('A'));
+        if (drawn) atlas.GetGlyph(FontPath, SdfFontAtlas.SdfRasterSize, new Rune('A'), rasterizeOnMiss: false);
+        else atlas.MeasureGlyph(FontPath, new Rune('A'));
 
         if (byGid) atlas.PreRasterizeBatchByGid([(FontPath, gid, null)]);
         else atlas.PreRasterizeBatch([(FontPath, new Rune('A'), -1, GlyphMapHint.Auto)]);
