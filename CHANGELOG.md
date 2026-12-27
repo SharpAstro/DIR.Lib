@@ -9,6 +9,21 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.13
+
+Text is measured without waiting for the pixels of its glyphs. Additive (SharpAstro/SdlVulkan.Renderer#256).
+
+- **`SdfFontAtlas.MeasureGlyph`** and `MeasureGlyphByGid` say how big a glyph is at the atlas's raster size and how far it moves the
+  pen, the same to the bit as its `GlyphInfo` once it is in the atlas, in microseconds. A renderer had that only from `GetGlyph`, which
+  makes the pixels first: 8 ms on the render thread for every Chinese character it had not shown yet, so an answer with 40 of them held
+  pilot's window for a third of a second.
+- A measured glyph that the atlas lacks is put in line for the background, like one that a draw misses. A synchronous host has no
+  background, so there it waits for the draw.
+- A glyph given up after three failed attempts keeps the advance it was measured with, so the text after it stays where it is.
+- Glyphs made one at a time, for a measure or a draw that missed one, take at most half the cores. `PreRasterizeBatch` takes all of them, as
+  before.
+- Takes `SharpAstro.Fonts` 3.6.
+
 ## 14.12
 
 A tab costs no font. No API change (the first box of #456).

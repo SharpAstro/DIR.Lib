@@ -138,6 +138,10 @@ public sealed class SdfFontAtlas : IDisposable
 
     private readonly Dictionary<GlyphKey, GlyphInfo> _glyphs = new();
     private readonly HashSet<GlyphKey> _unflushedGlyphs = new();
+    // What MeasureGlyph said of glyphs with ink that are not in the atlas yet, so a text measured or drawn again
+    // while they are on their way does not read their outlines again. An entry goes when its glyph arrives; one the
+    // atlas refuses keeps it. Render-thread only, like _glyphs.
+    private readonly Dictionary<GlyphKey, MtsdfGlyphMetrics> _measured = new();
 
     // Optional disk-persistent cache of SDF bitmaps. When supplied, every freshly
     // rasterized glyph is appended to disk, and the first GetGlyph/PreRasterizeBatch
@@ -576,6 +580,79 @@ public sealed class SdfFontAtlas : IDisposable
         return GetGlyphByKey(key, isWhitespace: false, skipUnflushed, rasterizeOnMiss);
     }
 
+    /// <summary>
+    /// How big a glyph is at <see cref="RasterSize"/> and how far it moves the pen: what its <see cref="GlyphInfo"/>
+    /// says once it is in the atlas, the same to the bit, but at once. The outline and the font's metrics have it all,
+    /// in microseconds; the pixels take some milliseconds each. So any text may be measured with this on the render
+    /// thread, which <see cref="GetGlyph"/> with <c>rasterizeOnMiss</c> holds for every glyph it has not seen.
+    /// <para>A glyph the atlas does not have is put in line for the background, as a draw-path miss does, since what is
+    /// measured is mostly drawn next. A synchronous host has no background, so there it waits for the draw.</para>
+    /// </summary>
+    public MtsdfGlyphMetrics MeasureGlyph(string fontPath, Rune character, int charCode = -1,
+        GlyphMapHint hint = GlyphMapHint.Auto)
+    {
+        EnsureFontLoadedFromDisk(fontPath);
+        return MeasureByKey(MakeKey(fontPath, character, charCode, hint));
+    }
+
+    /// <summary>
+    /// GID-direct variant of <see cref="MeasureGlyph"/>, for shaped text, whose glyphs are ids
+    /// (see <see cref="GetGlyphByGid"/>).
+    /// </summary>
+    public MtsdfGlyphMetrics MeasureGlyphByGid(string fontPath, uint gid, string? type1Name = null)
+    {
+        EnsureFontLoadedFromDisk(fontPath);
+        return MeasureByKey(Key(fontPath, gid, type1Name));
+    }
+
+    private MtsdfGlyphMetrics MeasureByKey(GlyphKey key)
+    {
+        var listed = _glyphs.TryGetValue(key, out var entry);
+        if (listed && entry.Spread > 0f)
+        {
+            // In the atlas, or recorded blank. Its page is in use, as for a lookup that draws.
+            if (entry.Width > 0)
+            {
+                DecodePage(entry, out var page, out _, out _);
+                TouchPage(page);
+            }
+            return MetricsOf(entry);
+        }
+
+        if (!_measured.TryGetValue(key, out var metrics))
+        {
+            metrics = key.Gid == WhitespaceGid
+                // No glyph for this space, so no advance of its own: the 'n' lends one, as in RasterizeGlyph.
+                ? default(MtsdfGlyphMetrics) with { AdvanceX = MeasureGlyph(key.Font, new Rune('n')).AdvanceX }
+                : key.Name is not null
+                    ? _rasterizer.MeasureGlyphMtsdfByType1Name(key.Font, key.Size, key.Name, SdfSpread)
+                    : _rasterizer.MeasureGlyphMtsdfByGid(key.Font, key.Size, key.Gid, SdfSpread);
+            // Nothing to draw, so nothing to wait for: recorded now, and the draw finds it.
+            if (metrics.Width == 0 || metrics.Height == 0) return MetricsOf(RecordBlank(key, metrics.AdvanceX));
+            _measured[key] = metrics;
+        }
+
+        // A listed glyph without metrics is one the atlas refused or could not place: in line again, it would be
+        // refused again.
+        if (!listed && !_synchronousRasterize && _rasterizeInFlight.TryAdd(key, 0))
+            QueueRasterizeAsync(key);
+        return metrics;
+    }
+
+    private static MtsdfGlyphMetrics MetricsOf(in GlyphInfo g) =>
+        new(g.Width, g.Height, g.BearingX, g.BearingY, g.AdvanceX, g.Spread);
+
+    // A glyph with no ink to pack can still move the pen: a space is the whole point of the case. Recorded as a blank
+    // entry CARRYING ITS ADVANCE, so the draw path hits the cache (rather than re-offering the key for rasterization
+    // every frame) and lays text out with the right gaps. The spread marks it final (GlyphInfo.IsFinal); nothing reads
+    // a blank's spread otherwise, since it has no ink to place.
+    private GlyphInfo RecordBlank(GlyphKey key, float advanceX, float spread = SdfSpread)
+    {
+        var blank = new GlyphInfo(0, 0, 0, 0, 0, 0, advanceX, 0, 0, spread);
+        _glyphs[key] = blank;
+        return blank;
+    }
+
     // Shared cache lookup / per-page LRU touch / background-rasterize / skipUnflushed logic behind
     // both the codepoint path (GetGlyph) and the GID-direct path (GetGlyphByGid). isWhitespace
     // suppresses background-queuing on a draw-path miss: whitespace carries no ink and is warmed
@@ -647,7 +724,8 @@ public sealed class SdfFontAtlas : IDisposable
             : _rasterizer.RasterizeGlyphMtsdfByGid(key.Font, key.Size, key.Gid, SdfSpread);
 
     // Rasterize one glyph on a background thread and enqueue the result for render-thread insertion.
-    // Caller must have already claimed the key in _rasterizeInFlight. Used for the rare draw-path miss
+    // Caller must have already claimed the key in _rasterizeInFlight. Used for a glyph a measure met first
+    // (a whole text's, in a script the atlas has not shown yet) and for the rare draw-path miss
     // (a glyph the per-frame prewarm batch didn't cover); the bulk path is PreRasterizeBatch.
     // On a synchronous host the same work runs inline — the result still lands in _pendingRasterized
     // so insertion stays on the bounded BeginFrame drain either way.
@@ -658,8 +736,15 @@ public sealed class SdfFontAtlas : IDisposable
             RasterizeClaimedKey(key);
             return;
         }
-        Task.Run(() => RasterizeClaimedKey(key));
+        Task.Factory.StartNew(() => RasterizeClaimedKey(key), CancellationToken.None,
+            TaskCreationOptions.DenyChildAttach, SingleGlyphScheduler);
     }
+
+    // The thread pool, at most half the cores at a time. An answer in Chinese queues a hundred glyphs, one task
+    // each. On every core they had the render thread wait for one, which made the longest frame up to twice as long
+    // on a laptop with 12, and the host's own pool work wait behind them.
+    private static readonly TaskScheduler SingleGlyphScheduler = new ConcurrentExclusiveSchedulerPair(
+        TaskScheduler.Default, Math.Max(1, Environment.ProcessorCount / 2)).ConcurrentScheduler;
 
     private void RasterizeClaimedKey(GlyphKey key)
     {
@@ -866,9 +951,7 @@ public sealed class SdfFontAtlas : IDisposable
         if (key.Gid == WhitespaceGid)
         {
             var refGlyph = GetGlyph(key.Font, _rasterSize, new Rune('n'));
-            var info = new GlyphInfo(0, 0, 0, 0, 0, 0, refGlyph.AdvanceX, 0, 0, SdfSpread);
-            _glyphs[key] = info;
-            return info;
+            return RecordBlank(key, refGlyph.AdvanceX);
         }
 
         // Rasterize by the resolved identity in the key (glyph id, or Type1 glyph name).
@@ -893,18 +976,13 @@ public sealed class SdfFontAtlas : IDisposable
 
         if (glyphWidth == 0 || glyphHeight == 0)
         {
-            // No ink to pack, but the glyph can still move the pen — a space is the whole point of
-            // the case. Record it as a blank entry CARRYING ITS ADVANCE, so the draw path hits the
-            // cache (rather than re-offering the key for rasterization every frame) and lays text
-            // out with the right gaps. Returning `default` here is what made shaped text, which
-            // addresses the space by glyph id, run every word together.
+            // Returning `default` here is what made shaped text, which addresses the space by glyph
+            // id, run every word together.
             // A give-up arrives as an empty bitmap with no spread, which would read exactly like a
-            // miss; the atlas's own spread marks it final (GlyphInfo.IsFinal). Nothing reads a blank's
-            // spread otherwise: it has no ink to place.
-            var blank = new GlyphInfo(0, 0, 0, 0, 0, 0, bitmap.AdvanceX, 0, 0,
-                bitmap.Spread > 0f ? bitmap.Spread : SdfSpread);
-            _glyphs[key] = blank;
-            return blank;
+            // miss; the atlas's own spread marks it final. It has no advance either: a text laid out by
+            // MeasureGlyph keeps the place it made for the glyph.
+            var advanceX = _measured.Remove(key, out var measured) ? measured.AdvanceX : bitmap.AdvanceX;
+            return RecordBlank(key, advanceX, bitmap.Spread > 0f ? bitmap.Spread : SdfSpread);
         }
         // A glyph bigger than a whole page can never be placed (shouldn't happen at 64px raster).
         if (glyphWidth > _pageDim || glyphHeight > _pageDim) return default;
@@ -999,6 +1077,7 @@ public sealed class SdfFontAtlas : IDisposable
             Spread: bitmap.Spread);
 
         _glyphs[key] = glyphInfo;
+        _measured.Remove(key);           // the entry says the same
         _unflushedGlyphs.Add(key);
         page.Keys.Add(key);              // for O(page) eviction without scanning all of _glyphs
         page.LastUsedFrame = _frameTick; // freshly written → hot
@@ -1200,6 +1279,7 @@ public sealed class SdfFontAtlas : IDisposable
     {
         AtlasDiag.Log("sdf.evict", $"wiping {_glyphs.Count} glyphs across {_pages.Count} page(s)");
         _glyphs.Clear();
+        _measured.Clear();
         _saturationLogged = false; // refusal sentinels went with the dict — re-arm the episode log
         // Drop pending async rasterization too. A background task still running may enqueue a stale
         // result afterwards — harmless: DrainPendingRasterized re-checks _glyphs and the key isn't
