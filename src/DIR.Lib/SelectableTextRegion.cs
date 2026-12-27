@@ -34,5 +34,15 @@ namespace DIR.Lib
         RGBAColor32 Color,
         TextAlign HorizontalAlign,
         TextAlign VerticalAlign,
-        string? Href = null);
+        string? Href = null)
+    {
+        /// <summary>
+        /// The fallback resolver the run was drawn with, or null. <see cref="TextSelection{TSurface}"/> measures with it, so a
+        /// character <see cref="FontPath"/> lacks has the width it was painted at, and a drag and a copy land on the glyphs.
+        /// </summary>
+        public FontFallbackResolver? FontFallback { get; init; }
+
+        /// <summary>The emoji face the run was drawn with, or null. Measured like <see cref="FontFallback"/>.</summary>
+        public string? EmojiFontPath { get; init; }
+    }
 }

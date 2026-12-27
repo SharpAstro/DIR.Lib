@@ -8,8 +8,9 @@ namespace DIR.Lib;
 /// <summary>
 /// Where a line may break in Chinese and Japanese, which put no space between their words: before and after any character
 /// of theirs (CJK, kana, their punctuation and wide forms; not Hangul, since Korean has spaces), but no line begins with a
-/// mark that closes or goes on with what is before it (，。）」ー っ) or with a combining mark or variation selector, and none
-/// ends with a mark that opens what comes after it (（「). A run of another script inside (a name, a number, a path) is one
+/// mark that closes or goes on with what is before it (，。）」ー っ, a slash, a hyphen or a wave dash) or with a combining
+/// mark or variation selector, and none ends with a mark that opens what comes after it (（「, a full-width currency sign).
+/// A straight quote does not say which side it is on, so a line neither begins nor ends with one. A run of another script inside (a name, a number, a path) is one
 /// piece. Without this a whole Chinese sentence is one word to a view that wraps at white space.
 /// </summary>
 public static class UnspacedText
@@ -22,13 +23,18 @@ public static class UnspacedText
     private const char FirstUnspaced = '\u2E80';
 
     // Closing punctuation, wide and plain: no line begins with it, and a piece ends after it, so the next one begins with a phrase.
-    private const string Closing = "、。，．・：；？！…‥’”）〕］｝〉》」』】〟〗〙％℃" + ",.:;?!)]}%";
+    private const string Closing = "、。，．・：；？！…‥’”）〕］｝〉》」』】〟〗〙％℃｡､｣･" + ",.:;?!)]}%";
 
     // Marks that voice, repeat or lengthen what is before them, and the small kana: no line begins with one either.
-    private const string Following = "゛゜ヽヾゝゞ々〻ー" + "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ";
+    private const string Following = "゛゜ヽヾゝゞ々〻ー" + "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ" + "ｧｨｩｪｫｬｭｮｯｰﾞﾟ"
+        // A slash, a hyphen and a wave dash join what is on their two sides; they read best at the end of a line.
+        + "/／-－～〜";
 
     // Opening punctuation, wide and plain: no line ends with it.
-    private const string Opening = "‘“（〔［｛〈《「『【〝〖〘" + "([{";
+    private const string Opening = "‘“（〔［｛〈《「『【〝〖〘｢＄￡￥" + "([{";
+
+    // The quotes that open and close with one character: no break on either side of them (UAX #14, class QU).
+    private const string Quotes = "\"'＂＇";
 
     /// <summary>Whether <paramref name="text"/> holds any character of a script written without spaces.</summary>
     /// <param name="text">The text to look through.</param>
@@ -85,14 +91,15 @@ public static class UnspacedText
         yield return word[start..];
     }
 
-    // Whether a line may begin with this text: not with a closing or following mark, a combining mark or a variation
-    // selector. For a view that also cuts a word after its separators, where the word holds one of these scripts.
+    // Whether a line may begin with this text: not with a closing or following mark, a quote of either side, a combining
+    // mark or a variation selector. For a view that also cuts a word after its separators, where the word holds one of these scripts.
     internal static bool MayBeginLine(ReadOnlySpan<char> text) =>
-        Rune.DecodeFromUtf16(text, out var first, out _) != System.Buffers.OperationStatus.Done || !Follows(first);
+        Rune.DecodeFromUtf16(text, out var first, out _) != System.Buffers.OperationStatus.Done || !(Follows(first) || Holds(Quotes, first));
 
     private static bool MayBreak(Rune last, Rune first) =>
         (IsUnspaced(last) || IsUnspaced(first))
-        && !Holds(Opening, last) && !Follows(first) && !Rune.IsWhiteSpace(first);
+        && !Holds(Opening, last) && !Follows(first) && !Rune.IsWhiteSpace(first)
+        && !Holds(Quotes, last) && !Holds(Quotes, first);
 
     // Whether a character belongs with the one before it, so no line begins with it.
     private static bool Follows(Rune rune) =>
@@ -102,11 +109,12 @@ public static class UnspacedText
 
     private static bool Holds(string marks, Rune rune) => rune.IsBmp && marks.Contains((char)rune.Value);
 
-    // Chinese characters, kana, their punctuation and the wide forms. Not Hangul: Korean puts spaces between its words.
+    // Chinese characters, kana (the halfwidth ones too), their punctuation and the wide forms. Not Hangul: Korean puts spaces between its words.
     private static bool IsUnspaced(Rune rune) => rune.Value
         is >= FirstUnspaced and <= 0x312F
         or >= 0x3190 and <= 0x9FFF
         or >= 0xF900 and <= 0xFAFF
-        or >= 0xFF01 and <= 0xFF60
+        or >= 0xFF01 and <= 0xFF9F
+        or >= 0xFFE0 and <= 0xFFE6
         or >= 0x20000 and <= 0x3FFFF;
 }

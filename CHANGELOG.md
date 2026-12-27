@@ -16,12 +16,15 @@ Chinese and Japanese lines wrap between their characters. Additive (SharpAstro/D
 - A line of these scripts may now break before or after a character of theirs in the layout's Markdown paragraph (and so in its lists,
   quotes and table cells), the tooltip's paragraph, and the wrapped text of notifications and confirm strips, on pixels and on cells.
   Until now a whole sentence was one word, so it ran out of its box or was cut with an ellipsis. No line begins with a mark that closes
-  or goes on with what is before it, and none ends with a mark that opens what comes after. Hangul is not affected, since Korean puts
+  or goes on with what is before it (a slash, a hyphen and a wave dash included), none ends with a mark that opens what comes after, and a straight quote is parted from neither side. Hangul is not affected, since Korean puts
   spaces between its words.
 - **`DIR.Lib.UnspacedText`** is the rule as a public class (`In`, `Pieces`, `MayBreak`) for a view that wraps its own text.
 - A sentence of these scripts is now several text leaves of up to about four characters each, where it was one. A test that looks for
   the whole sentence in one leaf needs to join them.
 - Text without these scripts is laid out as before.
+- A selection measures each run with the fallback resolver and emoji face it was drawn with (`SelectableTextRegion.FontFallback` and
+  `EmojiFontPath`, init-only). Before, a character the run's own face lacks was measured as its missing glyph, so a copy of wrapped
+  Chinese had spaces inside it and a drag did not land on the glyphs; a selectable "🗼 Ask" also got a highlight shorter than its text.
 
 ## 14.13
 

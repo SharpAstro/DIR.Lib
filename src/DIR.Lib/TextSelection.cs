@@ -152,8 +152,9 @@ public sealed class TextSelection<TSurface>(Renderer<TSurface> renderer)
         return inside || right <= left || bottom <= top ? rect : new RectF32(left, top, right - left, bottom - top);
     }
 
+    // With the faces the region was drawn in, or a fallback's characters would measure as the primary's missing glyph.
     private float Measure(string text, int length, SelectableTextRegion r) =>
-        length <= 0 ? 0f : renderer.MeasureText(text.AsSpan(0, length), r.FontPath, r.FontSize).Width;
+        length <= 0 ? 0f : TextFit.Measure(renderer, text.AsSpan(0, length), r.FontPath, r.FontFallback, r.EmojiFontPath, r.FontSize);
 
     // The x the region's text starts at: its rect's left edge, or where its alignment puts it when the text is narrower.
     private float Origin(SelectableTextRegion r) => r.HorizontalAlign switch

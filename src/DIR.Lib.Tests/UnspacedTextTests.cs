@@ -84,6 +84,48 @@ public class UnspacedTextTests
     }
 
     [Theory]
+    [InlineData("他说\"你好\"。", "\"")]
+    [InlineData("他说'你好'。", "'")]
+    [InlineData("他说＂你好＂。", "＂")]
+    public void AStraightQuoteIsNotPartedFromEitherSide(string word, string quote)
+    {
+        var pieces = UnspacedText.Pieces(word).ToArray();
+
+        string.Concat(pieces).ShouldBe(word);
+        pieces.ShouldAllBe(p => !p.StartsWith(quote, StringComparison.Ordinal) && !p.EndsWith(quote, StringComparison.Ordinal));
+        UnspacedText.MayBreak("说", quote).ShouldBeFalse();
+        UnspacedText.MayBreak(quote, "你").ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("合并/拉取请求", "/")]
+    [InlineData("周一-周五", "-")]
+    [InlineData("大约10～20个", "～")]
+    [InlineData("大约10〜20个", "〜")]
+    [InlineData("中文｡次", "｡")]
+    [InlineData("中文､次", "､")]
+    [InlineData("ﾃｽﾄﾃﾞｰﾀｰ", "ﾞ")]
+    [InlineData("ﾃｽﾄﾃﾞｰﾀｰ", "ｰ")]
+    public void NoLineBeginsWithAJoiningOrHalfwidthMark(string word, string mark)
+    {
+        var pieces = UnspacedText.Pieces(word).ToArray();
+
+        string.Concat(pieces).ShouldBe(word);
+        pieces.ShouldAllBe(p => !p.StartsWith(mark, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("价格＄100元", "＄")]
+    [InlineData("价格￥五百元", "￥")]
+    public void NoLineEndsWithACurrencySignBeforeItsAmount(string word, string sign)
+    {
+        var pieces = UnspacedText.Pieces(word).ToArray();
+
+        string.Concat(pieces).ShouldBe(word);
+        pieces.ShouldAllBe(p => !p.EndsWith(sign, StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("你好", "，", false)]
     [InlineData("，", "今天", true)]
     [InlineData("他说", "（", true)]
