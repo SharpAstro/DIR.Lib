@@ -9,6 +9,17 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.16
+
+`SdfFontAtlas` can be asked whether a glyph's picture is already there. Additive (closes SharpAstro/DIR.Lib#462).
+
+- `HasGlyph` (by rune) and `HasGlyphByGid` (by glyph id or Type1 name) answer true for a glyph in a page or recorded
+  blank, whether it was made here or read from the `.sdfg` disk cache, and false for one missing, queued, refused or
+  recycled.
+- Asking never makes or queues a picture, on a synchronous atlas too, where `GetGlyph` with `rasterizeOnMiss: false`
+  still does. WebGl.Renderer needs it to spread the pictures of new characters over frames without holding back the
+  glyphs it did not fetch itself (a pre-baked `.sdfg`, `PrimeFonts` or a direct atlas call).
+
 ## 14.15
 
 The first Chinese character costs a few MB of memory, not about 45. Additive (closes SharpAstro/DIR.Lib#456).
