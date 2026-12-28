@@ -555,6 +555,12 @@ public sealed class SdfFontAtlas : IDisposable
     public float ScreenPxHalfBand(float fontSize) =>
         Math.Clamp(0.5f / (GetGlyphScale(fontSize) * 2f * SdfSpread), 1e-3f, 0.25f);
 
+    /// <summary>
+    /// The glyph for a character, as the atlas holds it. A miss is made at once, or with <c>rasterizeOnMiss</c> false
+    /// queued for the background and answered with nothing to draw.
+    /// <para>A synchronous host has no background, so it makes the picture at once either way; it asks
+    /// <see cref="HasGlyph"/> first when it must not.</para>
+    /// </summary>
     public GlyphInfo GetGlyph(string fontPath, float fontSize, Rune character,
         bool skipUnflushed = false, int charCode = -1, GlyphMapHint hint = GlyphMapHint.Auto,
         bool rasterizeOnMiss = true)
@@ -610,6 +616,40 @@ public sealed class SdfFontAtlas : IDisposable
         EnsureFontLoadedFromDisk(fontPath);
         return MeasureByKey(Key(fontPath, gid, type1Name));
     }
+
+    /// <summary>
+    /// Whether the glyph's picture is in the atlas: true means <see cref="GetGlyph"/> answers now without making one.
+    /// Asking never makes or queues a picture, on a synchronous atlas either.
+    /// <list type="bullet">
+    /// <item>The first question about a font starts the read of its <c>.sdfg</c> (inline on a synchronous host). Its
+    /// glyphs count once <see cref="BeginFrame"/> has inserted them, at most <see cref="MaxGlyphInsertsPerFrame"/> a
+    /// frame.</item>
+    /// <item>A refused glyph (<see cref="GlyphInfo.IsRefused"/>) is not there. A blank one (a space, or a glyph given
+    /// up on) is.</item>
+    /// <item>The pixels may still wait for upload, so a draw with <c>skipUnflushed</c> can hold the glyph back a
+    /// frame.</item>
+    /// <item>Its page is not marked used, so the answer holds until the next glyph is made or the next
+    /// <see cref="BeginFrame"/>.</item>
+    /// </list>
+    /// </summary>
+    public bool HasGlyph(string fontPath, Rune character, int charCode = -1, GlyphMapHint hint = GlyphMapHint.Auto)
+    {
+        EnsureFontLoadedFromDisk(fontPath);
+        return HasByKey(MakeKey(fontPath, character, charCode, hint));
+    }
+
+    /// <summary>
+    /// GID-direct variant of <see cref="HasGlyph"/>: asks by glyph id, or by PostScript name for Type1
+    /// (see <see cref="GetGlyphByGid"/>).
+    /// </summary>
+    public bool HasGlyphByGid(string fontPath, uint gid, string? type1Name = null)
+    {
+        EnsureFontLoadedFromDisk(fontPath);
+        return HasByKey(Key(fontPath, gid, type1Name));
+    }
+
+    // A question is not a use, so it does not touch the glyph's page.
+    private bool HasByKey(GlyphKey key) => _glyphs.TryGetValue(key, out var entry) && entry.IsFinal;
 
     private MtsdfGlyphMetrics MeasureByKey(GlyphKey key)
     {
