@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -8,6 +7,7 @@ using DIR.Lib;
 using SharpAstro.Fonts.Tables.Cmap;
 using Shouldly;
 using Xunit;
+using static DIR.Lib.Tests.SdfFontAtlasTestHost;
 
 namespace DIR.Lib.Tests;
 
@@ -39,27 +39,6 @@ public sealed class SdfFontAtlasMeasureTests : IDisposable
             GlyphScheduler = background,
         });
 
-    private static SdfFontAtlas Started(SdfFontAtlas atlas)
-    {
-        Frame(atlas);
-        atlas.IsDirty.ShouldBeFalse();
-        return atlas;
-    }
-
-    /// <summary>One frame of a host: the drain, then the backend's upload of what is new.</summary>
-    private static void Frame(SdfFontAtlas atlas)
-    {
-        atlas.BeginFrame();
-        var any = false;
-        for (var page = 0; page < atlas.PageCount; page++)
-        {
-            if (!atlas.TryGetDirtyRegion(page, out _)) continue;
-            atlas.MarkPageFlushed(page);
-            any = true;
-        }
-        atlas.CompleteFlush(any);
-    }
-
     /// <summary>Frames until nothing is on its way. The background is a thread pool's, so its end is waited for: some
     /// milliseconds.</summary>
     private static async Task UntilClean(SdfFontAtlas atlas)
@@ -70,20 +49,6 @@ public sealed class SdfFontAtlasMeasureTests : IDisposable
             await Task.Delay(5, TestContext.Current.CancellationToken);
             Frame(atlas);
         }
-    }
-
-    /// <summary>Tasks wait here until the test runs them, on its own thread and in the order they came.</summary>
-    private sealed class ByHand : TaskScheduler
-    {
-        private readonly Queue<Task> _waiting = new();
-
-        public int Waiting => _waiting.Count;
-
-        public void RunNext() => TryExecuteTask(_waiting.Dequeue()).ShouldBeTrue();
-
-        protected override void QueueTask(Task task) => _waiting.Enqueue(task);
-        protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued) => false;
-        protected override IEnumerable<Task> GetScheduledTasks() => _waiting;
     }
 
     private static MtsdfGlyphMetrics SaidBy(in SdfFontAtlas.GlyphInfo glyph) =>
