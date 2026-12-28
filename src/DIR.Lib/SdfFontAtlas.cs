@@ -558,8 +558,11 @@ public sealed class SdfFontAtlas : IDisposable
     /// <summary>
     /// The glyph for a character, as the atlas holds it. A miss is made at once, or with <c>rasterizeOnMiss</c> false
     /// queued for the background and answered with nothing to draw.
-    /// <para>A synchronous host has no background, so it makes the picture at once either way; it asks
-    /// <see cref="HasGlyph"/> first when it must not.</para>
+    /// <para>Whitespace is the exception: with <c>rasterizeOnMiss</c> false a space asked by rune is neither made nor
+    /// queued, on any host. <see cref="HasGlyph"/> stays false for it until <see cref="MeasureGlyph"/>,
+    /// <see cref="PreRasterizeBatch"/> or a call that may rasterize records it.</para>
+    /// <para>A synchronous host has no background, so for any other glyph it makes the picture at once either way; it
+    /// asks <see cref="HasGlyph"/> first when it must not.</para>
     /// </summary>
     public GlyphInfo GetGlyph(string fontPath, float fontSize, Rune character,
         bool skipUnflushed = false, int charCode = -1, GlyphMapHint hint = GlyphMapHint.Auto,
