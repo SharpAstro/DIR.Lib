@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Text;
+using SharpAstro.Fonts.Rendering;
 
 namespace DIR.Lib;
 
@@ -19,8 +20,8 @@ namespace DIR.Lib;
 /// <see cref="FontFaceId"/>) gets its own file: the container's hash with the face index
 /// folded in, since faces have independent glyph-id spaces.</para>
 ///
-/// <para>Format versioning: the file header carries a <see cref="FormatVersion"/>
-/// constant; mismatched versions or mismatched rasterSize/spread cause the file to
+/// <para>Format versioning: the file header carries a <see cref="FormatVersion"/>;
+/// mismatched versions or mismatched rasterSize/spread cause the file to
 /// be truncated and rewritten with a fresh header on the next append.</para>
 ///
 /// <para>Crash safety: each entry is written via a single <c>FileStream.Write</c> call
@@ -66,7 +67,19 @@ public sealed class SdfGlyphDiskCache : IDisposable
     // selects a different glyph than charCode-as-GID did; and Type 1 composites (seac) are composed —
     // their accents were .notdef and are now placed at adx - asb instead of adx — so Type 1 glyphs are
     // affected too, not only CFF.
-    private const uint FormatVersion = 8;
+    // v9 (SharpAstro.Fonts 3.11, left side bearings): a TrueType glyph whose outline does not begin at the bearing its
+    // font states is moved there. A stored one keeps the old BearingX: the bullet of a Symbol font 0.05 em too far left,
+    // the pieces of its large brackets beside one another. Few glyphs move, but nothing here says which, so re-rasterize
+    // once. The library that is there at run time counts and not the one this package asks for, since a host can take a
+    // newer one and its glyphs are made by that.
+    // v10 (SharpAstro.Fonts 3.12, turned parts): a part of a composite glyph that is turned by a quarter is turned the right
+    // way. A stored one is turned the other way and stands beside its place: arrows and hands of Wingdings, most of all.
+    private static readonly uint FormatVersion = FormatFor(typeof(ManagedFontRasterizer).Assembly.GetName().Version);
+
+    /// <summary>The format of the glyphs that this version of SharpAstro.Fonts makes.</summary>
+    internal static uint FormatFor(Version? fonts) =>
+        fonts is null || fonts >= new Version(3, 12) ? 10u : fonts >= new Version(3, 11) ? 9u : 8u;
+
     // Header: magic(4) + version(4) + rasterSize(4) + spread(4) + fontHash(8) + reserved(8) = 32 bytes.
     private const int HeaderSize = 32;
     // Fixed per-entry metadata size *after* the 4-byte length prefix, i.e. everything before the
