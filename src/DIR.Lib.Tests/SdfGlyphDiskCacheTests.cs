@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using DIR.Lib;
@@ -68,6 +69,42 @@ public sealed class SdfGlyphDiskCacheTests : IDisposable
         t1Entry.Gid.ShouldBe(0u);
         t1Entry.Bitmap.Rgba.ShouldBe(t1.Rgba);
     }
+
+    [Fact]
+    public void AnOlderFormat_ReadsAsEmpty_AndIsWrittenAnew()
+    {
+        // Nothing in a file of an older format says which of its pictures are wrong, so all of them go, on the first append.
+        using (var cache = new SdfGlyphDiskCache(_dir, rasterSize: 64f, spread: 4f))
+        {
+            cache.RegisterMemoryFont(FontId, FontBytes);
+            cache.AppendGlyph(FontId, gid: 42, name: null, MakeBitmap(10));
+        }
+        var file = Directory.GetFiles(_dir, "*.sdfg").Single();
+        var bytes = File.ReadAllBytes(file);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(4)) - 1);
+        File.WriteAllBytes(file, bytes);
+
+        using (var cache = new SdfGlyphDiskCache(_dir, rasterSize: 64f, spread: 4f))
+        {
+            cache.RegisterMemoryFont(FontId, FontBytes);
+            cache.LoadEntriesForFont(FontId).ShouldBeEmpty();
+            cache.AppendGlyph(FontId, gid: 43, name: null, MakeBitmap(50));
+        }
+
+        using var verify = new SdfGlyphDiskCache(_dir, rasterSize: 64f, spread: 4f);
+        verify.RegisterMemoryFont(FontId, FontBytes);
+        verify.LoadEntriesForFont(FontId).Single().Gid.ShouldBe(43u);
+    }
+
+    /// <summary>A host can run with a newer SharpAstro.Fonts than this package asks for, and its glyphs are made by that one.</summary>
+    [Theory]
+    [InlineData("3.7.0.0", 8u)]
+    [InlineData("3.10.0.0", 8u)]
+    [InlineData("3.11.0.0", 9u)]
+    [InlineData("3.12.0.0", 10u)]
+    [InlineData("4.0.0.0", 10u)]
+    public void TheFormatGoesByTheFontLibraryThatIsThere(string fonts, uint format)
+        => SdfGlyphDiskCache.FormatFor(Version.Parse(fonts)).ShouldBe(format);
 
     [Fact]
     public void ReadOnlyMode_LoadsEntries_AppendsNoOp_NoWriterThread()

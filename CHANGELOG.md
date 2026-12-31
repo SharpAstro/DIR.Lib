@@ -9,6 +9,20 @@ this file disagrees with. Bump it there and add the entry here, in the same comm
 Breaking changes carry their migration steps in [MIGRATION.md](MIGRATION.md); this file says what
 changed and why.
 
+## 14.17
+
+Letters stored on disk are made anew once in a host that takes SharpAstro.Fonts 3.11 or 3.12. No API change.
+
+- **`SdfGlyphDiskCache` writes format 9 when the SharpAstro.Fonts it runs with is 3.11 or newer.** Since that version a
+  TrueType letter stands where its left side bearing puts it, and a letter stored before keeps its old place: the bullet of
+  Windows' Symbol 0.05 em too far left, and the pieces of its large brackets beside one another. An older file reads as
+  empty and is written anew, so each letter is made once more on its first use.
+- **It writes format 10 when that library is 3.12 or newer.** Since that version a part of a composite glyph that is turned by a quarter is turned the
+  right way. A stored one is turned the other way and stands beside its place: the arrows up and down and the pointing hands of Wingdings, and 60 signs
+  of Wingdings 3.
+- A host that stays with an older SharpAstro.Fonts keeps format 8 and its files. This package still asks for 3.7.
+- A `.sdfg` baked for a host that only reads it must be baked again when that host moves to 3.11 or 3.12.
+
 ## 14.16
 
 `SdfFontAtlas` can be asked whether a glyph's picture is already there. Additive (closes SharpAstro/DIR.Lib#462).
