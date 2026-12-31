@@ -13,7 +13,7 @@ changed and why.
 
 Letters stored on disk are made anew once in a host that takes SharpAstro.Fonts 3.11 or 3.12. No API change.
 
-- **`SdfGlyphDiskCache` writes format 9 when the SharpAstro.Fonts it runs with is 3.11 or newer.** Since that version a
+- **`SdfGlyphDiskCache` writes format 9 when the SharpAstro.Fonts it runs with is 3.11.** Since that version a
   TrueType letter stands where its left side bearing puts it, and a letter stored before keeps its old place: the bullet of
   Windows' Symbol 0.05 em too far left, and the pieces of its large brackets beside one another. An older file reads as
   empty and is written anew, so each letter is made once more on its first use.

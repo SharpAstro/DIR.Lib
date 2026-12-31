@@ -107,6 +107,21 @@ public sealed class SdfGlyphDiskCacheTests : IDisposable
         => SdfGlyphDiskCache.FormatFor(Version.Parse(fonts)).ShouldBe(format);
 
     [Fact]
+    public void ANewFile_CarriesTheFormatOfTheFontLibraryThatIsThere()
+    {
+        // Disposing drains the writer, so the header is on disk.
+        using (var cache = new SdfGlyphDiskCache(_dir, rasterSize: 64f, spread: 4f))
+        {
+            cache.RegisterMemoryFont(FontId, FontBytes);
+            cache.AppendGlyph(FontId, gid: 42, name: null, MakeBitmap(10));
+        }
+
+        var header = File.ReadAllBytes(Directory.GetFiles(_dir, "*.sdfg").Single());
+        var fonts = typeof(SharpAstro.Fonts.OpenTypeFont).Assembly.GetName().Version;
+        BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)).ShouldBe(SdfGlyphDiskCache.FormatFor(fonts));
+    }
+
+    [Fact]
     public void ReadOnlyMode_LoadsEntries_AppendsNoOp_NoWriterThread()
     {
         var ot = MakeBitmap(10);
